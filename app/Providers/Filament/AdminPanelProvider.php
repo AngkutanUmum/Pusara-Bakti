@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Providers\Filament;
+
+use App\Filament\Pages\Auth\EditProfil;
+use App\Filament\Pages\Auth\Masuk;
+use App\Filament\Pages\Beranda;
+use App\Filament\Widgets\AmbulansWidget;
+use App\Filament\Widgets\AsetPerbaikanWidget;
+use App\Filament\Widgets\BahanWidget;
+use App\Filament\Widgets\DukaWidget;
+use App\Filament\Widgets\KepatuhanWidget;
+use App\Filament\Widgets\PenunggakWidget;
+use App\Filament\Widgets\PerluTindakanWidget;
+use App\Filament\Widgets\PersetujuanWidget;
+use App\Filament\Widgets\SaldoKasWidget;
+use App\Filament\Widgets\TitipanYayasanWidget;
+use App\Livewire\AjukanPersetujuan;
+use Filament\Facades\Filament;
+use Filament\Http\Middleware\Authenticate;
+use Filament\Http\Middleware\AuthenticateSession;
+use Filament\Http\Middleware\DisableBladeIconComponents;
+use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Filament\Support\Colors\Color;
+use Filament\Tables\Columns\Column;
+use Filament\Tables\Columns\TextColumn;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Livewire\Livewire;
+
+class AdminPanelProvider extends PanelProvider
+{
+    public function boot(): void
+    {
+        // Label kolom pada setiap sel panel pengurus: di layar < 768px tabel ditumpuk dan label tampil di atas nilainya (theme.css).
+        Column::configureUsing(fn (Column $kolom) => $kolom->extraCellAttributes(
+            fn () => Filament::getCurrentPanel()?->getId() === 'admin' ? ['data-label' => $kolom->getLabel()] : [],
+            merge: true,
+        ));
+        // Sel kosong tampil "-": tanpa ini sel menjadi tautan baris tanpa teks (pembaca layar: "tautan" kosong).
+        TextColumn::configureUsing(fn (TextColumn $kolom) => Filament::getCurrentPanel()?->getId() === 'admin' ? $kolom->placeholder('-') : null);
+    }
+
+    public function panel(Panel $panel): Panel
+    {
+        $t = config('tema_staff');
+
+        return $panel
+            ->default()
+            ->id('admin')
+            ->path('admin')
+            ->login(Masuk::class) // tanpa tabindex positif bawaan Filament
+            ->profile(EditProfil::class) // ganti nama, email, dan sandi sendiri
+            ->brandName('Pusara Bakti')
+            ->colors([
+                'primary' => Color::hex($t['warna']['utama']),
+                'success' => Color::hex($t['warna']['sukses']),
+                'warning' => Color::hex($t['warna']['peringatan']),
+                'danger' => Color::hex($t['warna']['bahaya']),
+                'info' => Color::hex($t['warna']['info']),
+                'gray' => Color::hex($t['warna']['teks']),
+            ])
+            // display=optional: font yang datang terlambat tidak ditukar, jadi teks tidak bergeser saat dimuat.
+            ->font($font = trim(explode(',', $t['font']['keluarga'])[0], "' \""),
+                'https://fonts.bunny.net/css?family='.str($font)->slug().':400,700&display=optional')
+            ->darkMode(false) // palet "buku kas" hanya terang; kontras terukur hanya untuk mode terang
+            ->unsavedChangesAlerts()
+            ->viteTheme('resources/css/filament/admin/theme.css')
+            // Urutan grup menu; Beranda tanpa grup selalu paling atas. Isinya: lang/id/menu_pengurus.php.
+            ->navigationGroups(collect(__('menu_pengurus.grup'))->map(fn (string $label) => NavigationGroup::make($label))->values()->all())
+            ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
+            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
+            ->pages([
+                Beranda::class,
+            ])
+            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
+            ->widgets([
+                PerluTindakanWidget::class,
+                SaldoKasWidget::class,
+                KepatuhanWidget::class,
+                TitipanYayasanWidget::class,
+                PersetujuanWidget::class,
+                PenunggakWidget::class,
+                AmbulansWidget::class,
+                AsetPerbaikanWidget::class,
+                BahanWidget::class,
+                DukaWidget::class,
+            ])
+            ->middleware([
+                EncryptCookies::class,
+                AddQueuedCookiesToResponse::class,
+                StartSession::class,
+                AuthenticateSession::class,
+                ShareErrorsFromSession::class,
+                VerifyCsrfToken::class,
+                SubstituteBindings::class,
+                DisableBladeIconComponents::class,
+                DispatchServingFilamentEvent::class,
+            ])
+            ->authMiddleware([
+                Authenticate::class,
+            ])
+            // Token tema_staff sebagai CSS variable; profil huruf dan area sentuh mengikuti peran (Pimpinan lebih besar).
+            ->renderHook(PanelsRenderHook::HEAD_END, function () use ($t): HtmlString {
+                $profil = $t['peran'][auth()->user()?->peran?->value ?? 'staff'] ?? $t['peran']['staff'];
+
+                return new HtmlString('<style>:root{'
+                    .collect($t['warna'])->map(fn ($hex, $kunci) => '--warna-'.str_replace('_', '-', $kunci).':'.$hex.';')->implode('')
+                    .'--ukuran-dasar:'.$profil['font_px'] / 16 .'rem;--ukuran-sentuh:'.$profil['sentuh_px'] / 16 .'rem;--ukuran-sentuh-pimpinan:'.$t['ukuran']['sentuh_pimpinan_px'] / 16 .'rem}</style>');
+            })
+            // Di HP laci menu tertutup saat halaman dibuka (bawaan Filament: terbuka pada kunjungan pertama, menutupi Beranda).
+            ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): HtmlString => new HtmlString(
+                '<script>document.addEventListener("alpine:init",()=>{if(matchMedia("(max-width: 1023.98px)").matches)window.Alpine.store("sidebar")?.close()})</script>'
+            ))
+            // Pendengar tombol "Ajukan persetujuan" pada notifikasi PersetujuanDiperlukanException (satu per halaman).
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => auth()->check() ? Livewire::mount(AjukanPersetujuan::class) : '');
+    }
+}

@@ -1,0 +1,361 @@
+@import '/vendor/filament/filament/resources/css/theme.css';
+
+@config 'tailwind.config.js';
+
+/* Token dari config/tema_staff.php (disuntik panel provider ke :root, profil huruf dan sentuh per peran);
+   nilai di sini hanya cadangan. Arah: docs/design/staff-DESIGN.md ("buku kas yang rapi"). */
+:root {
+    --ukuran-dasar: 1rem; /* 16px; Pimpinan 18px */
+    --ukuran-sentuh: 2.75rem; /* 44px; Pimpinan 48px */
+    --ease-keluar: cubic-bezier(0.23, 1, 0.32, 1);
+    /* Sidebar: lapisan netral kedua, sedikit lebih dingin dari latar kerja. Teks redup di atasnya tetap >= 5.8:1. */
+    --warna-sidebar: color-mix(in srgb, var(--warna-latar, #f2f4f3) 92%, var(--warna-utama, #1f5c45));
+}
+
+html {
+    font-size: var(--ukuran-dasar);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    line-height: 1.5;
+    background-color: var(--warna-latar, #f2f4f3);
+    color: var(--warna-teks, #18211d);
+}
+
+/* Latar kerja dingin; kartu putih dengan garis tipis, tanpa bayangan berlapis. */
+.fi-body,
+.fi-layout {
+    background-color: var(--warna-latar, #f2f4f3);
+}
+.fi-sidebar {
+    background-color: var(--warna-sidebar);
+    border-inline-end: 1px solid rgba(var(--gray-300), 1);
+}
+.fi-topbar > nav {
+    background-color: var(--warna-latar-kartu, #fff);
+}
+.fi-section,
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat {
+    background-color: var(--warna-latar-kartu, #fff);
+    border: 1px solid rgba(var(--gray-300), 1);
+    border-radius: 0.5rem;
+    box-shadow: none;
+}
+
+/* Keberanian di satu tempat: angka uang besar, lurus dalam kolom. Atkinson punya fitur tnum. */
+.fi-wi-stats-overview-stat-value,
+.fi-ta-text-item-label,
+.fi-ta-cell {
+    font-variant-numeric: tabular-nums;
+}
+.fi-wi-stats-overview-stat-value {
+    font-weight: 700;
+}
+
+.fi-header-heading,
+.fi-section-header-heading {
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.fi-header-subheading {
+    overflow-wrap: anywhere;
+    color: var(--warna-teks-redup, #4a5752);
+}
+
+/* Isian tidak boleh memicu zoom otomatis iOS (< 16px). */
+input,
+select,
+textarea {
+    font-size: max(1rem, 16px);
+}
+
+/* Area sentuh minimal 44px (Pimpinan 48px) pada layar kecil; jarak antar target 8px. */
+@media (max-width: 767.98px) {
+    .fi-btn,
+    .fi-icon-btn,
+    .fi-link,
+    .fi-input,
+    .fi-select-input,
+    .fi-input-wrp,
+    .fi-sidebar-item-button,
+    .fi-sidebar-group-button,
+    .fi-dropdown-list-item,
+    .fi-ta-actions a,
+    .fi-ta-actions button,
+    .fi-tabs-item,
+    .fi-main select,
+    .fi-main input:not([type='checkbox'], [type='radio'], [type='hidden']),
+    .fi-user-menu .fi-dropdown-trigger > button,
+    .fi-topbar-open-sidebar-btn,
+    .fi-topbar-close-sidebar-btn {
+        min-height: var(--ukuran-sentuh);
+    }
+    .fi-icon-btn,
+    .fi-user-menu .fi-dropdown-trigger > button,
+    .fi-topbar-open-sidebar-btn,
+    .fi-topbar-close-sidebar-btn {
+        min-width: var(--ukuran-sentuh);
+    }
+    .fi-user-menu .fi-avatar {
+        width: var(--ukuran-sentuh);
+        height: var(--ukuran-sentuh);
+    }
+    /* Sakelar (24px) dan tombol hapus filter (22px) tetap kecil secara visual; area ketuknya diperluas. */
+    .fi-fo-toggle,
+    .fi-badge-delete-button {
+        position: relative;
+    }
+    .fi-fo-toggle::after,
+    .fi-badge-delete-button::after {
+        content: '';
+        position: absolute;
+        inset: -0.75rem;
+    }
+    .fi-checkbox-input {
+        width: 1.5rem;
+        height: 1.5rem;
+    }
+    /* Kotak centang baris: label pembungkusnya setinggi area sentuh. */
+    .fi-ta-selection-cell label {
+        min-height: var(--ukuran-sentuh);
+        align-items: center;
+    }
+
+    /* Tabel lebar menjadi daftar bertumpuk: satu baris = satu blok, setiap sel diberi label kolomnya
+       (data-label dari AdminPanelProvider). Tanpa gulir samping; kolom md:table-cell tetap tersembunyi. */
+    .fi-ta-table,
+    .fi-ta-table > tbody {
+        display: block;
+        width: 100%;
+    }
+    .fi-ta-table > thead {
+        display: none;
+    }
+    .fi-ta-table > tbody > tr {
+        display: block;
+        padding: 0.5rem 0;
+    }
+    .fi-ta-table > tbody > tr > td:not(.hidden) {
+        display: block;
+        width: 100%;
+    }
+    .fi-ta-table > tbody > tr > td :is(.fi-ta-text, .fi-ta-icon, .fi-ta-color, .fi-ta-image, .fi-ta-placeholder) {
+        padding-block: 0.25rem;
+    }
+    /* Nilai sel adalah tautan ke catatan: tetap setinggi area sentuh walau padding sel dirapatkan. */
+    .fi-ta-col-wrp > a,
+    .fi-ta-col-wrp > button {
+        min-height: var(--ukuran-sentuh);
+        align-items: center;
+    }
+    .fi-ta-cell[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        padding-inline: 0.75rem;
+        color: var(--warna-teks-redup, #4a5752);
+    }
+    .fi-ta-table .fi-ta-actions {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        padding-inline: 0.75rem;
+    }
+    .fi-ac,
+    .fi-btn-group,
+    .fi-sidebar-nav ul {
+        gap: 0.5rem;
+    }
+}
+
+/* Lencana: tertulis angka/teks (bukan warna saja), tebal dan tabular. Kontras teks lencana diukur axe (lihat audit). */
+.fi-sidebar-item-badge,
+.fi-badge {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+/* Keadaan tekan dan fokus: umpan balik cepat, tenang, tanpa gerak berlebihan. */
+.fi-btn,
+.fi-icon-btn,
+.fi-sidebar-item-button {
+    transition: background-color 150ms var(--ease-keluar), transform 150ms var(--ease-keluar);
+}
+.fi-btn:active,
+.fi-icon-btn:active {
+    transform: scale(0.98);
+}
+:focus-visible {
+    outline: 3px solid var(--warna-utama, #1f5c45);
+    outline-offset: 2px;
+}
+/* Item menu aktif: penanda selain warna (garis tepi kiri) agar terbaca tanpa membedakan warna. */
+.fi-sidebar-item.fi-active > .fi-sidebar-item-button {
+    box-shadow: inset 3px 0 0 var(--warna-utama, #1f5c45);
+    font-weight: 700;
+}
+
+a,
+button,
+[role='button'],
+label {
+    touch-action: manipulation;
+}
+
+/* Tombol hapus pilihan pada isian pilih-banyak (choices.js) 16px: diperbesar ke minimum WCAG 2.5.8 (24px). */
+.choices__button {
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    background-size: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+    }
+    .fi-btn:active,
+    .fi-icon-btn:active {
+        transform: none;
+    }
+}
+
+/* Beranda: "Perlu tindakan". Daftar bernomor berurutan; angka jumlah satu-satunya penekanan. */
+.pt-daftar {
+    list-style: decimal inside;
+    margin: 0;
+    padding: 0;
+}
+.pt-daftar li {
+    border-bottom: 1px solid rgba(var(--gray-200), 1);
+}
+.pt-daftar li:last-child {
+    border-bottom: 0;
+}
+.pt-baris {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--ukuran-sentuh);
+    padding: 0.25rem 0;
+    color: var(--warna-teks);
+    text-decoration: underline;
+    text-decoration-color: var(--warna-utama);
+    text-underline-offset: 3px;
+}
+.pt-angka {
+    min-width: 2.25rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.375rem;
+    background-color: var(--warna-peringatan-latar);
+    color: var(--warna-peringatan);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+.pt-kosong {
+    margin: 0;
+    color: var(--warna-teks-redup);
+}
+.pt-kartu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid rgba(var(--gray-200), 1);
+}
+.pt-kartu:last-child {
+    border-bottom: 0;
+}
+.pt-nominal {
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.pt-redup {
+    color: var(--warna-teks-redup);
+}
+.pt-aksi {
+    display: flex;
+    gap: 0.5rem;
+}
+@media (max-width: 767px) {
+    .pt-aksi,
+    .pt-aksi > * {
+        flex: 1 1 100%;
+    }
+    .pt-aksi button {
+        width: 100%;
+        min-height: var(--ukuran-sentuh);
+    }
+}
+
+/* Kartu persetujuan Pimpinan (semua lebar; di HP satu kolom): nominal besar, tombol selebar kartu setinggi sentuh Pimpinan (48px). */
+.kartu-persetujuan {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: 1rem;
+}
+/* Sembunyikan hanya tabelnya, bukan pembungkus: modal aksi dirender Filament di dalam komponen tabel dan harus bisa tampil. */
+.kp-tabel-tersembunyi .fi-ta-ctn {
+    display: none;
+}
+.kp-kartu {
+    background-color: var(--warna-latar-kartu, #fff);
+    border: 1px solid rgba(var(--gray-300), 1);
+    border-radius: 0.5rem;
+    padding: 1rem;
+}
+.kp-judul {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+.kp-nominal {
+    margin-top: 0.25rem;
+    font-size: 1.875rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+.kp-meta {
+    margin-top: 0.5rem;
+    color: var(--warna-teks-redup);
+}
+.kp-uraian {
+    margin-top: 0.5rem;
+    line-height: 1.5;
+}
+.kp-aksi {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+.kp-aksi .kp-tombol {
+    width: 100%;
+}
+.kp-tombol {
+    min-height: var(--ukuran-sentuh-pimpinan, 3rem);
+    font-size: 1.125rem;
+    touch-action: manipulation;
+}
+.kp-kosong {
+    padding: 1rem 0;
+    color: var(--warna-teks-redup);
+}
+
+/* Halaman berikutnya di bawah kartu: tombol bertinggi sentuh Pimpinan. */
+.kp-halaman .fi-pagination-item-btn,
+.kp-halaman .fi-btn,
+.kp-halaman select {
+    min-height: var(--ukuran-sentuh-pimpinan, 3rem);
+    min-width: var(--ukuran-sentuh-pimpinan, 3rem);
+}

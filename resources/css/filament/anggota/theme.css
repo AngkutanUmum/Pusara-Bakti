@@ -1,0 +1,226 @@
+@import '/vendor/filament/filament/resources/css/theme.css';
+
+@config 'tailwind.config.js';
+
+/* Token dari config/tema_anggota.php (disuntik lewat panel provider ke :root); nilai di sini hanya cadangan. */
+:root {
+    --ukuran-dasar: 1.125rem; /* 18px */
+    --ukuran-input: 1rem; /* 16px: mencegah zoom otomatis iOS */
+    --ukuran-judul: 1.75rem; /* 28px */
+    --ukuran-sentuh: 3rem; /* 48px */
+    --jarak-sentuh: 0.5rem; /* 8px */
+    --ease-keluar: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html {
+    font-size: var(--ukuran-dasar);
+}
+
+body {
+    line-height: 1.6;
+    background-color: var(--warna-latar, #fbf7f0);
+    color: var(--warna-teks, #1f2a24);
+}
+
+.fi-header-subheading {
+    overflow-wrap: anywhere;
+}
+
+/* Judul memakai huruf serif tebal; badan tetap Atkinson. */
+.fi-header-heading,
+.fi-simple-header-heading,
+.fi-section-header-heading,
+.judul-kartu {
+    font-family: var(--font-judul, Georgia, serif);
+    font-weight: 600;
+    font-size: var(--ukuran-judul);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+/* Judul kartu lebih kecil dari judul halaman, tetap serif. */
+.judul-kartu {
+    font-size: 1.25rem;
+}
+
+input,
+select,
+textarea {
+    font-size: max(var(--ukuran-input), 1rem);
+}
+
+/* Area sentuh minimal 48px dan jarak 8px antar target. */
+.fi-btn,
+.fi-link,
+.fi-topbar a,
+.fi-dropdown-list-item,
+.fi-input-wrp,
+.fi-ta-actions a,
+.fi-ta-actions button {
+    min-height: var(--ukuran-sentuh);
+    min-width: var(--ukuran-sentuh);
+}
+
+.fi-btn,
+.fi-link {
+    justify-content: center;
+    transition: transform 120ms var(--ease-keluar), background-color 120ms var(--ease-keluar);
+}
+
+.fi-btn:active {
+    transform: scale(0.98);
+}
+
+.fi-btn-group,
+.fi-ac {
+    gap: var(--jarak-sentuh);
+}
+
+/* Fokus terlihat tebal, tidak bergantung pada warna saja. */
+:focus-visible {
+    outline: 3px solid var(--warna-utama, #1f5c45);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+    }
+
+    .fi-btn:active {
+        transform: none;
+    }
+}
+
+/* Kartu anggota: latar putih, garis tipis, sudut 8px, tanpa bayangan. Satu kartu satu tujuan. */
+.kartu-anggota {
+    background-color: var(--warna-latar-kartu, #fff);
+    border: 1px solid rgba(var(--gray-300), 1);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.kartu-anggota dt {
+    font-size: 1rem;
+}
+
+.angka-besar {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Status = ikon + teks; warna hanya penguat. Belum dan sebagian sama-sama peringatan, bukan bahaya. */
+.status-anggota {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.5rem;
+    font-weight: 700;
+    color: var(--warna-peringatan, #7a4100);
+    background-color: var(--warna-peringatan-latar, #fff1d6);
+}
+
+.status-anggota[data-status='lunas'],
+.status-anggota[data-status='disetujui'] {
+    color: var(--warna-sukses, #14532d);
+    background-color: var(--warna-sukses-latar, #e3f2e7);
+}
+
+/* Pilihan jenis permintaan: radio bawaan dalam kartu besar; seluruh kartu bisa diketuk, pilihan terlihat dari garis tebal + titik radio. */
+.pilihan-kartu {
+    margin-top: 0;
+}
+/* Filament menyusun opsi dengan CSS columns, jadi jarak antar kartu lewat padding, bukan gap. */
+.pilihan-kartu > div {
+    padding-top: 0;
+    padding-bottom: 0.5rem;
+}
+.pilihan-kartu label {
+    min-height: var(--ukuran-sentuh, 3rem);
+    padding: 1rem;
+    border: 1px solid rgba(var(--gray-300), 1);
+    border-radius: 0.5rem;
+    background-color: var(--warna-latar-kartu, #fff);
+    cursor: pointer;
+}
+.pilihan-kartu label:has(input:checked) {
+    border-width: 2px;
+    border-color: var(--warna-utama, #1f5c45);
+}
+.pilihan-kartu input[type='radio'] {
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: 0.125rem;
+    border: 2px solid rgba(var(--gray-600), 1);
+}
+.pilihan-kartu .grid span {
+    font-weight: 700;
+}
+.pilihan-kartu .grid {
+    font-size: inherit;
+    line-height: 1.5;
+}
+.pilihan-kartu .grid p {
+    color: var(--warna-teks, #1f2a24);
+}
+
+.status-anggota[data-status='ditolak'] {
+    color: var(--warna-bahaya, #8f1d1d);
+    background-color: var(--warna-bahaya-latar, #fde8e6);
+}
+
+/* Audit Tugas 6: target sentuh >= 48px juga untuk isian, menu laci, logo, tombol menu, dan avatar. */
+.fi-input,
+.fi-select-input,
+.fi-sidebar-item-button,
+.fi-sidebar-header a,
+.fi-topbar-open-sidebar-btn,
+.fi-topbar-close-sidebar-btn {
+    min-height: var(--ukuran-sentuh, 3rem);
+}
+.fi-sidebar-header a {
+    display: inline-flex;
+    align-items: center;
+}
+.fi-topbar .fi-avatar {
+    width: var(--ukuran-sentuh, 3rem);
+    height: var(--ukuran-sentuh, 3rem);
+}
+/* Tombol menu HP bertuliskan kata, bukan hanya ikon garis tiga. Nama aksesnya "Perluas menu" tetap memuat kata yang terlihat. */
+.fi-topbar-open-sidebar-btn {
+    width: auto;
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+}
+.fi-topbar-open-sidebar-btn::after {
+    content: 'Menu';
+    font-weight: 700;
+    color: var(--warna-teks, #1f2a24);
+}
+
+/* HP: tanpa kilatan abu-abu saat diketuk (umpan balik dari :active), tanpa jeda ketuk ganda, label tombol tidak terseleksi saat ditekan lama. */
+html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+}
+a,
+button,
+[role='button'],
+label {
+    touch-action: manipulation;
+}
+button,
+[role='button'] {
+    -webkit-user-select: none;
+    user-select: none;
+}

@@ -1,0 +1,46 @@
+*.log
+.DS_Store
+.env
+.env.backup
+.env.production
+.phpactor.json
+.phpunit.result.cache
+/.fleet
+/.idea
+/.nova
+/.phpunit.cache
+/.vscode
+/.zed
+/auth.json
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+Homestead.json
+Homestead.yaml
+Thumbs.db
+
+/.superpowers/
+
+# Workbook asli berisi data pribadi anggota — jangan di-commit
+/storage/import/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+
+# Analisis data asli (angka saldo dan rekonsiliasi nyata) — simpan lokal, jangan di-commit
+/docs/DATA_WALKTHROUGH.md
+# Pengaturan lokal alat bantu
+.claude/settings.local.json
+.DS_Store
+.playwright/
+/.agents/
+/.claude/
+skills-lock.json
+# Dokumen rancangan awal berisi nama anggota dan saldo asli — simpan lokal
+/docs/2026-12-01-pusara-bakti-mvp-design-id.md
+/docs/2026-12-01-pusara-bakti-mvp-rencana.md
+# Dokumentasi hanya lokal, tidak diunggah ke GitHub
+/docs/
