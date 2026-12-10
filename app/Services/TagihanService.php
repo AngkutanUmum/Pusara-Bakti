@@ -22,7 +22,8 @@ class TagihanService
             Anggota::where('status', StatusAnggota::Aktif)
                 ->where(fn ($q) => $q->whereNull('tahun_gabung')->orWhere('tahun_gabung', '<=', $tahun))
                 ->whereDoesntHave('tagihan', fn ($q) => $q->where('tahun', $tahun))
-                ->each(function (Anggota $a) use ($tahun, $tarif, &$dibuat) {
+                // Per id, bukan offset: tiap tagihan baru mengeluarkan anggota dari hasil, offset jadi melompati sisanya.
+                ->lazyById()->each(function (Anggota $a) use ($tahun, $tarif, &$dibuat) {
                     Tagihan::create(['anggota_id' => $a->id, 'tahun' => $tahun, 'jumlah' => $tarif->total]);
                     $dibuat++;
                 });

@@ -38,6 +38,13 @@ it('buatUntukTahun_dua_kali_tidak_membuat_ganda', function () {
     expect(Tagihan::count())->toBe(3);
 });
 
+it('buatUntukTahun_mencakup_semua_anggota_lebih_dari_1000', function () {
+    Anggota::factory()->count(1005)->create(['tahun_gabung' => 2018]);
+
+    expect((new TagihanService)->buatUntukTahun(2025))->toBe(1005);
+    expect(Tagihan::count())->toBe(1005);
+});
+
 it('buatUntukTahun_tanpa_tarif_melempar_error_dan_tidak_membuat_tagihan', function () {
     Anggota::factory()->create();
 
