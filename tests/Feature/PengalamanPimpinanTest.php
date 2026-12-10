@@ -46,7 +46,7 @@ it('Pimpinan melihat antrean sebagai kartu dengan nominal terformat dan tombol S
 
     Livewire::test(ListPersetujuan::class)
         ->assertSeeHtml('kartu-persetujuan')
-        ->assertSee('Rp 1.250.000')
+        ->assertSee('Rp1.250.000')
         ->assertSee('Uang duka untuk')
         ->assertSee('Uang duka kasus uji')
         ->assertSee('Setujui')
@@ -82,7 +82,7 @@ it('setelah Setujui kartu tidak lagi di antrean dan muncul di riwayat', function
         ->assertDontSee('Uang duka yang disetujui');
     expect($p->fresh()->status)->toBe(StatusPersetujuan::Disetujui);
 
-    $c->set('activeTab', 'riwayat')->assertSee('Uang duka yang disetujui')->assertSee('Rp 777.000');
+    $c->set('activeTab', 'riwayat')->assertSee('Uang duka yang disetujui')->assertSee('Rp777.000');
 });
 
 it('filter status dari tautan dasbor tetap bekerja', function () {

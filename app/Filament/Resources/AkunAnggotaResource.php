@@ -92,7 +92,7 @@ class AkunAnggotaResource extends Resource
     public static function kirimSandi(string $judul, array $hasil): void
     {
         Notification::make()->success()->title($judul)
-            ->body("Sandi sementara: {$hasil['sandi']}\nCatat atau kirim sekarang; sandi ini tidak bisa ditampilkan lagi.")
+            ->body("Sandi sementara: {$hasil['sandi']}\nCatat atau kirim sekarang. Sandi ini tidak akan ditampilkan lagi.")
             ->actions([NotificationAction::make('kirimWa')->label('Kirim lewat WhatsApp')->url($hasil['tautan'], shouldOpenInNewTab: true)->button()])
             ->persistent()->send();
     }

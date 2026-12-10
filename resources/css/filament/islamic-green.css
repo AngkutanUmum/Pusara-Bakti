@@ -1,0 +1,43 @@
+/* DESIGN.md "Islamic Green": aturan yang sama di panel pengurus (/admin) dan anggota (/anggota). */
+:root {
+    --radius-kartu: 20px;
+    --radius-kontrol: 12px;
+}
+
+.fi-section,
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-modal-window,
+.fi-simple-main,
+.kartu-anggota {
+    border-radius: var(--radius-kartu);
+}
+.fi-btn,
+.fi-input-wrp,
+.fi-select-input {
+    border-radius: var(--radius-kontrol);
+}
+
+/* Logo + nama di pojok kiri atas; gambar berlatar putih jadi diberi ubin putih membulat. */
+.merek {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    height: 100%;
+    font-size: 1.125rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.merek-logo {
+    height: 100%;
+    width: auto;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    background-color: #fff;
+    padding: 2px;
+}
+
+/* Halaman masuk: latar zaitun. */
+.fi-simple-layout {
+    background-color: var(--warna-utama, #4f6b1b);
+}

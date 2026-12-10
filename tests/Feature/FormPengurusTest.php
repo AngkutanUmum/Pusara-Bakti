@@ -78,7 +78,7 @@ it('tanggal bawaan adalah hari ini', function () {
 it('aksi uang menampilkan modal konfirmasi dengan nominal terformat sebelum memanggil service', function () {
     Livewire::test(CreateKasTransaksi::class)->fillForm(fpKeluar())
         ->mountAction('create')
-        ->assertSee('Catat uang keluar Rp 1.250.000 untuk Pengadaan kain kafan pada 5 Des 2026?')
+        ->assertSee('Catat uang keluar Rp1.250.000 untuk Pengadaan kain kafan pada 5 Des 2026?')
         ->assertSee('Ya, catat')
         ->assertSee('Periksa lagi');
 });
@@ -96,7 +96,7 @@ it('notifikasi sukses memuat jenis, nominal, tanggal, dan tautan ke catatan', fu
 
     $n = fpNotifTerakhir();
     $url = collect($n['actions'] ?? [])->firstWhere('label', 'Lihat catatan')['url'] ?? null;
-    expect($n['title'])->toContain('Uang keluar')->toContain('Rp 1.250.000')->toContain('5 Des 2026')
+    expect($n['title'])->toContain('Uang keluar')->toContain('Rp1.250.000')->toContain('5 Des 2026')
         ->and($url)->toContain((string) KasTransaksi::sole()->id);
 });
 
@@ -106,13 +106,13 @@ it('pembayaran iuran: konfirmasi dulu, baru tercatat, notifikasi bertautan', fun
         ->fillForm(['bukti' => buktiUji(), 'tagihan_id' => $tagihan->id, 'iuran' => '115.000', 'infaq_yayasan' => 6000, 'infaq_pb' => 4000,
             'tanggal' => '2026-12-05', 'akun' => 'bsi'])
         ->mountAction('create')
-        ->assertSee('Catat pembayaran iuran Rp 125.000');
+        ->assertSee('Catat pembayaran iuran Rp125.000');
     expect(Pembayaran::count())->toBe(0);
 
     $t->callMountedAction();
     $n = fpNotifTerakhir();
     expect(Pembayaran::sole()->iuran)->toBe(115000)
-        ->and($n['title'])->toContain('Rp 125.000')->toContain('5 Des 2026')
+        ->and($n['title'])->toContain('Rp125.000')->toContain('5 Des 2026')
         ->and(collect($n['actions'])->pluck('label'))->toContain('Lihat catatan');
 });
 
@@ -123,7 +123,7 @@ it('biaya lapangan: 1.250.000 tersimpan benar dan notifikasi memuat nominal', fu
         ->assertHasNoTableActionErrors();
 
     expect(KasTransaksi::where('kasus_id', $k->id)->sole()->keluar)->toBe(1250000);
-    expect(fpNotifTerakhir()['title'])->toContain('Rp 1.250.000');
+    expect(fpNotifTerakhir()['title'])->toContain('Rp1.250.000');
 });
 
 it('PersetujuanDiperlukanException menampilkan pesan sehari-hari dan tombol Ajukan persetujuan', function () {
@@ -184,7 +184,7 @@ it('langkah dua modal aksi tabel: isi data tidak menulis, ringkasan terformat mu
         ->mountTableAction('biayaLapangan')
         ->setTableActionData(['bukti' => buktiUji(), 'kategori' => 'Ambulans', 'jumlah' => '1.250.000', 'tanggal' => '2026-12-05', 'akun' => 'tunai'])
         ->assertSee('Lanjut, periksa dulu')->assertSee('Periksa lagi')->assertSee('Ya, catat')
-        ->assertSee('Catat biaya lapangan Rp 1.250.000 pada 5 Des 2026');
+        ->assertSee('Catat biaya lapangan Rp1.250.000 pada 5 Des 2026');
     expect(KasTransaksi::count())->toBe(0);
 
     $t->callMountedTableAction()->assertHasNoTableActionErrors();
@@ -220,7 +220,7 @@ it('koreksi kas di halaman ubah minta konfirmasi sebelum menulis', function () {
     $h = Livewire::test(EditKasTransaksi::class, ['record' => $t->id])
         ->fillForm(['keluar' => '1.250.000', 'uraian' => 'Honor baru'])
         ->mountAction('save')
-        ->assertSee('Simpan koreksi: uang keluar Rp 1.250.000 untuk Honor baru');
+        ->assertSee('Simpan koreksi: uang keluar Rp1.250.000 untuk Honor baru');
     expect($t->fresh()->keluar)->toBe(100000);
 
     $h->callMountedAction();
@@ -234,7 +234,7 @@ it('stok masuk dengan uang: ringkasan terformat di langkah periksa, menulis hany
     $t = Livewire::test(ListBahan::class)
         ->mountTableAction('masuk', $b)
         ->setTableActionData(['bukti' => buktiUji(), 'jumlah' => 5, 'tanggal' => '2026-12-05', 'harga_total' => '400.000', 'catat_kas' => true, 'akun' => 'bsi'])
-        ->assertSee('Catat Kain kafan masuk dan uang keluar Rp 400.000 ke kas?')
+        ->assertSee('Catat Kain kafan masuk dan uang keluar Rp400.000 ke kas?')
         ->assertSee('Ya, catat');
     expect(MutasiStok::count())->toBe(0);
 

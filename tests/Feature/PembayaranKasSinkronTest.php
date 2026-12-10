@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\PembayaranService;
 use Database\Seeders\TarifIuranSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 function bayar(): Pembayaran
@@ -73,7 +74,7 @@ it('pilihan_tagihan_dicari_per_ketikan_dengan_sisa_dari_satu_query', function ()
         ->pluck('label', 'value');
 
     expect($hasil->keys()->all())->toContain($t->id)->and($hasil->count())->toBeLessThan(6)
-        ->and($hasil[$t->id])->toContain('sisa Rp 75.000');
+        ->and($hasil[$t->id])->toContain('sisa Rp75.000');
 });
 
 it('terbayar_memakai_jumlah_termuat_tanpa_query_tambahan', function () {
@@ -96,4 +97,16 @@ it('ubah_tagihan_pembayaran_memperbarui_anggota_dan_uraian_kas', function () {
 
     $k = KasTransaksi::first();
     expect($k->anggota_id)->toBe($lain->anggota_id)->and($k->uraian)->toContain('2020');
+});
+
+it('tagihan_diputihkan_tidak_bisa_dibayar_lewat_form_maupun_service', function () {
+    test()->actingAs(User::factory()->create(['peran' => Peran::Staff]));
+    $t = Tagihan::factory()->create(['tahun' => 2020, 'diputihkan_pada' => now()]);
+
+    $hasil = Livewire::test(CreatePembayaran::class)->instance()->getFormSelectSearchResults('data.tagihan_id', $t->anggota->nama);
+    expect($hasil)->toBeEmpty();
+
+    expect(fn () => app(PembayaranService::class)->catat($t, today(), ['iuran' => 115000, 'infaq_yayasan' => 6000, 'infaq_pb' => 4000], AkunKas::Bsi))
+        ->toThrow(ValidationException::class);
+    expect(Pembayaran::count())->toBe(0)->and(KasTransaksi::count())->toBe(0);
 });

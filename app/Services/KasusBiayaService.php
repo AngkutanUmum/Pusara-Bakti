@@ -7,6 +7,7 @@ use App\Enums\JenisAlmarhum;
 use App\Enums\StatusEkonomi;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
+use App\Support\Rupiah;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -58,7 +59,7 @@ class KasusBiayaService
                 throw ValidationException::withMessages(['uang_duka_nominal' => 'Nominal uang duka harus lebih dari 0.']);
             }
             if ($k->uangDukaDibayar()) {
-                throw new LogicException('Uang duka kasus ini sudah dibayar; nominalnya tidak bisa diubah.');
+                throw new LogicException('Uang duka kasus ini sudah dibayar, jadi nominalnya tidak bisa diubah.');
             }
             $k->update(['uang_duka_nominal' => $nominal]);
 
@@ -109,7 +110,7 @@ class KasusBiayaService
             }
             $terbayar = $k->biayaNonAnggotaTerbayar();
             if ($terbayar + $jumlah > (int) $k->biaya_non_anggota_nominal) {
-                throw ValidationException::withMessages(['jumlah' => 'Jumlah melebihi sisa biaya pemakaman (Rp '.number_format(max(0, (int) $k->biaya_non_anggota_nominal - $terbayar), 0, ',', '.').').']);
+                throw ValidationException::withMessages(['jumlah' => 'Jumlah melebihi sisa biaya pemakaman ('.Rupiah::format(max(0, (int) $k->biaya_non_anggota_nominal - $terbayar)).').']);
             }
 
             return $this->kas->catatMasuk($tanggal, 'Biaya Pemakaman Non-Anggota', "Biaya pemakaman {$k->nama_almarhum} ({$k->nomor})", $jumlah, $akun, $k->id, $bukti);

@@ -56,7 +56,7 @@ class KasService
     public function validasi(int $masuk, int $keluar, ?KasKategori $kategori = null, ?int $pembayaranId = null, bool $izinkanIuran = false, ?int $kasusId = null, bool $izinkanKategoriKasus = false): ?string
     {
         if ($masuk < 0 || $keluar < 0 || ($masuk > 0) === ($keluar > 0)) {
-            return 'Isi salah satu saja: masuk atau keluar (lebih dari 0), yang lain 0.';
+            return 'Isi salah satu saja, masuk atau keluar, dengan angka lebih dari 0. Isi 0 di kolom lainnya.';
         }
         if ($kategori?->jenis === JenisKas::Keluar && $masuk > 0) {
             return "Kategori {$kategori->nama} hanya untuk kas keluar.";
@@ -67,13 +67,13 @@ class KasService
         // Satu sumber kebenaran: iuran hanya lewat Pembayaran (baris kasnya dibuat otomatis). $izinkanIuran hanya untuk
         // mengubah baris Iuran hasil impor buku kas lama yang sudah ada.
         if ($kategori?->nama === 'Iuran' && $pembayaranId === null && ! $izinkanIuran) {
-            return 'Kategori Iuran tidak bisa dicatat manual; iuran dicatat lewat menu Pembayaran.';
+            return 'Iuran tidak dicatat di sini. Catat lewat menu Pembayaran.';
         }
         // Sama untuk uang duka/santunan/biaya bukan anggota: hanya dari halaman kasus, agar status "sudah dibayar"
         // kasus tidak bisa dibuat/dihilangkan dari menu Kas. $izinkanKategoriKasus hanya untuk mengubah baris
         // hasil impor buku kas lama (sumber terisi) yang sudah ada.
         if ($kategori !== null && in_array($kategori->nama, self::KATEGORI_KASUS, true) && $kasusId === null && ! $izinkanKategoriKasus) {
-            return "Kategori {$kategori->nama} tidak bisa dicatat manual; catat dari halaman kasus (menu Kasus, tab Biaya).";
+            return "Kategori {$kategori->nama} tidak dicatat di sini. Catat dari halaman kasus, di tab Biaya.";
         }
 
         return null;
@@ -161,7 +161,7 @@ class KasService
                 throw new LogicException('Baris kas iuran diubah lewat menu Pembayaran.');
             }
             if ($t->kasus_id !== null) {
-                throw new LogicException('Baris kas milik kasus tidak diubah di menu Kas; hapus lalu catat ulang dari halaman kasus.');
+                throw new LogicException('Baris kas ini milik kasus. Hapus, lalu catat ulang dari halaman kasus.');
             }
 
             $data = array_intersect_key($perubahan, array_flip(['tanggal', 'kas_kategori_id', 'uraian', 'masuk', 'keluar', 'akun']));
@@ -185,7 +185,7 @@ class KasService
             // Pindah ke kategori yang punya persetujuan sendiri (mis. Honor → Setoran Yayasan) akan melewati jenis
             // persetujuan itu; harus dicatat ulang lewat jalurnya.
             if ($kategori !== null && $kategori->id !== $t->kas_kategori_id && isset(self::JENIS_PERSETUJUAN[$kategori->nama])) {
-                throw new LogicException("Baris kas tidak bisa dipindah ke kategori {$kategori->nama} lewat koreksi; hapus baris ini lalu catat ulang lewat jalurnya agar memakai persetujuan ".self::JENIS_PERSETUJUAN[$kategori->nama]->label().'.');
+                throw new LogicException("Baris kas tidak bisa dipindah ke kategori {$kategori->nama} lewat koreksi. Hapus baris ini, lalu catat ulang lewat jalurnya supaya memakai persetujuan ".self::JENIS_PERSETUJUAN[$kategori->nama]->label().'.');
             }
 
             // Jumlah persetujuan = nilai terbesar antara transaksi asli dan hasil koreksi (menaikkan nilai butuh persetujuan senilai itu).
@@ -208,7 +208,7 @@ class KasService
                 throw new LogicException('Baris kas iuran dihapus lewat menu Pembayaran.');
             }
             if (Perbaikan::where('kas_transaksi_id', $t->id)->exists() || MutasiStok::where('kas_transaksi_id', $t->id)->exists()) {
-                throw new LogicException('Baris kas ini milik Perbaikan/Riwayat stok; hapus lewat menu asalnya.');
+                throw new LogicException('Baris kas ini berasal dari menu Perbaikan atau Mutasi stok. Hapus lewat menu itu.');
             }
 
             $this->hapusTerkunci($t, $persetujuanId);

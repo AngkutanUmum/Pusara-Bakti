@@ -57,7 +57,7 @@ class PengaturanPersetujuan extends Page implements HasForms
     public function form(Form $form): Form
     {
         return $form->statePath('data')->schema(collect(JenisPersetujuan::cases())->map(fn (JenisPersetujuan $j) => Section::make($j->label())
-            ->description($j->selaluWajib() ? 'Selalu wajib persetujuan Pimpinan (tidak dapat dimatikan).' : 'Persetujuan dibutuhkan bila jumlah melebihi batas nominal.')
+            ->description($j->selaluWajib() ? 'Selalu perlu persetujuan Pimpinan. Tidak bisa dimatikan.' : 'Persetujuan dibutuhkan bila jumlah melebihi batas nominal.')
             ->schema([Grid::make(2)->schema([
                 Toggle::make("{$j->value}.wajib")->label('Wajib persetujuan')
                     ->disabled($j->selaluWajib())->dehydrated(! $j->selaluWajib()),

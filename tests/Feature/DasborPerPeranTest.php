@@ -62,7 +62,7 @@ it('perlu tindakan tampil paling atas untuk Admin, Staff, dan Pimpinan', functio
     foreach ([Peran::AdminBendahara, Peran::Staff, Peran::Pimpinan] as $peran) {
         masukPeran($peran);
         expect(widgetBeranda()[0])->toBe(PerluTindakanWidget::class);
-        test()->get('/admin')->assertOk()->assertSee('Perlu tindakan');
+        test()->get('/admin')->assertOk()->assertSee('Daftar yang harus di follow-up');
     }
 });
 
@@ -150,7 +150,7 @@ it('Pimpinan menyetujui dan menolak langsung dari perlu tindakan, tolak wajib al
     expect($b->fresh()->status)->toBe(StatusPersetujuan::Menunggu);
 
     Livewire::test(PerluTindakanWidget::class)
-        ->assertSee('Uang duka A')->assertSee('Rp 1.100.000')->assertSee('Setujui')->assertSee('Tolak')
+        ->assertSee('Uang duka A')->assertSee('Rp1.100.000')->assertSee('Setujui')->assertSee('Tolak')
         ->callAction('setujui', ['catatan' => null], ['id' => $a->id])
         ->callAction('tolak', ['catatan' => 'tidak'], ['id' => $b->id]);
 
@@ -208,7 +208,7 @@ function hitungQueryDasbor(): int
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    test()->get('/admin')->assertOk()->assertSee('Perlu tindakan');
+    test()->get('/admin')->assertOk()->assertSee('Daftar yang harus di follow-up');
     foreach (array_diff(widgetBeranda(), [PerluTindakanWidget::class]) as $w) {
         Livewire::test($w)->assertOk();
     }

@@ -56,13 +56,13 @@ class PembayaranResource extends Resource
 
         // Jumlah tidak bisa diubah setelah tersimpan: baris kasnya ikut berubah tanpa persetujuan koreksi_kas.
         // Salah nominal → hapus pembayaran lalu catat ulang.
-        $kunciJumlah = 'Nominal tidak bisa diubah; hapus pembayaran ini lalu catat ulang bila salah.';
+        $kunciJumlah = 'Nominal tidak bisa diubah. Kalau salah, hapus pembayaran ini lalu catat ulang.';
 
         return $form->schema([
             // Dicari per ketikan (nama anggota atau tahun), bukan memuat ribuan tagihan sekaligus.
             Select::make('tagihan_id')->label('Tagihan')->disabledOn('edit')
                 ->searchable()
-                ->getSearchResultsUsing(fn (string $search) => Tagihan::with('anggota')->denganTerbayar()
+                ->getSearchResultsUsing(fn (string $search) => Tagihan::with('anggota')->denganTerbayar()->whereNull('diputihkan_pada')
                     ->where(fn ($q) => $q->whereHas('anggota', fn ($a) => $a->where('nama', 'like', "%{$search}%"))
                         ->orWhere('tahun', 'like', "{$search}%"))
                     ->orderByDesc('tahun')->limit(50)->get()
@@ -71,13 +71,13 @@ class PembayaranResource extends Resource
                 ->required()->live()->afterStateUpdated($isiPecahan),
             FormPengurus::rupiah('jumlah_input')->label('Jumlah dibayar')->dehydrated(false)
                 ->afterStateUpdated($isiPecahan)->hiddenOn('edit')
-                ->helperText('Boleh ditulis 125000 atau 125.000. Mengisi Iuran, Infaq Yayasan, dan Infaq PB otomatis; masih bisa diubah.'),
+                ->helperText('Boleh ditulis 125000 atau 125.000. Iuran, Infaq Yayasan, dan Infaq PB terisi otomatis dan masih bisa diubah.'),
             FormPengurus::rupiah('iuran', 0)->label('Iuran')->default(0)->required()
                 ->disabledOn('edit')->hint(fn (string $operation) => $operation === 'edit' ? $kunciJumlah : null)
                 ->helperText('Contoh: 115000 atau 115.000.')
                 ->rules([fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
                     if (FormPengurus::angka($get('iuran')) + FormPengurus::angka($get('infaq_yayasan')) + FormPengurus::angka($get('infaq_pb')) <= 0) {
-                        $fail('Jumlah Iuran + Infaq Yayasan + Infaq PB harus lebih dari 0.');
+                        $fail('Total iuran, Infaq Yayasan, dan Infaq PB harus lebih dari 0.');
                     }
                 }]),
             FormPengurus::rupiah('infaq_yayasan', 0)->label('Infaq Yayasan')->default(0)->required()

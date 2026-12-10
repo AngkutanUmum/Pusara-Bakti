@@ -40,4 +40,4 @@
 </div>
 
 
-<p class="text-sm text-gray-500">Periode {{ $tglDari->format('d/m/Y') }} s.d. {{ $tglSampai->format('d/m/Y') }}</p>
+<p class="text-sm text-gray-500">Periode {{ $tglDari->translatedFormat('j F Y') }} sampai {{ $tglSampai->translatedFormat('j F Y') }}</p>

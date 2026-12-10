@@ -36,7 +36,7 @@ class ListAkunAnggota extends ListRecords
         return [
             Action::make('buatAkun')->label('Buat akun')->icon('heroicon-o-plus')
                 ->visible(fn () => AkunAnggotaResource::bisaKelola())
-                ->modalDescription('Akun langsung aktif dengan sandi sementara. Hanya anggota aktif yang punya nomor WA dan belum punya akun.')
+                ->modalDescription('Akun langsung aktif dengan sandi sementara. Pilihan hanya berisi anggota aktif yang punya nomor WA dan belum punya akun.')
                 ->form([
                     Select::make('anggota_id')->label('Anggota')->required()->searchable()
                         ->getSearchResultsUsing(fn (string $search) => Anggota::with('wilayah')

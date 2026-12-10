@@ -73,7 +73,7 @@ JS;
             ->imageResizeMode('contain')->imageResizeTargetWidth('1600')->imageResizeTargetHeight('1600')
             // Batas diperiksa pada berkas asli; foto besar dari HP tetap lolos karena diperkecil sebelum diunggah.
             ->maxSize(10240)->required()
-            ->helperText('Foto nota, kuitansi, atau bukti transfer. Foto otomatis diperkecil; PDF paling besar 5 MB.');
+            ->helperText('Foto nota, kuitansi, atau bukti transfer. Foto diperkecil otomatis. PDF paling besar 5 MB.');
     }
 
     public static function tanggalHariIni(string $nama): DatePicker

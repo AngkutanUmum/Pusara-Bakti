@@ -1,11 +1,11 @@
 <x-filament-panels::page>
     <x-filament::section heading="Aturan berkas">
-        <p class="text-base">Berkas Excel (.xlsx), paling besar 2 MB, paling banyak 2.000 baris. Judul kolom boleh di baris mana saja, tetapi harus memuat kata kunci berikut.</p>
+        <p class="text-base">Berkas Excel (.xlsx), paling besar 2 MB dan paling banyak 2.000 baris. Judul kolom boleh ada di baris mana saja, asal memuat kata kunci berikut.</p>
         <ul class="mt-3 list-disc space-y-1 pl-6 text-base">
             <li>Wajib: {{ implode(', ', \App\Import\ImporIuran::KATA_KUNCI_WAJIB) }}</li>
             <li>Boleh ada: {{ implode(', ', \App\Import\ImporIuran::KATA_KUNCI_OPSIONAL) }}</li>
         </ul>
-        <p class="mt-3 text-base">Bila kolom Infaq Yayasan dan Infaq PB kosong, pembagian dihitung otomatis memakai tarif terbaru. Bila salah satu diisi, nilai yang diisi dipakai dan yang kosong dihitung 0.</p>
+        <p class="mt-3 text-base">Kalau kolom Infaq Yayasan dan Infaq PB kosong, pembagiannya dihitung otomatis dari tarif terbaru. Kalau hanya satu yang diisi, kolom yang kosong dihitung 0.</p>
         <div class="mt-4">
             <x-filament::button type="button" color="gray" wire:click="unduhTemplate">Unduh contoh berkas</x-filament::button>
         </div>
@@ -27,7 +27,7 @@
                 <ul class="mb-4 list-disc pl-6 text-base">@foreach ($hasil['peringatan'] as $s)<li>{{ $s }}</li>@endforeach</ul>
             @endif
             @if ($hasil['galat'])
-                <p class="text-base font-semibold text-danger-600">Ada masalah. Perbaiki berkas lalu periksa lagi; belum ada yang dicatat.</p>
+                <p class="text-base font-semibold text-danger-600">Ada masalah di berkas, jadi belum ada yang dicatat. Perbaiki berkasnya, lalu periksa lagi.</p>
                 <ul class="mt-3 list-disc space-y-1 pl-6 text-base">
                     @foreach ($hasil['galat'] as $g)
                         <li>{{ $g }}</li>

@@ -471,7 +471,7 @@ it('uraian dari peramban diganti uraian server bila ada subjek', function () {
     $u = Persetujuan::sole()->uraian;
     expect($u)->not->toContain('salah ketik ATK')
         ->and($u)->toBe(TawarkanPersetujuan::uraianUntuk(JenisPersetujuan::KoreksiKas, 200000, $t, 'ubah'))
-        ->and($u)->toContain('Beli ATK')->toContain('Rp 200.000');
+        ->and($u)->toContain('Beli ATK')->toContain('Rp200.000');
 
     Persetujuan::query()->delete();
     $k = pnpKasus();

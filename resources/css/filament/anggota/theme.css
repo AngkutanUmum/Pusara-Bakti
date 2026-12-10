@@ -1,4 +1,5 @@
 @import '/vendor/filament/filament/resources/css/theme.css';
+@import '../islamic-green.css';
 
 @config 'tailwind.config.js';
 
@@ -26,7 +27,7 @@ body {
     overflow-wrap: anywhere;
 }
 
-/* Judul memakai huruf serif tebal; badan tetap Atkinson. */
+/* Judul memakai huruf serif tebal; badan Plus Jakarta Sans. */
 .fi-header-heading,
 .fi-simple-header-heading,
 .fi-section-header-heading,
@@ -97,11 +98,10 @@ textarea {
     }
 }
 
-/* Kartu anggota: latar putih, garis tipis, sudut 8px, tanpa bayangan. Satu kartu satu tujuan. */
+/* Kartu anggota: latar putih, garis tipis, sudut 20px (DESIGN.md). Satu kartu satu tujuan. */
 .kartu-anggota {
     background-color: var(--warna-latar-kartu, #fff);
     border: 1px solid rgba(var(--gray-300), 1);
-    border-radius: 0.5rem;
     padding: 1rem;
     overflow-wrap: anywhere;
 }

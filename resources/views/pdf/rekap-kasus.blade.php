@@ -15,7 +15,7 @@
 </head>
 <body>
     <h1>Rekap Kasus Yayasan Pusara Bakti</h1>
-    <div>Periode (tanggal lapor) {{ $dari->format('d/m/Y') }} s.d. {{ $sampai->format('d/m/Y') }}</div>
+    <div>Periode (tanggal lapor) {{ $dari->translatedFormat('j F Y') }} sampai {{ $sampai->translatedFormat('j F Y') }}</div>
 
     <h2>Kasus per jenis almarhum</h2>
     <table>

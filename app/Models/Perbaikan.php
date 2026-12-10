@@ -28,14 +28,14 @@ class Perbaikan extends Model implements AuditableContract
     {
         static::creating(function (self $p) {
             if (Aset::find($p->aset_id)?->lacak_kondisi === false) {
-                throw ValidationException::withMessages(['aset_id' => 'Aset ini tidak dilacak kondisinya, tidak bisa diperbaiki.']);
+                throw ValidationException::withMessages(['aset_id' => 'Kondisi aset ini tidak dilacak, jadi perbaikannya tidak bisa dicatat.']);
             }
         });
 
         // Biaya sudah tercatat di kas: koreksi lewat menu Kas oleh Bendahara, bukan di sini.
         static::updating(function (self $p) {
             if ($p->isDirty('biaya') && $p->getOriginal('kas_transaksi_id') !== null) {
-                throw new LogicException('Biaya tidak bisa diubah setelah dicatat ke kas; koreksi di menu Kas.');
+                throw new LogicException('Biaya yang sudah tercatat di kas tidak bisa diubah di sini. Koreksi lewat menu Kas.');
             }
         });
     }

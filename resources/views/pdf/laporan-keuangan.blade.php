@@ -15,7 +15,7 @@
 </head>
 <body>
     <h1>Laporan Keuangan Yayasan Pusara Bakti</h1>
-    <div>Periode {{ $dari->format('d/m/Y') }} s.d. {{ $sampai->format('d/m/Y') }}</div>
+    <div>Periode {{ $dari->translatedFormat('j F Y') }} sampai {{ $sampai->translatedFormat('j F Y') }}</div>
 
     <h2>Saldo awal: {{ \App\Support\Rupiah::format($r['saldo_awal']) }}</h2>
 

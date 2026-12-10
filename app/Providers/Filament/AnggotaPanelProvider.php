@@ -37,6 +37,9 @@ class AnggotaPanelProvider extends PanelProvider
             ->login(Masuk::class)
             ->registration(Daftar::class)
             ->brandName('Pusara Bakti')
+            ->brandLogo(fn () => view('filament.merek'))
+            ->brandLogoHeight('2.25rem')
+            ->favicon(asset('images/favicon.png'))
             ->colors([
                 'primary' => Color::hex($t['warna']['utama']),
                 'success' => Color::hex($t['warna']['sukses']),
@@ -47,7 +50,7 @@ class AnggotaPanelProvider extends PanelProvider
             // Nama keluarga diambil dari tumpukan font di config (Bunny Fonts butuh nama saja).
             // display=optional: font yang datang terlambat tidak ditukar, jadi teks tidak bergeser saat dimuat.
             ->font($font = trim(explode(',', $t['font']['keluarga'])[0], "' \""),
-                'https://fonts.bunny.net/css?family='.str($font)->slug().':400,700&display=optional')
+                'https://fonts.bunny.net/css?family='.str($font)->slug().':400,500,600,700&display=optional')
             ->darkMode(false)
             ->topNavigation()
             ->maxContentWidth('3xl')

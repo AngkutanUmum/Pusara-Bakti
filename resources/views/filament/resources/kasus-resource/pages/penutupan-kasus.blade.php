@@ -64,14 +64,14 @@
                 <x-filament::badge color="danger">Berpotensi kehilangan hak</x-filament::badge>
             @endif
             @forelse ($tg['tagihan'] as $t)
-                <div class="text-sm">{{ $t->tahun }}: sisa Rp {{ number_format($t->sisa(), 0, ',', '.') }}</div>
+                <div class="text-sm">{{ $t->tahun }}: sisa {{ \App\Support\Rupiah::format($t->sisa()) }}</div>
             @empty
                 <p class="text-sm text-gray-500">Tidak ada tunggakan.</p>
             @endforelse
             @php($opsi = $this->opsiKeputusan())
             @if ($record->jenis_almarhum === \App\Enums\JenisAlmarhum::Keluarga)
                 @if ($tg['tagihan']->isNotEmpty())
-                    <p class="text-sm text-gray-500 mt-2">Tunggakan ini milik KK yang masih hidup; hanya informasi, tidak perlu keputusan.</p>
+                    <p class="text-sm text-gray-500 mt-2">Tunggakan ini milik KK yang masih hidup. Ini hanya informasi, tidak perlu keputusan.</p>
                 @endif
             @elseif (array_keys($opsi) !== [\App\Enums\KeputusanTunggakan::TidakAda->value])
                 <label class="block mt-3 text-sm">Keputusan tunggakan

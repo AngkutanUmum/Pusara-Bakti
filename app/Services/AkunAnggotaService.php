@@ -61,7 +61,7 @@ class AkunAnggotaService
                 throw new AkunAnggotaException('Akun ini sudah aktif.');
             }
             if ($akun->anggota()->first()?->status !== StatusAnggota::Aktif) {
-                throw new AkunAnggotaException('Anggota pemilik akun ini tidak berstatus Aktif; akun tidak dapat diaktifkan.');
+                throw new AkunAnggotaException('Akun tidak bisa diaktifkan karena anggotanya tidak berstatus Aktif.');
             }
 
             $akun->update([
@@ -125,7 +125,7 @@ class AkunAnggotaService
         return DB::transaction(function () use ($akun) {
             $akun = AkunAnggota::whereKey($akun->id)->lockForUpdate()->firstOrFail();
             if (! $akun->no_wa) {
-                throw new AkunAnggotaException('Akun ini tidak punya nomor WA; isi nomor WA anggota lebih dulu.');
+                throw new AkunAnggotaException('Akun ini belum punya nomor WA. Isi nomor WA anggota lebih dulu.');
             }
             $sandi = Str::password(10, symbols: false);
             $akun->update([
@@ -141,11 +141,11 @@ class AkunAnggotaService
     /** @return array{sandi:string, tautan:string} */
     public function buatAkun(Anggota $anggota, User $oleh): array
     {
-        return $this->tanpaGalatUnik('Nomor WA anggota ini masih dipakai akun lain; periksa data akun anggota.', fn () => DB::transaction(function () use ($anggota, $oleh) {
+        return $this->tanpaGalatUnik('Nomor WA anggota ini masih dipakai akun lain. Periksa daftar akun anggota.', fn () => DB::transaction(function () use ($anggota, $oleh) {
             $anggota = Anggota::whereKey($anggota->id)->lockForUpdate()->firstOrFail();
 
             if (! $anggota->no_wa) {
-                throw new AkunAnggotaException('Anggota belum punya nomor WA, isi nomor lebih dulu.');
+                throw new AkunAnggotaException('Anggota ini belum punya nomor WA. Isi nomornya lebih dulu.');
             }
             if (AkunAnggota::where('anggota_id', $anggota->id)->exists()) {
                 throw new AkunAnggotaException('Anggota ini sudah punya akun.');

@@ -61,6 +61,9 @@ class AdminPanelProvider extends PanelProvider
             ->login(Masuk::class) // tanpa tabindex positif bawaan Filament
             ->profile(EditProfil::class) // ganti nama, email, dan sandi sendiri
             ->brandName('Pusara Bakti')
+            ->brandLogo(fn () => view('filament.merek'))
+            ->brandLogoHeight('2.25rem')
+            ->favicon(asset('images/favicon.png'))
             ->colors([
                 'primary' => Color::hex($t['warna']['utama']),
                 'success' => Color::hex($t['warna']['sukses']),
@@ -71,7 +74,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             // display=optional: font yang datang terlambat tidak ditukar, jadi teks tidak bergeser saat dimuat.
             ->font($font = trim(explode(',', $t['font']['keluarga'])[0], "' \""),
-                'https://fonts.bunny.net/css?family='.str($font)->slug().':400,700&display=optional')
+                'https://fonts.bunny.net/css?family='.str($font)->slug().':400,500,600,700&display=optional')
             ->darkMode(false) // palet "buku kas" hanya terang; kontras terukur hanya untuk mode terang
             ->unsavedChangesAlerts()
             ->viteTheme('resources/css/filament/admin/theme.css')
@@ -117,6 +120,10 @@ class AdminPanelProvider extends PanelProvider
                     .collect($t['warna'])->map(fn ($hex, $kunci) => '--warna-'.str_replace('_', '-', $kunci).':'.$hex.';')->implode('')
                     .'--ukuran-dasar:'.$profil['font_px'] / 16 .'rem;--ukuran-sentuh:'.$profil['sentuh_px'] / 16 .'rem;--ukuran-sentuh-pimpinan:'.$t['ukuran']['sentuh_pimpinan_px'] / 16 .'rem}</style>');
             })
+            // Fraunces miring hanya untuk judul halaman masuk, jadi hanya dimuat di halaman itu.
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => new HtmlString(
+                '<link rel="stylesheet" href="https://fonts.bunny.net/css?family=fraunces:500i&display=optional">'
+            ), scopes: Masuk::class)
             // Di HP laci menu tertutup saat halaman dibuka (bawaan Filament: terbuka pada kunjungan pertama, menutupi Beranda).
             ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): HtmlString => new HtmlString(
                 '<script>document.addEventListener("alpine:init",()=>{if(matchMedia("(max-width: 1023.98px)").matches)window.Alpine.store("sidebar")?.close()})</script>'

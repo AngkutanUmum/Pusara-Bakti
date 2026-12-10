@@ -79,7 +79,7 @@ it('tunggakan tahun berjalan tidak dihitung', function () {
     tagihanUji($a, now()->year);
 
     expect(app(DasborService::class)->penunggak())->toHaveCount(0)
-        ->and(app(TunggakanService::class)->hitung($a))->toBe(['tahun' => 0, 'sisa' => 0, 'berpotensiHilangHak' => false]);
+        ->and(app(TunggakanService::class)->dariTagihan($a->tagihan()->get()))->toBe(['tahun' => 0, 'sisa' => 0, 'berpotensiHilangHak' => false]);
 });
 
 it('berpotensiHilangHak mengikuti aturan 24 bulan', function () {
@@ -87,17 +87,17 @@ it('berpotensiHilangHak mengikuti aturan 24 bulan', function () {
     $a = Anggota::factory()->create();
     tagihanUji($a, 2024);
     tagihanUji($a, 2025, 10000);
-    expect($svc->hitung($a, 2026)['berpotensiHilangHak'])->toBeFalse();   // 2025 terbayar sebagian
+    expect($svc->dariTagihan($a->tagihan()->get(), 2026)['berpotensiHilangHak'])->toBeFalse();   // 2025 terbayar sebagian
 
     $b = Anggota::factory()->create();
     tagihanUji($b, 2024);
     tagihanUji($b, 2025);
-    $h = $svc->hitung($b, 2026);
+    $h = $svc->dariTagihan($b->tagihan()->get(), 2026);
     expect($h)->toBe(['tahun' => 2, 'sisa' => 250000, 'berpotensiHilangHak' => true]);
 
     $c = Anggota::factory()->create();
     tagihanUji($c, 2025);   // 2024 tidak ada tagihannya
-    expect($svc->hitung($c, 2026)['berpotensiHilangHak'])->toBeFalse();
+    expect($svc->dariTagihan($c->tagihan()->get(), 2026)['berpotensiHilangHak'])->toBeFalse();
 
     expect(TunggakanService::berpotensiHilangHak(Tagihan::where('anggota_id', $b->id)->get(), 2026))->toBeTrue();
 });

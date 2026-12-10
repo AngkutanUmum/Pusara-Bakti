@@ -16,8 +16,10 @@ use App\Models\Kasus;
 use App\Models\Keluarga;
 use App\Models\User;
 use App\Services\KasusService;
+use App\Support\Rupiah;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -131,15 +133,18 @@ class KasusResource extends Resource
             Section::make('Asesmen')->schema([
                 Select::make('lokasi_wafat')->label('Lokasi wafat')
                     ->options(['rumah' => 'Rumah', 'rs' => 'Rumah sakit', 'lainnya' => 'Lainnya'])->required(),
-                Toggle::make('butuh_ambulans')->label('Butuh ambulans'),
-                Toggle::make('butuh_tandu')->label('Butuh tandu'),
-                Toggle::make('pb_memandikan')->label('Pusara Bakti memandikan')->default(true),
-                Toggle::make('pb_mengkafani')->label('Pusara Bakti mengkafani')->default(true),
                 Select::make('lokasi_pemandian')->label('Lokasi pemandian')
                     ->options(['rumah_duka' => 'Rumah duka', 'masjid' => 'Masjid', 'rs' => 'Rumah sakit', 'tidak_ada' => 'Tidak ada'])->required(),
                 Select::make('makam_jenis')->label('Jenis makam')
                     ->options(['tpu_rekanan' => 'TPU rekanan', 'di_luar_tpu' => 'Di luar TPU'])->required(),
                 TextInput::make('lokasi_makam')->label('Lokasi makam')->required()->maxLength(255),
+                // Sakelar dikumpulkan di baris sendiri agar tidak berselang-seling dengan isian pilihan.
+                Grid::make(['default' => 1, 'md' => 2])->schema([
+                    Toggle::make('butuh_ambulans')->label('Butuh ambulans'),
+                    Toggle::make('butuh_tandu')->label('Butuh tandu'),
+                    Toggle::make('pb_memandikan')->label('Pusara Bakti memandikan')->default(true),
+                    Toggle::make('pb_mengkafani')->label('Pusara Bakti mengkafani')->default(true),
+                ])->columnSpanFull(),
             ])->columns(2),
 
             Section::make('Jadwal')->schema([
@@ -174,7 +179,7 @@ class KasusResource extends Resource
                 TextEntry::make('pb_mengkafani')->label('PB mengkafani')->formatStateUsing(fn ($state) => $state ? 'Ya' : 'Tidak'),
                 TextEntry::make('lokasi_pemandian')->label('Lokasi pemandian')
                     ->formatStateUsing(fn ($state) => ['rumah_duka' => 'Rumah duka', 'masjid' => 'Masjid', 'rs' => 'Rumah sakit', 'tidak_ada' => 'Tidak ada'][$state->value]),
-                TextEntry::make('uang_duka_nominal')->label('Uang duka')->formatStateUsing(fn ($state) => 'Rp '.number_format((int) $state, 0, ',', '.')),
+                TextEntry::make('uang_duka_nominal')->label('Uang duka')->formatStateUsing(fn ($state) => Rupiah::format($state)),
                 TextEntry::make('jadwal_pemakaman')->label('Jadwal pemakaman')->dateTime('d M Y H:i')->placeholder('-'),
                 TextEntry::make('catatan')->label('Catatan')->placeholder('-'),
             ])->columns(['default' => 1, 'md' => 3]),

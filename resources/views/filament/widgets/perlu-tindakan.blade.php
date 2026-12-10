@@ -1,5 +1,5 @@
 <x-filament-widgets::widget>
-    <x-filament::section heading="Perlu tindakan">
+    <x-filament::section heading="Daftar yang harus di follow-up">
         @if ($pimpinan)
             @forelse ($antrean as $baris)
                 @php $p = $baris['p']; @endphp

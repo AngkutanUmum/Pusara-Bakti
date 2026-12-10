@@ -136,7 +136,7 @@ class KasusService
 
             if ($this->sudahBerangkat($kasus) || $kasus->kasTransaksi()->exists()) {
                 throw ValidationException::withMessages([
-                    'kasus' => 'Kasus sudah berangkat / sudah punya transaksi kas; hapus tidak diizinkan. Koreksi lewat menu Kas dan penutupan.',
+                    'kasus' => 'Kasus ini tidak bisa dihapus karena tim sudah berangkat atau sudah ada transaksi kas. Koreksi lewat menu Kas dan penutupan kasus.',
                 ]);
             }
 
@@ -430,7 +430,7 @@ class KasusService
                     if (! isset($e->errors()['jumlah'])) {
                         throw $e;
                     }
-                    throw ValidationException::withMessages(['jumlah_terpakai' => "Stok sistem {$bahan->nama} hanya {$bahan->stok()}; koreksi stok dulu lewat menu Bahan (catat mutasi Masuk berketerangan 'koreksi') lalu ulangi."]);
+                    throw ValidationException::withMessages(['jumlah_terpakai' => "Stok sistem {$bahan->nama} hanya {$bahan->stok()}. Koreksi stok dulu di menu Bahan dengan mencatat mutasi Masuk berketerangan 'koreksi', lalu ulangi."]);
                 }
             }
             $item->update(['jumlah_terpakai' => $terpakai]);
@@ -505,7 +505,7 @@ class KasusService
             $butuhPenerus = $kasus->jenis_almarhum === JenisAlmarhum::AnggotaUtama && $hidup->isNotEmpty();
             $barisPenerus = null;
             if ($butuhPenerus && $penerus === null) {
-                $galat['penerus'] = 'Almarhum kepala KK yang masih punya keluarga hidup; pilih penerus KK.';
+                $galat['penerus'] = 'Almarhum adalah kepala KK dan keluarganya masih ada. Pilih penerus KK.';
             } elseif ($butuhPenerus) {
                 $barisPenerus = $hidup->firstWhere('id', $penerus->id);
                 if ($barisPenerus === null) {
@@ -520,12 +520,12 @@ class KasusService
             if (! in_array($keputusan, $opsi, true)) {
                 $pilihan = implode(' atau ', array_map(fn (KeputusanTunggakan $o) => '"'.$o->label().'"', $opsi));
                 $galat['keputusan_tunggakan'] = match (true) {
-                    $keputusan === KeputusanTunggakan::Diputihkan && $kasus->status_ekonomi !== StatusEkonomi::TidakMampu => "Pemutihan hanya untuk almarhum berstatus tidak mampu; pilih {$pilihan}.",
+                    $keputusan === KeputusanTunggakan::Diputihkan && $kasus->status_ekonomi !== StatusEkonomi::TidakMampu => "Pemutihan hanya untuk almarhum berstatus tidak mampu. Pilih {$pilihan}.",
                     $keputusan === KeputusanTunggakan::TidakAda => "Almarhum masih punya tunggakan; pilih {$pilihan}.",
                     default => "Keputusan tunggakan \"{$keputusan->label()}\" tidak berlaku untuk kasus ini; pilih {$pilihan}.",
                 };
             } elseif ($keputusan === KeputusanTunggakan::DicatatManual && trim((string) $catatan) === '') {
-                $galat['catatan_tunggakan'] = 'Catatan wajib diisi bila tunggakan tetap tercatat belum lunas (jelaskan cara penyelesaiannya).';
+                $galat['catatan_tunggakan'] = 'Tunggakan masih tercatat belum lunas. Tulis di catatan bagaimana tunggakan ini akan diselesaikan.';
             }
 
             if ($galat !== []) {

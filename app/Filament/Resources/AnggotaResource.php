@@ -78,7 +78,7 @@ class AnggotaResource extends Resource
             Textarea::make('alamat')->label('Alamat')->columnSpanFull(),
             Textarea::make('catatan')->label('Catatan')->columnSpanFull(),
             Section::make('Status ekonomi')
-                ->description('Ditetapkan korwil / ketua RT sebelum kejadian.')
+                ->description('Ditetapkan korwil atau ketua RT sebelum ada kejadian.')
                 ->schema([
                     Select::make('status_ekonomi')->label('Status ekonomi')
                         ->options(['biasa' => 'Biasa', 'tidak_mampu' => 'Tidak mampu'])
@@ -136,7 +136,7 @@ class AnggotaResource extends Resource
      */
     public static function aksiHapus(\Filament\Actions\DeleteAction|DeleteAction $aksi): \Filament\Actions\DeleteAction|DeleteAction
     {
-        return $aksi->failureNotificationTitle('Anggota ini sudah punya riwayat (tagihan, keluarga, atau kasus) dan tidak bisa dihapus. Ubah statusnya menjadi Nonaktif.')
+        return $aksi->failureNotificationTitle('Anggota ini tidak bisa dihapus karena sudah punya tagihan, keluarga, atau kasus. Ubah statusnya menjadi Nonaktif.')
             ->using(function (Anggota $record): bool {
                 try {
                     return (bool) $record->delete();

@@ -71,7 +71,7 @@ test('nama 120 karakter dan nominal 12 digit tampil utuh di kartu persetujuan Pi
     $this->actingAs(User::factory()->create(['peran' => Peran::Pimpinan]));
 
     $this->get('/admin/persetujuan')->assertOk()
-        ->assertSee('Rp 999.999.999.999')
+        ->assertSee('Rp999.999.999.999')
         ->assertSee(e($this->nama), false);
 });
 

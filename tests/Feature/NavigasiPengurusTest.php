@@ -39,7 +39,7 @@ test('menu dikelompokkan dan berurutan sesuai kelompok', function () {
     expect(navigasiUntuk(Peran::AdminBendahara))->toBe([
         '' => ['Beranda'],
         'Anggota' => ['Anggota', 'Akun anggota', 'Permintaan perubahan'],
-        'Uang' => ['Iuran dan tagihan', 'Pembayaran iuran', 'Impor iuran', 'Uang masuk', 'Uang keluar', 'Laporan keuangan', 'Kepatuhan iuran'],
+        'Keuangan' => ['Iuran dan tagihan', 'Pembayaran iuran', 'Impor iuran', 'Uang masuk', 'Uang keluar', 'Laporan keuangan', 'Kepatuhan iuran'],
         'Layanan duka' => ['Kasus', 'Rekap kasus'],
         'Inventaris' => ['Aset', 'Pemakaian aset', 'Bahan', 'Mutasi stok', 'Perbaikan'],
         'Persetujuan' => ['Persetujuan'],
@@ -59,7 +59,7 @@ test('Pimpinan tidak melihat input uang, Pengaturan, dan Akun anggota di menu', 
     $nav = navigasiUntuk(Peran::Pimpinan);
 
     expect($nav)->not->toHaveKey('Pengaturan')
-        ->and($nav['Uang'])->toBe(['Iuran dan tagihan', 'Laporan keuangan', 'Kepatuhan iuran'])
+        ->and($nav['Keuangan'])->toBe(['Iuran dan tagihan', 'Laporan keuangan', 'Kepatuhan iuran'])
         ->and($nav['Anggota'])->toBe(['Anggota', 'Permintaan perubahan']);
 });
 
@@ -130,8 +130,8 @@ test('panel pengurus memuat tema sendiri dan panel anggota tetap memakai tema an
     $this->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]))
         ->get('/admin/anggotas')->assertOk()
         ->assertSee('vite:resources/css/filament/admin/theme.css', false)
-        ->assertSee('--warna-latar:#F2F4F3', false)
-        ->assertSee('fonts.bunny.net/css?family=atkinson-hyperlegible', false)
+        ->assertSee('--warna-latar:#F2E8CF', false)
+        ->assertSee('fonts.bunny.net/css?family=plus-jakarta-sans', false)
         ->assertDontSee('resources/css/filament/anggota', false);
 });
 

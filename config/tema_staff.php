@@ -5,10 +5,10 @@
 // Rasio kontras dan ukuran minimum dijaga oleh tests/Unit/TemaStaffTest.php.
 $palet = [
     'putih' => '#FFFFFF',
-    'abu_hijau' => '#F2F4F3',   // latar kerja dingin, bukan krem panel anggota
-    'arang' => '#18211D',
-    'abu_tua' => '#4A5752',
-    'hijau_tua' => '#1F5C45',   // DNA merek bersama /anggota
+    'krem' => '#F2E8CF',        // DESIGN.md "Islamic Green": latar krem
+    'tinta' => '#0F172A',
+    'abu_tua' => '#475569',
+    'zaitun' => '#4F6B1B',      // zaitun DESIGN.md (#6B8E23) digelapkan: teks putih/krem di atasnya harus >= 4.5:1
     'hijau_dalam' => '#17583A',
     'hijau_muda' => '#E2F1E8',
     'kuning_tua' => '#7A4100',
@@ -20,8 +20,8 @@ $palet = [
 ];
 
 $font = [
-    // Satu keluarga untuk semua (judul, label, angka): huruf mudah dibedakan (0/O, 1/l/I) penting untuk nominal.
-    'keluarga' => "'Atkinson Hyperlegible', system-ui, sans-serif",
+    // Satu keluarga untuk semua (judul, label, angka); Fraunces miring hanya di judul halaman masuk.
+    'keluarga' => "'Plus Jakarta Sans', system-ui, sans-serif",
     'dasar_px' => 16,
     'pimpinan_px' => 18,
 ];
@@ -33,11 +33,13 @@ $ukuran = [
 
 return [
     'warna' => [
-        'teks' => $palet['arang'],
+        'teks' => $palet['tinta'],
         'teks_redup' => $palet['abu_tua'],
-        'latar' => $palet['abu_hijau'],
+        'latar' => $palet['krem'],
         'latar_kartu' => $palet['putih'],
-        'utama' => $palet['hijau_tua'],
+        'sidebar' => $palet['zaitun'],
+        'sidebar_teks' => $palet['krem'],
+        'utama' => $palet['zaitun'],
         'utama_teks' => $palet['putih'],
         'sukses' => $palet['hijau_dalam'],
         'sukses_latar' => $palet['hijau_muda'],

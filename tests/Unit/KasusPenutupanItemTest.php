@@ -141,7 +141,7 @@ it('terpakai_melebihi_stok_sistem_ditolak_dengan_pesan_koreksi_stok_dan_stok_tet
         $this->fail('Seharusnya ditolak.');
     } catch (ValidationException $e) {
         expect($e->errors())->toHaveKey('jumlah_terpakai')
-            ->and($e->errors()['jumlah_terpakai'][0])->toContain('koreksi stok dulu')->toContain('hanya 2');
+            ->and($e->errors()['jumlah_terpakai'][0])->toContain('Koreksi stok dulu')->toContain('hanya 2');
     }
     expect($b->stok())->toBe(2)->and($i->fresh()->jumlah_terpakai)->toBeNull();
 });

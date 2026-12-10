@@ -37,10 +37,10 @@ function hitungQuery(string $halaman): int
     return $n;
 }
 
-it('rupiah memformat 1250000 menjadi Rp 1.250.000 dan rata kanan', function () {
+it('rupiah memformat 1250000 menjadi Rp1.250.000 dan rata kanan', function () {
     $k = TabelPengurus::rupiah('jumlah');
 
-    expect($k->formatState(1250000))->toBe('Rp 1.250.000')
+    expect($k->formatState(1250000))->toBe('Rp1.250.000')
         ->and($k->getAlignment())->toBe(Alignment::End);
 });
 

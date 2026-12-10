@@ -21,7 +21,8 @@ it('teks_utama_aaa_di_latar_dan_kartu', function () {
 
 it('tombol_dan_status_aa', function () {
     $w = temaStaff()['warna'];
-    expect(Kontras::rasio($w['utama_teks'], $w['utama']))->toBeGreaterThanOrEqual(4.5);
+    expect(Kontras::rasio($w['utama_teks'], $w['utama']))->toBeGreaterThanOrEqual(4.5)
+        ->and(Kontras::rasio($w['sidebar_teks'], $w['sidebar']))->toBeGreaterThanOrEqual(4.5);
     foreach (['sukses', 'peringatan', 'bahaya', 'info'] as $k) {
         expect(Kontras::rasio($w[$k], $w[$k.'_latar']))->toBeGreaterThanOrEqual(4.5);
     }

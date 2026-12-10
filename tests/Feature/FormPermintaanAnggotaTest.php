@@ -76,7 +76,7 @@ test('permintaan keempat menampilkan pesan batas dalam bahasa sehari-hari', func
     }
 
     $this->get('/anggota/permintaan/buat')->assertOk()
-        ->assertSee('Anda sudah punya 3 permintaan yang menunggu. Mohon tunggu pengurus memeriksanya.')
+        ->assertSee('Anda masih punya 3 permintaan yang belum diperiksa. Tunggu pengurus memeriksanya dulu.')
         ->assertDontSee('pilihan-kartu', false);
 });
 

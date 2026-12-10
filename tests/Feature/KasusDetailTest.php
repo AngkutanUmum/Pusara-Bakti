@@ -210,7 +210,7 @@ it('tutup_menampilkan_pesan_prasyarat_yang_belum_terpenuhi', function () {
         ->assertNotified()
         ->assertSee('Pengembalian aset belum dicatat')
         ->assertSee('Jumlah bahan terpakai belum dikonfirmasi')
-        ->assertSee('pilih penerus KK');
+        ->assertSee('Pilih penerus KK');
     expect($k->fresh()->status)->not->toBe(StatusKasus::Ditutup);
 });
 
@@ -239,7 +239,7 @@ it('penerus_wajib_dipilih_untuk_kepala_kk_dengan_keluarga_hidup', function () {
     $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
         ->assertSee('Penerus KK')
         ->set('data.keputusan_tunggakan', 'tidak_ada')
-        ->call('tutup')->assertSee('pilih penerus KK');
+        ->call('tutup')->assertSee('Pilih penerus KK');
     expect($k->fresh()->status)->not->toBe(StatusKasus::Ditutup);
 
     $t->set('data.penerus_id', $anak->id)->call('tutup');
@@ -258,9 +258,9 @@ it('ringkasan_biaya_dan_kekurangan_langsung_segar_setelah_aksi', function () {
     masukDetailSebagai(Peran::AdminBendahara);
     $k = kasusDetailUji([], Anggota::factory()->create());
     setujuiBayarKasusUji($k);
-    $r = rmBiaya($k)->assertSee('Keluar Rp 0')
+    $r = rmBiaya($k)->assertSee('Keluar Rp0')
         ->callTableAction('bayarUangDuka', data: ['bukti' => buktiUji(), 'tanggal' => '2026-12-02', 'akun' => 'bsi']);
-    $r->assertSee('Keluar Rp 1.100.000');
+    $r->assertSee('Keluar Rp1.100.000');
 
     $k2 = kasusDetailUji();
     $i = itemDetailAset($k2, 1, 3);
@@ -289,7 +289,7 @@ it('tutup_menampilkan_galat_item_dan_prasyarat_lain_sekaligus', function () {
         ->set("data.aset.{$ia->id}.baik", 1)
         ->call('tutup')
         ->assertSee('harus sama dengan jumlah dibawa')
-        ->assertSee('pilih penerus KK');
+        ->assertSee('Pilih penerus KK');
     expect($k->fresh()->status)->not->toBe(StatusKasus::Ditutup)
         ->and($ib->fresh()->jumlah_terpakai)->toBe(4);
 });
@@ -334,7 +334,7 @@ it('penutupan_kasus_keluarga_menampilkan_tunggakan_kk_tanpa_pilihan_keputusan', 
     $k = kasusDetailUji(['jenis_almarhum' => 'keluarga', 'keluarga_id' => $istri->id, 'status_ekonomi' => 'tidak_mampu'], $a);
 
     Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
-        ->assertSee('2025: sisa Rp 125.000')
+        ->assertSee('2025: sisa Rp125.000')
         ->assertDontSee('Keputusan tunggakan')
         ->assertDontSee('Diputihkan (tidak mampu)')
         ->assertSet('data.keputusan_tunggakan', 'tidak_ada')

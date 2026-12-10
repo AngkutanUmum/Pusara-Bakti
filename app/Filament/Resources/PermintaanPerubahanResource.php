@@ -140,7 +140,7 @@ class PermintaanPerubahanResource extends Resource
                     ->visible(fn (PermintaanPerubahan $record) => self::bisaKelola() && $record->status === StatusPermintaan::Menunggu)
                     ->requiresConfirmation()
                     ->modalDescription(fn (PermintaanPerubahan $record) => $record->mengubahNomorLogin()
-                        ? 'Perhatian: nomor login anggota ikut berubah. Verifikasi nomor baru lewat chat.'
+                        ? 'Nomor login anggota ikut berubah. Pastikan nomor baru benar lewat chat WhatsApp.'
                         : 'Perubahan akan langsung diterapkan.')
                     ->action(function (PermintaanPerubahan $record) {
                         $ubahLogin = $record->mengubahNomorLogin();
@@ -148,7 +148,7 @@ class PermintaanPerubahanResource extends Resource
                             $n = Notification::make()->success()->title('Permintaan disetujui');
                             if ($ubahLogin) {
                                 $n->warning()->title('Disetujui: verifikasi nomor baru lewat chat')
-                                    ->body('Nomor login anggota sudah berubah. Pastikan nomor baru benar dengan menghubunginya lewat chat.')->persistent();
+                                    ->body('Nomor login anggota sudah berubah. Hubungi nomor baru lewat WhatsApp untuk memastikan nomornya benar.')->persistent();
                             }
                             $n->send();
                         }

@@ -7,7 +7,7 @@ return [
     // Urutan grup di sidebar; kunci dipakai kolom 'grup' pada item.
     'grup' => [
         'anggota' => 'Anggota',
-        'uang' => 'Uang',
+        'uang' => 'Keuangan',
         'layanan_duka' => 'Layanan duka',
         'inventaris' => 'Inventaris',
         'persetujuan' => 'Persetujuan',

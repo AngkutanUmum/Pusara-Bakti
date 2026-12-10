@@ -1,15 +1,15 @@
 <x-filament-widgets::widget>
-    <x-filament::section heading="Penunggak Iuran">
+    <x-filament::section heading="Penunggak iuran">
         <x-slot name="headerEnd">
             <x-filament::button size="sm" color="gray" wire:click="ekspor">Ekspor Excel</x-filament::button>
         </x-slot>
-        <p class="mb-2 text-sm text-gray-500">{{ $penunggak->count() }} anggota aktif menunggak tagihan sebelum {{ $tahun }}. 50 teratas ditampilkan; ekspor memuat semuanya.</p>
         @if ($penunggak->isEmpty())
-            <p class="text-sm text-gray-500">Tidak ada penunggak.</p>
+            <p class="text-sm text-gray-500">Tidak ada tunggakan sebelum {{ $tahun }}.</p>
         @else
+            <p class="mb-2 text-sm text-gray-500">{{ $penunggak->count() }} anggota aktif masih punya tunggakan sebelum {{ $tahun }}.@if ($penunggak->count() > 50) Di sini tampil 50 teratas. Berkas ekspor memuat semuanya.@endif</p>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
-                    <thead><tr class="border-b border-gray-200 dark:border-white/10"><th class="py-1 pr-3">Nama</th><th class="pr-3">Wilayah</th><th class="pr-3 text-right">Tahun</th><th class="pr-3 text-right">Total Sisa</th><th><span class="sr-only">Status</span></th></tr></thead>
+                    <thead><tr class="border-b border-gray-200 dark:border-white/10"><th class="py-1 pr-3">Nama</th><th class="pr-3">Wilayah</th><th class="pr-3 text-right">Tahun</th><th class="pr-3 text-right">Total sisa</th><th><span class="sr-only">Status</span></th></tr></thead>
                     <tbody>
                         @foreach ($penunggak->take(50) as $r)
                             <tr class="border-b border-gray-100 dark:border-white/5">

@@ -107,7 +107,7 @@ class PermintaanPerubahanService
                 $dipakai = Anggota::where('no_wa', $no)->where('id', '!=', $a->id)->exists()
                     || AkunAnggota::nomorDipakaiAnggotaAktifLain($no, $a->id);
                 if ($dipakai) {
-                    throw new Galat("Nomor {$no} sudah dipakai KK lain; permintaan tidak dapat disetujui.");
+                    throw new Galat("Nomor {$no} sudah dipakai KK lain, jadi permintaan ini tidak bisa disetujui.");
                 }
                 $ubah['no_wa'] = $no;
             }

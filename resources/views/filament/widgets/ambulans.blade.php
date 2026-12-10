@@ -10,7 +10,7 @@
             <h4 class="font-medium">10 pemakaian terakhir</h4>
             <ul class="mb-3 text-sm">
                 @forelse ($d['riwayat'] as $p)
-                    <li>{{ $p->tanggal_mulai->translatedFormat('j M Y') }}{{ $p->tanggal_kembali ? ' - '.$p->tanggal_kembali->translatedFormat('j M Y') : ' (berjalan)' }}: {{ $p->pemakai }}, {{ $p->keperluan }}{{ $p->kasus ? ' (Kasus '.$p->kasus->nomor.')' : '' }}</li>
+                    <li>{{ $p->tanggal_mulai->translatedFormat('j M Y') }}{{ $p->tanggal_kembali ? ' sampai '.$p->tanggal_kembali->translatedFormat('j M Y') : ' (berjalan)' }}: {{ $p->pemakai }}, {{ $p->keperluan }}{{ $p->kasus ? ' (Kasus '.$p->kasus->nomor.')' : '' }}</li>
                 @empty
                     <li class="text-gray-500">Belum ada pemakaian.</li>
                 @endforelse

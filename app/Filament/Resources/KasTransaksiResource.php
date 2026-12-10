@@ -92,7 +92,7 @@ class KasTransaksiResource extends Resource
                     ->when(! $barisIuranImpor($record), fn ($q) => $q->where('nama', '!=', 'Iuran'))
                     ->when(! $barisImpor($record), fn ($q) => $q->whereNotIn('nama', KasService::KATEGORI_KASUS))
                     ->pluck('nama', 'id')->all())
-                ->helperText('Iuran anggota dicatat lewat menu Pembayaran; uang duka, santunan, dan biaya pemakaman bukan anggota dicatat dari halaman kasus.')
+                ->helperText('Iuran dicatat lewat menu Pembayaran. Uang duka, santunan, dan biaya pemakaman bukan anggota dicatat dari halaman kasus.')
                 ->searchable()->required()->live(),
             Select::make('akun')->label('Akun kas')
                 // Lama hanya untuk baris buku kas lama yang sudah ada; transaksi baru selalu BSI/Tunai.

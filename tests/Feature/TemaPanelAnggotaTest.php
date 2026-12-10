@@ -44,7 +44,7 @@ test('panel anggota memuat tema sendiri', function () {
         ->assertSee('vite:resources/css/filament/anggota/theme.css', false)
         ->assertSee('--ukuran-sentuh:3rem', false)
         ->assertSee('fonts.bunny.net/css?family=fraunces', false)
-        ->assertSee('atkinson-hyperlegible', false);
+        ->assertSee('plus-jakarta-sans', false);
 });
 
 test('admin panel has its own theme and keeps its sidebar', function () {
@@ -55,4 +55,8 @@ test('admin panel has its own theme and keeps its sidebar', function () {
         ->assertSee('resources/css/filament/admin/theme.css', false)
         ->assertDontSee('resources/css/filament/anggota', false)
         ->assertDontSee('fonts.bunny.net/css?family=fraunces', false);
+});
+
+test('halaman masuk admin memuat Fraunces miring', function () {
+    $this->get('/admin/login')->assertOk()->assertSee('fonts.bunny.net/css?family=fraunces:500i', false);
 });

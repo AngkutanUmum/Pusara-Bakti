@@ -65,7 +65,7 @@ it('halaman_menyebut_semua_kata_kunci', function () {
 it('kalimat_pembagian_infaq_sesuai_aturan', function () {
     masuk();
     $this->get('/admin/impor-iuran')->assertOk()
-        ->assertSee('Bila kolom Infaq Yayasan dan Infaq PB kosong, pembagian dihitung otomatis memakai tarif terbaru. Bila salah satu diisi, nilai yang diisi dipakai dan yang kosong dihitung 0.')
+        ->assertSee('Kalau kolom Infaq Yayasan dan Infaq PB kosong, pembagiannya dihitung otomatis dari tarif terbaru. Kalau hanya satu yang diisi, kolom yang kosong dihitung 0.')
         ->assertDontSee('tarif 2025');
 });
 
@@ -124,7 +124,7 @@ it('berkas_baru_menghapus_berkas_lama_dan_hasil_periksa', function () {
 
 it('impor_berhasil_menyebut_jumlah_dan_total', function () {
     halamanUji([...BARIS_SAH, ['Budi Uji', '15', '01', 2026, '2026-01-02', 125000]])->call('impor')
-        ->assertNotified('Impor iuran: 2 pembayaran, total Rp 250.000 dicatat');
+        ->assertNotified('Impor iuran: 2 pembayaran, total Rp250.000 dicatat');
 });
 
 it('path_berkas_tidak_bisa_diubah_dari_peramban', function () {

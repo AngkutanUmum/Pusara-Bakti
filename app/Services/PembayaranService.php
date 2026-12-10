@@ -10,6 +10,7 @@ use App\Models\Tagihan;
 use App\Models\TarifIuran;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PembayaranService
 {
@@ -47,6 +48,11 @@ class PembayaranService
         bool $dariImpor = false,
         ?string $bukti = null,
     ): Pembayaran {
+        // Sama dengan impor iuran: tagihan yang sudah diputihkan tidak menerima pembayaran.
+        if ($tagihan->diputihkan()) {
+            throw ValidationException::withMessages(['tagihan_id' => "Tagihan tahun {$tagihan->tahun} sudah diputihkan, jadi tidak bisa dibayar."]);
+        }
+
         return DB::transaction(function () use ($tagihan, $tanggal, $pecahan, $akun, $tahap, $keterangan, $dariImpor, $bukti) {
             $pembayaran = Pembayaran::create([
                 'tagihan_id' => $tagihan->id,

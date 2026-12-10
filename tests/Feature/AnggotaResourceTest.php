@@ -116,7 +116,7 @@ it('hapus_anggota_yang_punya_tagihan_ditolak_dengan_pesan_tanpa_galat_dan_tanpa_
     Livewire::test(ListAnggotas::class)
         ->assertTableBulkActionDoesNotExist('delete')
         ->callTableAction('delete', $anggota)
-        ->assertNotified('Anggota ini sudah punya riwayat (tagihan, keluarga, atau kasus) dan tidak bisa dihapus. Ubah statusnya menjadi Nonaktif.');
+        ->assertNotified('Anggota ini tidak bisa dihapus karena sudah punya tagihan, keluarga, atau kasus. Ubah statusnya menjadi Nonaktif.');
     Livewire::test(EditAnggota::class, ['record' => $anggota->id])->callAction('delete');
 
     expect(Anggota::find($anggota->id))->not->toBeNull();

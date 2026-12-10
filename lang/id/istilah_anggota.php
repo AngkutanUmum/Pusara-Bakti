@@ -64,5 +64,5 @@ return [
     'diajukan' => 'Diajukan',
     'catatan_saya' => 'Catatan saya',
     'catatan_pengurus' => 'Catatan pengurus',
-    'batas_menunggu' => 'Anda sudah punya :jumlah permintaan yang menunggu. Mohon tunggu pengurus memeriksanya.',
+    'batas_menunggu' => 'Anda masih punya :jumlah permintaan yang belum diperiksa. Tunggu pengurus memeriksanya dulu.',
 ];

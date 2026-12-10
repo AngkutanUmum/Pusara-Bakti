@@ -142,7 +142,7 @@ class PersetujuanResource extends Resource
     public static function tautanPengingat(): array
     {
         $n = Persetujuan::where('status', StatusPersetujuan::Menunggu->value)->count();
-        $pesan = "Assalamu'alaikum. Ada {$n} pengajuan persetujuan Pusara Bakti yang menunggu keputusan Bapak/Ibu. Mohon dibuka di aplikasi. Terima kasih.";
+        $pesan = "Assalamu'alaikum. Ada {$n} pengajuan persetujuan Pusara Bakti yang menunggu keputusan Bapak/Ibu. Silakan buka aplikasi untuk memeriksanya. Terima kasih.";
 
         return User::where('peran', Peran::Pimpinan->value)->whereNotNull('no_wa')->where('no_wa', '!=', '')
             ->orderBy('name')->get()

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Anggota;
 use App\Models\Tagihan;
 use Illuminate\Support\Collection;
 
@@ -25,12 +24,6 @@ class TunggakanService
 
             return $t !== null && self::terbayar($t) === 0;
         });
-    }
-
-    /** @return array{tahun:int, sisa:int, berpotensiHilangHak:bool} */
-    public function hitung(Anggota $a, ?int $tahunAcuan = null): array
-    {
-        return $this->dariTagihan($a->tagihan()->withSum('pembayaran as terbayar_sum', 'jumlah')->get(), $tahunAcuan);
     }
 
     /**

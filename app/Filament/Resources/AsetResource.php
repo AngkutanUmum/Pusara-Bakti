@@ -49,7 +49,7 @@ class AsetResource extends Resource
             $baru = (int) $get('jumlah') - ($get('lacak_kondisi') ? (int) $get('jumlah_rusak') : 0);
             $lama = $record->jumlah - $record->jumlah_rusak;
             if ($record->tersediaMinimum(now()) + ($baru - $lama) < 0) {
-                $fail('Jumlah dikurangi rusak tidak boleh kurang dari yang sedang dipinjam atau dijadwalkan.');
+                $fail('Jumlah aset yang baik tidak boleh kurang dari yang sedang dipinjam atau dijadwalkan.');
             }
         };
 

@@ -123,10 +123,10 @@ test('halaman tagihan dan layanan memakai kartu di layar kecil', function () {
     $this->get('/anggota/kasus')->assertOk()->assertSee('data-kartu-kasus', false)->assertSee($k->nomor);
 });
 
-test('jumlah rupiah memakai format Rp 1.250.000', function () {
+test('jumlah rupiah memakai format Rp1.250.000', function () {
     $a = ($this->kk)('081200000001');
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun, 'jumlah' => 1250000]);
     ($this->masuk)($a);
 
-    $this->get('/anggota')->assertOk()->assertSee('Rp 1.250.000');
+    $this->get('/anggota')->assertOk()->assertSee('Rp1.250.000');
 });

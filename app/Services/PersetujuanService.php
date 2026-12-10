@@ -165,7 +165,7 @@ class PersetujuanService
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->first()
-                ?? throw $gagal("Transaksi {$jenis->label()} sebesar {$rp($jumlah)} memerlukan persetujuan Pimpinan yang belum tersedia. Ajukan persetujuan terlebih dahulu.");
+                ?? throw $gagal("Transaksi {$jenis->label()} sebesar {$rp($jumlah)} perlu persetujuan Pimpinan. Ajukan persetujuan dulu.");
         }
 
         $p->update(['status' => StatusPersetujuan::Terpakai, 'terpakai_pada' => now()]);

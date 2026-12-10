@@ -276,7 +276,7 @@ it('t5_pesan_kelebihan_bayar_memakai_rp', function () {
         app(KasusBiayaService::class)->terimaBiayaNonAnggota($k, 2000000, today(), AkunKas::Tunai);
         $this->fail('harus ditolak');
     } catch (ValidationException $e) {
-        expect($e->errors()['jumlah'][0])->toContain('(Rp 1.500.000)');
+        expect($e->errors()['jumlah'][0])->toContain('(Rp1.500.000)');
     }
 });
 

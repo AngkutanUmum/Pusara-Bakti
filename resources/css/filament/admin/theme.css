@@ -1,4 +1,5 @@
 @import '/vendor/filament/filament/resources/css/theme.css';
+@import '../islamic-green.css';
 
 @config 'tailwind.config.js';
 
@@ -8,8 +9,7 @@
     --ukuran-dasar: 1rem; /* 16px; Pimpinan 18px */
     --ukuran-sentuh: 2.75rem; /* 44px; Pimpinan 48px */
     --ease-keluar: cubic-bezier(0.23, 1, 0.32, 1);
-    /* Sidebar: lapisan netral kedua, sedikit lebih dingin dari latar kerja. Teks redup di atasnya tetap >= 5.8:1. */
-    --warna-sidebar: color-mix(in srgb, var(--warna-latar, #f2f4f3) 92%, var(--warna-utama, #1f5c45));
+    --bayangan-lembut: 0 2px 4px -1px rgb(15 23 42 / 0.05), 0 1px 2px -1px rgb(15 23 42 / 0.04);
 }
 
 html {
@@ -24,28 +24,67 @@ body {
     color: var(--warna-teks, #18211d);
 }
 
-/* Latar kerja dingin; kartu putih dengan garis tipis, tanpa bayangan berlapis. */
+/* DESIGN.md "Islamic Green": latar krem, sidebar zaitun berteks krem, kartu putih sudut 20px berbayang lembut. */
 .fi-body,
 .fi-layout {
-    background-color: var(--warna-latar, #f2f4f3);
+    background-color: var(--warna-latar, #f2e8cf);
 }
-.fi-sidebar {
-    background-color: var(--warna-sidebar);
-    border-inline-end: 1px solid rgba(var(--gray-300), 1);
+.fi-sidebar,
+.fi-sidebar-header {
+    background-color: var(--warna-sidebar, #4f6b1b);
+}
+.fi-sidebar-header {
+    box-shadow: none;
+    border-bottom: 1px solid rgb(255 255 255 / 0.1);
+}
+.fi-sidebar .merek-teks,
+.fi-sidebar-group-label,
+.fi-sidebar-group-icon,
+.fi-sidebar-group-collapse-button,
+.fi-sidebar-item-label,
+.fi-sidebar-item-icon {
+    color: var(--warna-sidebar-teks, #f2e8cf) !important;
+}
+.fi-sidebar-group-label {
+    font-weight: 600;
+}
+.fi-sidebar-item-button:hover {
+    background-color: rgb(255 255 255 / 0.1);
+}
+.fi-sidebar-item.fi-active > .fi-sidebar-item-button {
+    background-color: var(--warna-sidebar-teks, #f2e8cf);
+}
+.fi-sidebar-item.fi-active .fi-sidebar-item-label,
+.fi-sidebar-item.fi-active .fi-sidebar-item-icon {
+    color: var(--warna-sidebar, #4f6b1b) !important;
+}
+/* Fokus zaitun tak terlihat di atas sidebar zaitun. */
+.fi-sidebar :focus-visible {
+    outline-color: var(--warna-sidebar-teks, #f2e8cf);
 }
 .fi-topbar > nav {
     background-color: var(--warna-latar-kartu, #fff);
+    box-shadow: 0 1px 0 #e2e8f0;
 }
 .fi-section,
 .fi-ta-ctn,
 .fi-wi-stats-overview-stat {
     background-color: var(--warna-latar-kartu, #fff);
-    border: 1px solid rgba(var(--gray-300), 1);
-    border-radius: 0.5rem;
-    box-shadow: none;
+    border: 1px solid #e2e8f0;
+    box-shadow: var(--bayangan-lembut);
+}
+.fi-header-heading {
+    letter-spacing: -0.6px;
 }
 
-/* Keberanian di satu tempat: angka uang besar, lurus dalam kolom. Atkinson punya fitur tnum. */
+/* Halaman masuk: judul Fraunces miring (satu-satunya pemakaian Fraunces di panel). */
+.fi-simple-header-heading {
+    font-family: 'Fraunces', Georgia, serif;
+    font-style: italic;
+    font-weight: 500;
+}
+
+/* Keberanian di satu tempat: angka uang besar, lurus dalam kolom. Plus Jakarta Sans punya fitur tnum. */
 .fi-wi-stats-overview-stat-value,
 .fi-ta-text-item-label,
 .fi-ta-cell {
@@ -310,9 +349,10 @@ label {
 }
 .kp-kartu {
     background-color: var(--warna-latar-kartu, #fff);
-    border: 1px solid rgba(var(--gray-300), 1);
-    border-radius: 0.5rem;
-    padding: 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius-kartu);
+    box-shadow: var(--bayangan-lembut);
+    padding: 1.25rem;
 }
 .kp-judul {
     font-size: 1.125rem;
