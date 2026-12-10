@@ -34,10 +34,10 @@
                 @empty
                     <p class="kp-kosong">{{ $riwayat ? 'Belum ada keputusan yang tercatat.' : 'Tidak ada pengajuan yang menunggu keputusan. Terima kasih, Bapak/Ibu.' }}</p>
                 @endforelse
-                @if ($records instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator && $records->total())
-                    <x-filament::pagination class="kp-halaman" :paginator="$records" :page-options="[10, 25, 50]" current-page-option-property="tableRecordsPerPage" />
-                @endif
             </div>
+            @if ($records instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator && $records->total())
+                <x-filament::pagination class="kp-halaman" :paginator="$records" :page-options="[10, 25, 50]" current-page-option-property="tableRecordsPerPage" />
+            @endif
         @endif
 
         {{-- Tabel tetap dirender untuk Pimpinan (tab, paginasi, dan aksi memakai state tabel), tetapi hanya .fi-ta-ctn yang disembunyikan: modal aksi ada di luarnya. --}}
