@@ -339,7 +339,8 @@ class LedgerImporter
             return KasKategori::where('nama', 'Lainnya')->firstOrFail();
         }
 
-        $kategori = KasKategori::where('nama', $nama)->firstOrFail();
+        // Kategori lama yang bukan kategori tetap (TPU, Bensin, ...) dibuat saat pertama muncul, searah baris itu.
+        $kategori = KasKategori::firstOrCreate(['nama' => $nama], ['jenis' => $arah]);
         if ($kategori->jenis !== null && $kategori->jenis !== $arah) {
             $this->isu($no, 'arah_kategori', "Uraian '{$uraian}' cocok dengan kategori {$nama} (kas {$kategori->jenis->value}) "
                 ."tetapi nominal ada di kolom {$arah->value}; dicatat sebagai Lainnya: ".$this->ringkas($sel));

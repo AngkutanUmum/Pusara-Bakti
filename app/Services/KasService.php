@@ -22,6 +22,9 @@ class KasService
     /** Kategori yang hanya boleh dicatat dari halaman kasus (baris kas ber-kasus_id). */
     public const KATEGORI_KASUS = ['Uang Duka', 'Santunan Tidak Mampu', 'Biaya Pemakaman Non-Anggota'];
 
+    /** Kategori yang hanya dicatat lewat jalurnya sendiri (Pembayaran, tombol kasus, pemindahan saldo), bukan sebagai biaya bebas. */
+    public const KATEGORI_JALUR_KHUSUS = ['Iuran', ...self::KATEGORI_KASUS, 'Pemindahan Antar Akun'];
+
     /**
      * Kas keluar berkategori ini wajib melewati persetujuan Pimpinan (Fase 4). Satu-satunya titik pemeriksaan
      * untuk kas baru ada di catat(), jadi semua jalur (halaman kasus, stok, perbaikan, form kas) ikut tercakup.

@@ -108,7 +108,8 @@ class LaporanService
             'per_wilayah' => $perWilayah,
             'uang_duka' => $keluar['Uang Duka'] ?? 0,
             'santunan' => $keluar['Santunan Tidak Mampu'] ?? 0,
-            'biaya_lapangan' => (int) $keluar->only(KasusBiayaService::KATEGORI_LAPANGAN)->sum(),
+            // Semua kas keluar kasus selain uang duka dan santunan, apa pun kategorinya.
+            'biaya_lapangan' => (int) $keluar->except(['Uang Duka', 'Santunan Tidak Mampu'])->sum(),
             'penerimaan_non_anggota' => $masuk['Biaya Pemakaman Non-Anggota'] ?? 0,
         ];
     }
@@ -121,7 +122,8 @@ class LaporanService
             $hasil[$akun->value] = $this->kas->saldo($akun, $sampai);
         }
 
-        return $hasil;
+        // Akun Lama (buku kas lama) hanya ditampilkan selama masih ada saldonya, agar uang tidak pernah tersembunyi.
+        return $hasil[AkunKas::Lama->value] === 0 ? array_diff_key($hasil, [AkunKas::Lama->value => 0]) : $hasil;
     }
 
     /** @return Collection<int, array{wilayah:string, terdaftar:int, lunas:int, persen:float, infaq_yayasan:int}> */

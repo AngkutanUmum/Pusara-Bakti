@@ -26,6 +26,7 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     $this->seed([KasKategoriSeeder::class, TarifIuranSeeder::class]);
+    KasKategori::create(['nama' => 'Honor', 'jenis' => 'keluar']); // kategori buatan pengguna (tidak lagi bawaan seeder)
     $this->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
 });
 

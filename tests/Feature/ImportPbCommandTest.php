@@ -58,7 +58,7 @@ it('perintah_import_pb_mengimpor_merekonsiliasi_dan_mencetak_ringkasan', functio
 
     expect(Wilayah::orderBy('rt')->pluck('nama')->all())->toBe(['RW 15 RT 01', 'RW 15 RT 02'])
         ->and(TarifIuran::count())->toBeGreaterThan(0)
-        ->and(KasKategori::where('nama', 'Pemindahan Antar Akun')->exists())->toBeTrue()
+        ->and(KasKategori::where('nama', 'Lainnya')->exists())->toBeTrue() // kategori tetap ikut dibuat
         ->and(ImportIssue::where('jenis', 'sheet_tidak_dikenal')->pluck('sheet')->all())->toBe(['Sheet1'])
         ->and(ImportIssue::where('jenis', 'sheet_tidak_ada')->pluck('sheet')->all())->toBe(['rt2'])
         // Saldo 205.000.000 + 100.000 ≠ 205.400.000 → satu isu rekonsiliasi; Resume rt1 cocok (2 anggota, 1 lunas 2017).

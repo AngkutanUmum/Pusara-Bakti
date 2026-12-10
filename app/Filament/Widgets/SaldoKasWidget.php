@@ -2,7 +2,6 @@
 
 namespace App\Filament\Widgets;
 
-use App\Enums\AkunKas;
 use App\Services\LaporanService;
 use App\Support\Rupiah;
 use Filament\Widgets\StatsOverviewWidget;
@@ -22,8 +21,8 @@ class SaldoKasWidget extends StatsOverviewWidget
         $perAkun = app(LaporanService::class)->saldoPerAkun(now());
         $stats = [Stat::make('Total Saldo Kas', Rupiah::format(array_sum($perAkun)))];
 
-        foreach (AkunKas::cases() as $akun) {
-            $stats[] = Stat::make(strtoupper($akun->value), Rupiah::format($perAkun[$akun->value] ?? 0));
+        foreach ($perAkun as $akun => $saldo) {
+            $stats[] = Stat::make(strtoupper($akun), Rupiah::format($saldo));
         }
 
         return $stats;

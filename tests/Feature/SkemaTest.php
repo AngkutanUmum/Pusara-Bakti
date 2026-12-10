@@ -31,7 +31,8 @@ test('tarif_2016_tidak_ada', function () {
 });
 
 test('kategori_kas_lengkap', function () {
-    $nama = ['Iuran', 'Infaq', 'Honor', 'Setoran Yayasan', 'Uang Duka', 'Santunan Tidak Mampu', 'Biaya Pemakaman Non-Anggota', 'TPU', 'Ambulans', 'Angkut Peralatan', 'Pengadaan', 'Perbaikan', 'Laundry', 'Bensin', 'Administrasi', 'THR', 'Pemindahan Antar Akun', 'Lainnya'];
+    // Hanya kategori tetap; kategori lain dibuat pengguna.
+    $nama = ['Iuran', 'Infaq', 'Setoran Yayasan', 'Uang Duka', 'Santunan Tidak Mampu', 'Biaya Pemakaman Non-Anggota', 'Pengadaan', 'Perbaikan', 'Lainnya'];
     expect(KasKategori::pluck('nama')->all())->toEqualCanonicalizing($nama);
     expect(KasKategori::where('nama', 'Lainnya')->first()->jenis)->toBeNull();
 });

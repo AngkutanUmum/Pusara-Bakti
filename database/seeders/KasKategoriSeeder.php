@@ -11,8 +11,10 @@ class KasKategoriSeeder extends Seeder
     public function run(): void
     {
         $masuk = ['Iuran', 'Infaq', 'Biaya Pemakaman Non-Anggota'];
-        $keluar = ['Honor', 'Setoran Yayasan', 'Uang Duka', 'Santunan Tidak Mampu', 'TPU', 'Ambulans', 'Angkut Peralatan', 'Pengadaan', 'Perbaikan', 'Laundry', 'Bensin', 'Administrasi', 'THR'];
-        $keduanya = ['Pemindahan Antar Akun', 'Lainnya'];
+        // Hanya kategori yang dipakai aturan aplikasi; sisanya dibuat pengguna sendiri dari form kas atau biaya kasus.
+        $keluar = ['Setoran Yayasan', 'Uang Duka', 'Santunan Tidak Mampu', 'Pengadaan', 'Perbaikan'];
+        // 'Pemindahan Antar Akun' tidak dibuat di sini: pemindahan saldo lama dan impor membuatnya sendiri bila perlu.
+        $keduanya = ['Lainnya'];
 
         foreach ($masuk as $n) {
             KasKategori::updateOrCreate(['nama' => $n], ['jenis' => JenisKas::Masuk]);

@@ -39,6 +39,7 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     $this->seed([PengaturanSeeder::class, KasKategoriSeeder::class]);
+    KasKategori::create(['nama' => 'Honor', 'jenis' => 'keluar']); // kategori buatan pengguna (tidak lagi bawaan seeder)
 });
 
 function fa3Masuk(Peran $peran): User
@@ -93,7 +94,8 @@ it('i1_kategori_kasus_tidak_bisa_dicatat_manual_tanpa_kasus', function (string $
 
     fa3Masuk(Peran::AdminBendahara);
     Livewire::test(CreateKasTransaksi::class)
-        ->assertFormFieldExists('kas_kategori_id', fn ($f) => ! in_array($nama, $f->getOptions(), true))
+        // Uang Duka sengaja tampil (dibayar lewat kasus yang dipilih); kategori kasus lain tetap tersembunyi.
+        ->assertFormFieldExists('kas_kategori_id', fn ($f) => in_array($nama, $f->getOptions(), true) === ($nama === 'Uang Duka'))
         ->fillForm(['bukti' => buktiUji(), 'tanggal' => '2026-12-02', 'kas_kategori_id' => $kat->id, 'uraian' => 'x', 'akun' => 'tunai', 'masuk' => $masuk, 'keluar' => $keluar])
         ->call('create')
         ->assertHasFormErrors();

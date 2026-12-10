@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Enums\AkunKas;
 use App\Enums\JenisAlmarhum;
+use App\Enums\JenisKas;
 use App\Enums\StatusEkonomi;
+use App\Models\KasKategori;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Support\Rupiah;
@@ -25,8 +27,6 @@ use LogicException;
  */
 class KasusBiayaService
 {
-    public const KATEGORI_LAPANGAN = ['TPU', 'Ambulans', 'Angkut Peralatan', 'Honor', 'Pengadaan', 'Laundry', 'Bensin', 'Lainnya'];
-
     public function __construct(private KasService $kas) {}
 
     public function bayarUangDuka(Kasus $k, CarbonInterface $tanggal, AkunKas $akun, ?int $persetujuanId = null, ?string $bukti = null): KasTransaksi
@@ -85,14 +85,26 @@ class KasusBiayaService
         });
     }
 
+    /** @return list<string> kategori yang boleh dipakai biaya lapangan: kas keluar atau dua arah, bukan jalur khusus. */
+    public function saranKategoriLapangan(): array
+    {
+        return KasKategori::whereNotIn('nama', KasService::KATEGORI_JALUR_KHUSUS)
+            ->where(fn ($q) => $q->whereNull('jenis')->orWhere('jenis', JenisKas::Keluar->value))
+            ->orderBy('nama')->pluck('nama')->all();
+    }
+
     public function catatBiayaLapangan(Kasus $k, string $kategori, int $jumlah, CarbonInterface $tanggal, AkunKas $akun, ?string $uraian = null, ?int $persetujuanId = null, ?string $bukti = null): KasTransaksi
     {
-        if (! in_array($kategori, self::KATEGORI_LAPANGAN, true)) {
-            throw new InvalidArgumentException("Kategori \"{$kategori}\" bukan biaya lapangan.");
+        // Pakai ejaan kategori yang sudah ada, agar "uang duka" tidak lolos sebagai kategori baru.
+        $kategori = KasKategori::cari($kategori)?->nama ?? trim($kategori);
+        if ($kategori === '' || in_array($kategori, KasService::KATEGORI_JALUR_KHUSUS, true)) {
+            throw new InvalidArgumentException("Kategori \"{$kategori}\" tidak bisa dipakai untuk biaya lapangan.");
         }
 
         return DB::transaction(function () use ($k, $kategori, $jumlah, $tanggal, $akun, $uraian, $persetujuanId, $bukti) {
             $k = Kasus::lockForUpdate()->findOrFail($k->id);
+            // Kategori bebas dibuat saat pertama dipakai, di transaksi yang sama dengan kasnya.
+            KasKategori::firstOrCreate(['nama' => $kategori], ['jenis' => JenisKas::Keluar]);
 
             return $this->kas->catatKeluar($tanggal, $kategori, filled($uraian) ? $uraian : "{$kategori} — {$k->nama_almarhum} ({$k->nomor})", $jumlah, $akun, $k->id, $persetujuanId, $k, $bukti);
         });

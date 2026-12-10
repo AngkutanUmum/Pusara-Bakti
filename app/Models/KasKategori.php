@@ -15,4 +15,10 @@ class KasKategori extends Model
     {
         return ['jenis' => JenisKas::class];
     }
+
+    /** Cari kategori tanpa beda huruf besar/kecil dan spasi tepi: "uang duka " = "Uang Duka". */
+    public static function cari(string $nama): ?self
+    {
+        return static::whereRaw('lower(nama) = ?', [mb_strtolower(trim($nama))])->first();
+    }
 }

@@ -46,6 +46,7 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     $this->seed([PengaturanSeeder::class, KasKategoriSeeder::class]);
+    KasKategori::create(['nama' => 'Honor', 'jenis' => 'keluar']); // kategori buatan pengguna (tidak lagi bawaan seeder)
 });
 
 function pnpKasus(StatusEkonomi $se = StatusEkonomi::Biasa): Kasus
@@ -82,7 +83,7 @@ function pnpPerbaikan(): Perbaikan
 
 function pnpKasManual(int $keluar = 200000, string $kategori = 'Lainnya', array $o = []): KasTransaksi
 {
-    return KasTransaksi::create($o + ['tanggal' => '2026-12-01', 'kas_kategori_id' => KasKategori::where('nama', $kategori)->value('id'),
+    return KasTransaksi::create($o + ['tanggal' => '2026-12-01', 'kas_kategori_id' => KasKategori::firstOrCreate(['nama' => $kategori], ['jenis' => 'keluar'])->id,
         'uraian' => 'Beli ATK', 'masuk' => 0, 'keluar' => $keluar, 'akun' => AkunKas::Tunai]);
 }
 

@@ -14,6 +14,7 @@ use App\Support\Rupiah;
 use Carbon\Carbon;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Actions\Action;
@@ -160,8 +161,10 @@ class BiayaRelationManager extends RelationManager
                 Action::make('biayaLapangan')->label('Catat biaya lapangan')->icon('heroicon-o-receipt-percent')->color('gray')->size('lg')
                     ->visible(fn () => $this->staff())
                     ->steps($this->langkah('biayaLapangan', array_merge([
-                        Select::make('kategori')->label('Kategori')->required()
-                            ->options(array_combine(KasusBiayaService::KATEGORI_LAPANGAN, KasusBiayaService::KATEGORI_LAPANGAN)),
+                        // Ketik bebas; kategori yang sudah ada muncul sebagai saran, yang baru dibuat saat dicatat.
+                        TextInput::make('kategori')->label('Kategori')->required()->maxLength(100)
+                            ->placeholder('Contoh: Bensin, TPU, Parkir')
+                            ->datalist(fn () => $svc()->saranKategoriLapangan()),
                         FormPengurus::rupiah('jumlah')->label('Jumlah')->required(),
                     ], $this->bidangBayar(), [Textarea::make('uraian')->label('Uraian (opsional)')])))
                     ->action(fn (array $data) => $this->bayar('Biaya gagal dicatat', 'Biaya lapangan', FormPengurus::angka($data['jumlah']), $data['tanggal'],

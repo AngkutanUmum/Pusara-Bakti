@@ -41,3 +41,9 @@
 .fi-simple-layout {
     background-color: var(--warna-utama, #4f6b1b);
 }
+
+/* Tombol hapus (×) pilihan dropdown: Filament memusatkannya dengan asumsi tinggi 16px, di tema ini 24px, jadi turun 4px. */
+.choices[data-type*='select-one'] .choices__button {
+    top: 50%;
+    transform: translateY(-50%);
+}

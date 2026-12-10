@@ -117,7 +117,7 @@ it('akun_lama_ditolak_untuk_kas_baru_dari_form_dan_koreksi_tetapi_baris_lama_tet
     nonaktifkanPersetujuanUji(JenisPersetujuan::KoreksiKas);
     $kas = app(KasService::class);
     $admin = User::factory()->create(['peran' => Peran::AdminBendahara]);
-    $honor = KasKategori::where('nama', 'Honor')->value('id');
+    $honor = KasKategori::create(['nama' => 'Honor', 'jenis' => 'keluar'])->id; // kategori buatan pengguna
     $data = ['tanggal' => '2026-12-06', 'kas_kategori_id' => $honor, 'uraian' => 'x', 'masuk' => 0, 'keluar' => 500000];
 
     expect(fn () => $kas->catat($data + ['akun' => 'lama']))->toThrow(InvalidArgumentException::class)

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\AkunKas;
+use App\Enums\JenisAlmarhum;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Filament\Concerns\MenuPengurus;
 use App\Filament\Concerns\TawarkanPersetujuan;
@@ -11,7 +12,9 @@ use App\Filament\Support\FormPengurus;
 use App\Filament\Support\TabelPengurus;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
+use App\Models\Kasus;
 use App\Services\KasService;
+use App\Services\LaporanService;
 use App\Support\Rupiah;
 use Closure;
 use Filament\Forms\Components\DatePicker;
@@ -19,6 +22,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -77,7 +81,7 @@ class KasTransaksiResource extends Resource
                 KasKategori::find($get('kas_kategori_id')),
                 $record?->pembayaran_id,
                 $barisIuranImpor($record),
-                $record?->kasus_id,
+                $get('kasus_id') ?? $record?->kasus_id,
                 $barisImpor($record),
             );
             if ($galat) {
@@ -90,10 +94,40 @@ class KasTransaksiResource extends Resource
             Select::make('kas_kategori_id')->label('Kategori')
                 ->options(fn (?KasTransaksi $record) => KasKategori::orderBy('nama')
                     ->when(! $barisIuranImpor($record), fn ($q) => $q->where('nama', '!=', 'Iuran'))
-                    ->when(! $barisImpor($record), fn ($q) => $q->whereNotIn('nama', KasService::KATEGORI_KASUS))
+                    // Uang duka boleh dari sini: dicatat lewat pembayaran kasus yang sama dengan halaman kasus.
+                    ->when(! $barisImpor($record), fn ($q) => $q->whereNotIn('nama', array_diff(KasService::KATEGORI_KASUS, ['Uang Duka'])))
+                    // Pemindahan antar akun hanya lewat pemindahan saldo lama, bukan transaksi biasa.
+                    ->where('nama', '!=', 'Pemindahan Antar Akun')
+                    // Uang duka hanya saat mencatat baru (lewat kasus); koreksi tidak bisa menjadikannya uang duka.
+                    ->when($record !== null && ! $barisImpor($record), fn ($q) => $q->where('nama', '!=', 'Uang Duka'))
                     ->pluck('nama', 'id')->all())
-                ->helperText('Iuran dicatat lewat menu Pembayaran. Uang duka, santunan, dan biaya pemakaman bukan anggota dicatat dari halaman kasus.')
+                ->helperText('Tidak ada yang cocok? Tambahkan kategori baru dengan tombol +. Iuran dicatat lewat menu Pembayaran; santunan dan biaya bukan anggota dari halaman kasus.')
+                ->createOptionForm([
+                    TextInput::make('nama')->label('Nama kategori')->required()->maxLength(100)
+                        ->rule(fn () => function (string $attribute, $value, Closure $fail) {
+                            if (KasKategori::cari((string) $value)) {
+                                $fail('Kategori ini sudah ada. Pilih dari daftar.');
+                            }
+                        }),
+                ])
+                ->createOptionUsing(fn (array $data) => KasKategori::create(['nama' => trim($data['nama'])])->getKey())
                 ->searchable()->required()->live(),
+            Select::make('kasus_id')->label('Kasus')
+                ->helperText('Uang duka kasus ini ditandai sudah dibayar, sama seperti tombol "Bayar uang duka" di halaman kasus.')
+                ->visible(fn (Get $get) => KasKategori::find($get('kas_kategori_id'))?->nama === 'Uang Duka')
+                ->hiddenOn('edit')
+                ->options(fn () => Kasus::where('jenis_almarhum', '!=', JenisAlmarhum::BukanAnggota->value)->where('uang_duka_nominal', '>', 0)
+                    ->uangDukaBelumDibayar()
+                    ->orderByDesc('tanggal_lapor')->get()
+                    ->mapWithKeys(fn (Kasus $k) => [$k->id => "{$k->nomor} — {$k->nama_almarhum} (".Rupiah::format((int) $k->uang_duka_nominal).')'])->all())
+                ->searchable()->required()->live()
+                ->afterStateUpdated(function ($state, Set $set) {
+                    if ($k = Kasus::find($state)) {
+                        $set('keluar', (int) $k->uang_duka_nominal);
+                        $set('masuk', 0);
+                        $set('uraian', "Uang duka {$k->nama_almarhum} ({$k->nomor})");
+                    }
+                }),
             Select::make('akun')->label('Akun kas')
                 // Lama hanya untuk baris buku kas lama yang sudah ada; transaksi baru selalu BSI/Tunai.
                 ->options(fn (?KasTransaksi $record) => ['bsi' => 'BSI', 'tunai' => 'Tunai']
@@ -103,10 +137,23 @@ class KasTransaksiResource extends Resource
                 ->helperText('Boleh ditulis 1250000 atau 1.250.000. Isi 0 bila ini uang keluar.')
                 ->rules([$aturanArah]),
             FormPengurus::rupiah('keluar', 0)->label('Uang keluar')->default(0)->required()
+                // Uang duka selalu senilai nominal kasus; dikunci agar konfirmasi sama dengan yang dicatat.
+                ->readOnly(fn (Get $get) => filled($get('kasus_id')))
                 ->helperText('Boleh ditulis 1250000 atau 1.250.000. Isi 0 bila ini uang masuk.'),
             // Bukti hanya saat mencatat; koreksi kas tidak mengganti bukti.
             FormPengurus::bukti()->hiddenOn('edit'),
         ]);
+    }
+
+    /** @return array<string,int> saldo per akun yang ditampilkan (Lama hanya bila masih bersaldo) */
+    private static function akunTampil(): array
+    {
+        return app(LaporanService::class)->saldoPerAkun(now());
+    }
+
+    private static function labelAkun(string $akun): string
+    {
+        return $akun === AkunKas::Bsi->value ? 'BSI' : ucfirst($akun);
     }
 
     public static function table(Table $table): Table
@@ -115,10 +162,8 @@ class KasTransaksiResource extends Resource
 
         return TabelPengurus::bawaan($table)
             ->modifyQueryUsing(fn ($query) => $query->with('kategori'))
-            ->description(fn () => 'Saldo saat ini: '.Rupiah::format($kas->saldo())
-                .' (BSI '.Rupiah::format($kas->saldo(AkunKas::Bsi))
-                .', Tunai '.Rupiah::format($kas->saldo(AkunKas::Tunai))
-                .', Lama '.Rupiah::format($kas->saldo(AkunKas::Lama)).')')
+            ->description(fn () => 'Saldo saat ini: '.Rupiah::format($kas->saldo()).' ('
+                .collect(self::akunTampil())->map(fn (int $saldo, string $akun) => self::labelAkun($akun).' '.Rupiah::format($saldo))->implode(', ').')')
             ->columns([
                 TabelPengurus::tanggal('tanggal')->label('Tanggal')->sortable(),
                 TextColumn::make('kategori.nama')->label('Kategori'),
@@ -139,7 +184,7 @@ class KasTransaksiResource extends Resource
                     }),
                 TabelPengurus::filterTahun('tahun', 'tanggal', KasTransaksi::class, tanggal: true),
                 SelectFilter::make('akun')->label('Akun')
-                    ->options(['bsi' => 'BSI', 'tunai' => 'Tunai', 'lama' => 'Lama']),
+                    ->options(fn () => collect(self::akunTampil())->mapWithKeys(fn (int $saldo, string $akun) => [$akun => self::labelAkun($akun)])->all()),
                 SelectFilter::make('kas_kategori_id')->label('Kategori')
                     ->options(fn () => KasKategori::orderBy('nama')->pluck('nama', 'id')->all()),
                 Filter::make('rentang_tanggal')

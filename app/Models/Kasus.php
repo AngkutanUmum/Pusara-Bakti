@@ -81,7 +81,13 @@ class Kasus extends Model implements AuditableContract
 
     public function uangDukaDibayar(): bool
     {
-        return $this->kasBerkategori('Uang Duka')->exists();
+        return ! static::whereKey($this->id)->uangDukaBelumDibayar()->exists();
+    }
+
+    /** Satu-satunya aturan "uang duka belum dibayar": belum ada kas berkategori Uang Duka untuk kasus ini. */
+    public function scopeUangDukaBelumDibayar(Builder $q): Builder
+    {
+        return $q->whereDoesntHave('kasTransaksi', fn ($t) => $t->whereHas('kategori', fn ($k) => $k->where('nama', 'Uang Duka')));
     }
 
     public function santunanDibayar(): bool
