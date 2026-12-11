@@ -9,7 +9,6 @@ use App\Models\KasTransaksi;
 use App\Models\Pembayaran;
 use App\Models\SaldoAwal;
 use App\Models\Tagihan;
-use App\Models\Wilayah;
 use Database\Seeders\KasKategoriSeeder;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -43,15 +42,15 @@ function buatResume(array $baris, array $kepalaTambahan = []): string
     return $path;
 }
 
-function wilayahUji(string $rw, ?string $rt, string $nama): Wilayah
+function wilayahUji(string $kawasan, ?int $rw, ?int $rt, string $nama): array
 {
-    return Wilayah::factory()->create(['rw' => $rw, 'rt' => $rt, 'nama' => $nama]);
+    return ['kawasan' => $kawasan, 'rw' => $rw, 'rt' => $rt, 'nama' => $nama];
 }
 
 /** Anggota dengan tagihan tahun itu yang lunas (pembayaran ≥ jumlah). */
-function anggotaLunas(Wilayah $w, array $tahun = []): Anggota
+function anggotaLunas(array $w, array $tahun = []): Anggota
 {
-    $a = Anggota::factory()->create(['wilayah_id' => $w->id]);
+    $a = Anggota::factory()->create(array_diff_key($w, ['nama' => true]));
     foreach ($tahun as $t) {
         $tagihan = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $t, 'jumlah' => 100000]);
         Pembayaran::create(['tagihan_id' => $tagihan->id, 'tanggal' => "{$t}-06-01", 'iuran' => 90000,
@@ -76,15 +75,13 @@ beforeEach(function () {
     $this->seed(KasKategoriSeeder::class);
     config([
         'import.sheet_wilayah' => [
-            'rt1' => ['rw' => '15', 'rt' => '01', 'nama' => 'RW 15 RT 01'],
-            'RW021 BlokM' => ['rw' => '21', 'rt' => null, 'nama' => 'Blok M'],
-            'clp. gab' => ['rw' => 'Cilepuk', 'rt' => null, 'nama' => 'Cilepuk'],
+            'rt1' => wilayahUji('Duta Indah', 15, 1, 'RW 15 RT 01'),
+            'RW021 BlokM' => wilayahUji('Blok M', 21, null, 'Blok M'),
+            'clp. gab' => wilayahUji('Cilepuk', null, null, 'Cilepuk'),
         ],
         'import.resume_wilayah' => ['01/15' => 'rt1', 'rw 021 blok m' => 'RW021 BlokM', 'cilepuk 1' => 'clp. gab', 'cilepuk 2' => 'clp. gab'],
     ]);
-    $this->rt1 = wilayahUji('15', '01', 'RW 15 RT 01');
-    $this->blokM = wilayahUji('21', null, 'Blok M');
-    $this->cilepuk = wilayahUji('Cilepuk', null, 'Cilepuk');
+    [$this->rt1, $this->blokM, $this->cilepuk] = array_values(config('import.sheet_wilayah'));
 
     // rt1: 4 anggota (Resume 3), lunas 2017 = 2 (Resume 2), lunas 2018 = 1 (Resume 2).
     anggotaLunas($this->rt1, [2017, 2018]);
@@ -188,15 +185,6 @@ it('lunas_tahun_setelah_2018_ikut_dibandingkan_bila_ada_di_resume', function () 
         ->and($isu->first(fn ($p) => str_contains($p, 'lunas 2019')))->toContain('RW 15 RT 01')->toContain('Resume 3')->toContain('impor 1')
         ->and(ImportIssue::where('jenis', 'sel_error')->where('pesan', 'like', 'Sel J5%')->exists())->toBeTrue()
         ->and($selisih)->toBe(1);
-});
-
-it('wilayah_dicari_dengan_rw_dan_rt_walau_namanya_diubah', function () {
-    $this->rt1->update(['nama' => 'RT 01 Mawar']);
-    saldoKas(205400000, 0);
-
-    (new Reconciler)->bandingkan($this->path);
-
-    expect(ImportIssue::where('jenis', 'rekonsiliasi')->where('pesan', 'like', '%anggota terdaftar%Resume 3%impor 4%')->exists())->toBeTrue();
 });
 
 it('tanpa_IMPOR_SALDO_AKHIR_saldo_tidak_dibandingkan', function () {

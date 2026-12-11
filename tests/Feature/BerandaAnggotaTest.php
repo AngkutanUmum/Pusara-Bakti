@@ -4,18 +4,16 @@ use App\Enums\StatusAkunAnggota;
 use App\Enums\StatusAnggota;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\Keluarga;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
-use App\Models\Wilayah;
 
 beforeEach(function () {
-    $wilayah = Wilayah::factory()->create();
     // Closure, bukan fungsi global: hindari bentrok nama dengan berkas tes lain.
-    $this->kk = fn (string $wa, array $attr = []) => Anggota::create($attr + [
-        'nama' => 'Bu Uji', 'wilayah_id' => $wilayah->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Kenanga 7',
+    $this->kk = fn (string $wa, array $attr = []) => KartuKeluarga::buatDengan($attr + [
+        'nama' => 'Bu Uji',
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Kenanga 7',
     ]);
     $this->masuk = fn (Anggota $a) => $this->actingAs(AkunAnggota::create([
         'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
@@ -63,7 +61,7 @@ test('beranda memakai istilah dari berkas bahasa', function () {
 
 test('ada tepat satu tombol utama pada beranda', function () {
     $a = ($this->kk)('081200000001');
-    Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id]));
+    Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
     ($this->masuk)($a);
 
     $html = $this->get('/anggota')->assertOk()->assertSee('Ajukan perubahan data')->getContent();
@@ -82,7 +80,7 @@ test('anggota tanpa kasus tidak menampilkan kartu layanan', function () {
     ($this->masuk)($a);
     $this->get('/anggota')->assertOk()->assertDontSee('Layanan berjalan');
 
-    $k = Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id]));
+    $k = Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
     $this->get('/anggota')->assertSee('Layanan berjalan')->assertSee($k->nomor);
 });
 
@@ -90,7 +88,7 @@ test('KK dengan 15 anggota keluarga dan nama 120 karakter tetap terbentuk', func
     $panjang = mb_substr(str_repeat('Sriwahyuningsih ', 8), 0, 120);
     $a = ($this->kk)('081200000001', ['nama' => $panjang]);
     foreach (range(1, 15) as $i) {
-        Keluarga::create(['anggota_id' => $a->id, 'nama' => "Anak {$i} 🌿 Ñandú", 'hubungan' => 'anak']);
+        Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => "Anak {$i} 🌿 Ñandú"]);
     }
     ($this->masuk)($a);
 
@@ -98,16 +96,16 @@ test('KK dengan 15 anggota keluarga dan nama 120 karakter tetap terbentuk', func
     $html = $this->get('/anggota/keluarga')->assertOk()
         ->assertSee('Anak 15 🌿 Ñandú')->assertSee('break-words', false)->getContent();
 
-    // Kartu (layar kecil) memuat semua 15 anggota, tabel hanya di layar lebar.
-    expect(substr_count($html, 'data-kartu-keluarga'))->toBe(15)
+    // Kartu (layar kecil) memuat seluruh isi KK (kepala + 15 anggota), tabel hanya di layar lebar.
+    expect(substr_count($html, 'data-kartu-keluarga'))->toBe(16)
         ->and($html)->toContain('md:hidden')->toContain('hidden md:block');
 });
 
 test('KeluargaSaya hanya memuat keluarga KK sendiri', function () {
     $saya = ($this->kk)('081200000001');
     $lain = ($this->kk)('081200000002');
-    Keluarga::create(['anggota_id' => $saya->id, 'nama' => 'Anak Saya', 'hubungan' => 'anak']);
-    Keluarga::create(['anggota_id' => $lain->id, 'nama' => 'Anak Orang Lain', 'hubungan' => 'anak']);
+    Anggota::factory()->tanggungan($saya, 'anak')->create(['nama' => 'Anak Saya']);
+    Anggota::factory()->tanggungan($lain, 'anak')->create(['nama' => 'Anak Orang Lain']);
     ($this->masuk)($saya);
 
     $this->get('/anggota/keluarga')->assertOk()->assertSee('Anak Saya')->assertDontSee('Anak Orang Lain');
@@ -116,7 +114,7 @@ test('KeluargaSaya hanya memuat keluarga KK sendiri', function () {
 test('halaman tagihan dan layanan memakai kartu di layar kecil', function () {
     $a = ($this->kk)('081200000001');
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun, 'jumlah' => 1250000]);
-    $k = Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id]));
+    $k = Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
     ($this->masuk)($a);
 
     $this->get('/anggota/tagihan')->assertOk()->assertSee('data-kartu-tagihan', false)->assertSee('data-ikon-status="belum"', false);

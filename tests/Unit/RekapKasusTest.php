@@ -7,7 +7,6 @@ use App\Models\Anggota;
 use App\Models\Kasus;
 use App\Models\SaldoAwal;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\KasusBiayaService;
 use App\Services\LaporanService;
 use Database\Seeders\KasKategoriSeeder;
@@ -74,14 +73,12 @@ it('rekap_menjumlah_uang_duka_santunan_biaya_lapangan_dan_penerimaan', function 
 });
 
 it('rekap_per_wilayah', function () {
-    $w1 = Wilayah::create(['rw' => '15', 'rt' => '01', 'nama' => 'RW 15 RT 01', 'korwil_nama' => 'X']);
-    $w2 = Wilayah::create(['rw' => '15', 'rt' => '02', 'nama' => 'RW 15 RT 02', 'korwil_nama' => 'Y']);
-    kasusRekapUji(['wilayah_id' => $w1->id]);
-    kasusRekapUji(['wilayah_id' => $w1->id]);
-    kasusRekapUji(['wilayah_id' => $w2->id]);
-    kasusRekapUji(['wilayah_id' => null]);
+    kasusRekapUji(['kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 1]);
+    kasusRekapUji(['kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 1]);
+    kasusRekapUji(['kawasan' => 'Sigma', 'rw' => null, 'rt' => null]);
+    kasusRekapUji(['kawasan' => null, 'rw' => null, 'rt' => null]);
 
-    expect(rekapDesember()['per_wilayah'])->toBe(['RW 15 RT 01' => 2, 'RW 15 RT 02' => 1, 'Tanpa wilayah' => 1]);
+    expect(rekapDesember()['per_wilayah'])->toBe(['Duta Indah RW 15 RT 1' => 2, 'Sigma' => 1, 'Tanpa wilayah' => 1]);
 });
 
 it('rekap_periode_kosong_menghasilkan_nol_tanpa_error', function () {

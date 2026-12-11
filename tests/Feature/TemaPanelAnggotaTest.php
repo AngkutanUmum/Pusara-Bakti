@@ -4,18 +4,17 @@ use App\Enums\Peran;
 use App\Enums\StatusAkunAnggota;
 use App\Enums\StatusAnggota;
 use App\Models\AkunAnggota;
-use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\User;
-use App\Models\Wilayah;
 use Filament\Facades\Filament;
 
 // Vite diganti penanda teks secara global di tests/Pest.php.
 
 function halamanAnggota()
 {
-    $a = Anggota::create([
-        'nama' => 'Bu Uji', 'wilayah_id' => Wilayah::factory()->create()->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => '081200000009', 'alamat' => 'Jl. Kenanga 7',
+    $a = KartuKeluarga::buatDengan([
+        'nama' => 'Bu Uji',
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '081200000009', 'alamat' => 'Jl. Kenanga 7',
     ]);
     $akun = AkunAnggota::create([
         'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,

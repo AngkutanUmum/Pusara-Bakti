@@ -5,7 +5,6 @@ namespace App\Import;
 use App\Models\Anggota;
 use App\Models\ImportIssue;
 use App\Models\Tagihan;
-use App\Models\Wilayah;
 use App\Services\KasService;
 use Carbon\CarbonImmutable;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -103,7 +102,6 @@ class Reconciler
 
         $totalResume = 0;
         foreach (config('import.sheet_wilayah') as $sheetWilayah => $w) {
-            $wilayah = Wilayah::where('rw', $w['rw'])->where('rt', $w['rt'])->first(); // nama boleh sudah diubah di aplikasi
             if (! isset($resume[$sheetWilayah])) {
                 $this->isu($sheet, null, 'rekonsiliasi', "Wilayah {$w['nama']} (sheet '{$sheetWilayah}') tidak punya baris di Resume; tidak dibandingkan.");
                 $selisih++;
@@ -111,10 +109,10 @@ class Reconciler
                 continue;
             }
             $r = $resume[$sheetWilayah];
-            $hasil = ['terdaftar' => $wilayah ? Anggota::where('wilayah_id', $wilayah->id)->count() : 0];
+            $hasil = ['terdaftar' => Anggota::diLokasi($w)->count()];
             foreach (array_keys($metrik) as $m) {
                 if ($m !== 'terdaftar') {
-                    $hasil[$m] = $wilayah ? $this->jumlahLunas($wilayah, (int) substr($m, 5)) : 0;
+                    $hasil[$m] = $this->jumlahLunas($w, (int) substr($m, 5));
                 }
             }
             $totalResume += (int) $r['terdaftar'];
@@ -162,10 +160,10 @@ class Reconciler
     }
 
     /** Tagihan tahun itu di wilayah itu yang sudah lunas (Σ pembayaran ≥ jumlah, atau diputihkan). */
-    private function jumlahLunas(Wilayah $wilayah, int $tahun): int
+    private function jumlahLunas(array $lokasi, int $tahun): int
     {
         return Tagihan::where('tahun', $tahun)
-            ->whereHas('anggota', fn ($q) => $q->where('wilayah_id', $wilayah->id))
+            ->whereHas('anggota', fn ($q) => $q->diLokasi($lokasi))
             ->withSum('pembayaran', 'jumlah')
             ->get()
             ->filter(fn (Tagihan $t) => $t->diputihkan() || (int) $t->pembayaran_sum_jumlah >= (int) $t->jumlah)

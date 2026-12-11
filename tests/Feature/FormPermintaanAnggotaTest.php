@@ -6,18 +6,16 @@ use App\Enums\StatusPermintaan;
 use App\Filament\Anggota\Resources\PermintaanSayaResource\Pages\CreatePermintaanSaya;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
-use App\Models\Keluarga;
+use App\Models\KartuKeluarga;
 use App\Models\PermintaanPerubahan;
-use App\Models\Wilayah;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 
 beforeEach(function () {
     Filament::setCurrentPanel(Filament::getPanel('anggota'));
-    $wilayah = Wilayah::factory()->create();
-    $this->kk = fn (string $wa) => Anggota::create([
-        'nama' => 'Bu Uji', 'wilayah_id' => $wilayah->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Kenanga 7',
+    $this->kk = fn (string $wa) => KartuKeluarga::buatDengan([
+        'nama' => 'Bu Uji',
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Kenanga 7',
     ]);
     $this->a = ($this->kk)('081200000001');
     $this->actingAs(AkunAnggota::create([
@@ -43,7 +41,7 @@ test('ubah_kontak hanya menampilkan bidang nomor WA dan alamat', function () {
         ->goToNextWizardStep()->assertHasNoFormErrors()
         ->assertFormFieldIsVisible('no_wa')->assertFormFieldIsVisible('alamat')
         ->assertFormFieldIsHidden('nama')->assertFormFieldIsHidden('hubungan')
-        ->assertFormFieldIsHidden('keluarga_id');
+        ->assertFormFieldIsHidden('target_anggota_id');
 });
 
 test('layar periksa menampilkan isian sebelum dikirim dan tidak membuat permintaan sebelum Kirim', function () {
@@ -95,14 +93,14 @@ test('nomor WA yang tidak dikenali ditolak sebelum layar periksa', function () {
 });
 
 test('keluarga milik KK lain tidak muncul sebagai pilihan', function () {
-    Keluarga::create(['anggota_id' => $this->a->id, 'nama' => 'Anak Sendiri', 'hubungan' => 'anak']);
+    Anggota::factory()->tanggungan($this->a, 'anak')->create(['nama' => 'Anak Sendiri']);
     $lain = ($this->kk)('081200000002');
-    Keluarga::create(['anggota_id' => $lain->id, 'nama' => 'Anak Tetangga', 'hubungan' => 'anak']);
+    Anggota::factory()->tanggungan($lain, 'anak')->create(['nama' => 'Anak Tetangga']);
 
     ($this->form)()
-        ->fillForm(['jenis' => 'ubah_keluarga'])
+        ->fillForm(['jenis' => 'ubah_anggota'])
         ->goToNextWizardStep()
-        ->assertFormFieldIsVisible('keluarga_id')
+        ->assertFormFieldIsVisible('target_anggota_id')
         ->assertSee('Anak Sendiri')->assertDontSee('Anak Tetangga');
 });
 

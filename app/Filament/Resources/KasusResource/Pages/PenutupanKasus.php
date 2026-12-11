@@ -5,11 +5,10 @@ namespace App\Filament\Resources\KasusResource\Pages;
 use App\Enums\JenisAlmarhum;
 use App\Enums\KeputusanTunggakan;
 use App\Enums\StatusKasus;
-use App\Enums\StatusKeluarga;
 use App\Filament\Resources\KasusResource;
+use App\Models\Anggota;
 use App\Models\Bahan;
 use App\Models\Kasus;
-use App\Models\Keluarga;
 use App\Services\KasusService;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
@@ -82,16 +81,17 @@ class PenutupanKasus extends Page
         return collect($opsi)->mapWithKeys(fn (KeputusanTunggakan $o) => [$o->value => $o->label()])->all();
     }
 
-    /** Aturan sama dengan service: hanya kepala KK; keluarga hidup tanpa kasus terbuka. */
+    /** Aturan sama dengan service: hanya kepala KK; anggota KK lain yang hidup tanpa kasus terbuka. */
     public function calonPenerus(): array
     {
         if ($this->record->jenis_almarhum !== JenisAlmarhum::AnggotaUtama || $this->record->anggota_id === null) {
             return [];
         }
-        $terbuka = Kasus::whereNotNull('keluarga_id')->where('status', '!=', StatusKasus::Ditutup->value)->whereKeyNot($this->record->id)->pluck('keluarga_id');
+        $terbuka = Kasus::whereNotNull('anggota_id')->where('status', '!=', StatusKasus::Ditutup->value)->whereKeyNot($this->record->id)->pluck('anggota_id');
+        $almarhum = $this->record->anggota;
 
-        return Keluarga::where('anggota_id', $this->record->anggota_id)
-            ->where('status', '!=', StatusKeluarga::Meninggal->value)
+        return Anggota::where('kartu_keluarga_id', $almarhum->kartu_keluarga_id)->whereKeyNot($almarhum->id)
+            ->whereNull('tanggal_meninggal')
             ->whereNotIn('id', $terbuka)->orderBy('id')->pluck('nama', 'id')->all();
     }
 
@@ -120,7 +120,7 @@ class PenutupanKasus extends Page
             }
         }
         try {
-            $penerus = filled($this->data['penerus_id'] ?? null) ? Keluarga::withTrashed()->find($this->data['penerus_id']) : null;
+            $penerus = filled($this->data['penerus_id'] ?? null) ? Anggota::find($this->data['penerus_id']) : null;
             $svc->tutup($this->record, KeputusanTunggakan::tryFrom((string) ($this->data['keputusan_tunggakan'] ?? '')) ?? KeputusanTunggakan::TidakAda, $this->data['catatan'] ?: null, $penerus);
         } catch (ValidationException $e) {
             $this->galat = array_values(array_unique(array_merge($this->galat, collect($e->errors())->flatten()->all())));

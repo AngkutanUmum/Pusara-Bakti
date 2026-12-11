@@ -4,24 +4,23 @@ use App\Enums\StatusAkunAnggota;
 use App\Enums\StatusAnggota;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\Keluarga;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
-use App\Models\Wilayah;
 
 // Fokus Review 2: data terburuk tidak boleh membuat halaman anggota galat.
 beforeEach(function () {
     $this->buat = function (bool $penuh): Anggota {
         $nama = $penuh ? mb_substr('Ñúñez 李小龍 Сергей 👵🏽 '.str_repeat('Sriwahyuningsih ', 10), 0, 120) : 'Pak Kosong';
-        $a = Anggota::create([
-            'nama' => $nama, 'wilayah_id' => Wilayah::factory()->create()->id,
-            'status' => StatusAnggota::Aktif, 'no_wa' => '081200000001',
+        $a = KartuKeluarga::buatDengan([
+            'nama' => $nama,
+            'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '081200000001',
             'alamat' => $penuh ? mb_substr(str_repeat('Jl. Kenanga Gang Mawar 🌺 RT 07/RW 12 ', 10), 0, 300) : 'Jl. Pendek',
         ]);
         if ($penuh) {
             foreach (range(1, 15) as $i) {
-                Keluarga::create(['anggota_id' => $a->id, 'nama' => "Anak ke-{$i} ".str_repeat('Wijayakusuma', 9), 'hubungan' => 'anak']);
+                Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => "Anak ke-{$i} ".str_repeat('Wijayakusuma', 9)]);
             }
             foreach (range(now()->year - 29, now()->year) as $tahun) {
                 $t = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $tahun, 'jumlah' => 1250000]);
@@ -29,7 +28,7 @@ beforeEach(function () {
                     Pembayaran::create(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'iuran' => 250000]);
                 }
             }
-            Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id]));
+            Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
         }
         $this->actingAs(AkunAnggota::create([
             'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
@@ -46,7 +45,7 @@ test('setiap halaman anggota terbentuk untuk data terburuk', function (bool $pen
         '/anggota/kasus', '/anggota/permintaan', '/anggota/permintaan/buat'];
     if ($penuh) {
         $halaman[] = '/anggota/tagihan/'.$a->tagihan()->latest('tahun')->value('id');
-        $halaman[] = '/anggota/keluarga/'.$a->keluarga()->value('id');
+        $halaman[] = '/anggota/keluarga/'.$a->satuKk()->whereKeyNot($a->id)->value('id');
         $halaman[] = '/anggota/kasus/'.Kasus::where('anggota_id', $a->id)->value('id');
     }
 

@@ -11,7 +11,6 @@ use App\Models\Pembayaran;
 use App\Models\SaldoAwal;
 use App\Models\Tagihan;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\KasService;
 use App\Services\LaporanService;
 use Illuminate\Support\Carbon;
@@ -87,30 +86,25 @@ it('titipan_sisa_adalah_diterima_dikurangi_setoran', function () {
         ->and($r['saldo_bersih_pb'])->toBe($r['saldo_akhir'] - 7000);
 });
 
-it('kepatuhan_wilayah_tanpa_anggota_persen_nol_tanpa_error', function () {
-    Wilayah::factory()->create();
-
-    $baris = app(LaporanService::class)->kepatuhan(2024)->sole();
-
-    expect($baris)->toMatchArray(['terdaftar' => 0, 'lunas' => 0, 'persen' => 0.0, 'infaq_yayasan' => 0]);
+it('kepatuhan_tanpa_anggota_kosong_tanpa_error', function () {
+    expect(app(LaporanService::class)->kepatuhan(2024))->toBeEmpty();
 });
 
 it('kepatuhan_menghitung_lunas_dari_tagihan_lunas', function () {
-    $w = Wilayah::factory()->create();
     // lunas
-    $a1 = Anggota::factory()->create(['wilayah_id' => $w->id]);
+    $a1 = Anggota::factory()->create([]);
     $t1 = Tagihan::factory()->create(['anggota_id' => $a1->id, 'tahun' => 2024, 'jumlah' => 125000]);
     Pembayaran::factory()->create(['tagihan_id' => $t1->id, 'iuran' => 115000, 'infaq_yayasan' => 6000, 'infaq_pb' => 4000]);
     // bertahap, belum lunas
-    $a2 = Anggota::factory()->create(['wilayah_id' => $w->id]);
+    $a2 = Anggota::factory()->create([]);
     $t2 = Tagihan::factory()->create(['anggota_id' => $a2->id, 'tahun' => 2024, 'jumlah' => 125000]);
     Pembayaran::factory()->create(['tagihan_id' => $t2->id, 'iuran' => 50000, 'infaq_yayasan' => 0, 'infaq_pb' => 0]);
     // aktif tanpa tagihan: tetap terdaftar
-    Anggota::factory()->create(['wilayah_id' => $w->id]);
+    Anggota::factory()->create([]);
     // aktif tapi bergabung setelah tahun: tidak terdaftar
-    Anggota::factory()->create(['wilayah_id' => $w->id, 'tahun_gabung' => 2025]);
+    Anggota::factory()->create(['tahun_gabung' => 2025]);
     // nonaktif tanpa tagihan: tidak terdaftar
-    Anggota::factory()->create(['wilayah_id' => $w->id, 'status' => 'nonaktif']);
+    Anggota::factory()->create(['status_keanggotaan' => 'tidak_aktif']);
     // pembayaran terhapus tidak dihitung
     Pembayaran::factory()->create(['tagihan_id' => $t2->id, 'iuran' => 75000, 'infaq_yayasan' => 777, 'infaq_pb' => 0])->delete();
     // tagihan tahun lain tidak dihitung
@@ -197,9 +191,10 @@ it('tahun_dikosongkan_tidak_error_dan_memakai_tahun_ini', function () {
 });
 
 it('kepatuhan_memakai_label_wilayah_tanpa_mengulang_kode_rw_rt', function () {
-    Wilayah::factory()->create(['rw' => '15', 'rt' => '02', 'nama' => 'RW 15 RT 02']);
-    Wilayah::factory()->create(['rw' => 'Sigma', 'rt' => null, 'nama' => 'Sigma']);
+    Anggota::factory()->create(['kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 2]);
+    Anggota::factory()->create(['kawasan' => 'Sigma', 'rw' => null, 'rt' => null]);
+    Anggota::factory()->tanggungan(Anggota::first())->create(); // tanggungan tidak ditagih di tahap ini
 
-    expect(app(LaporanService::class)->kepatuhan(2024)->pluck('wilayah')->sort()->values()->all())
-        ->toBe(['RW 15 RT 02', 'RW Sigma']);
+    expect(app(LaporanService::class)->kepatuhan(2024)->pluck('wilayah')->all())
+        ->toBe(['Duta Indah RW 15 RT 2', 'Sigma']);
 });

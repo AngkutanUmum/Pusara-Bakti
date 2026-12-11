@@ -3,12 +3,10 @@
 namespace App\Import;
 
 use App\Enums\AkunKas;
-use App\Enums\StatusAnggota;
 use App\Models\Anggota;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\TarifIuran;
-use App\Models\Wilayah;
 use App\Services\PembayaranService;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -84,8 +82,12 @@ class ImporIuran
         }
 
         // Dimuat sekali per berkas, bukan per baris.
-        $wilayah = Wilayah::all()->keyBy(fn ($w) => self::kunciArea($w->rw).'|'.self::kunciArea($w->rt));
-        $anggota = Anggota::all()->groupBy(fn ($a) => $a->wilayah_id.'|'.NameNormalizer::normal($a->nama));
+        // Kolom RW berkas berisi nomor RW, atau nama kawasan untuk kawasan tanpa RW (mis. "Sigma").
+        // shortcut: RW/RT yang sama di dua kawasan bernomor akan tertukar; tambah kolom Kawasan di berkas bila itu terjadi.
+        $area = fn (Anggota $a) => $a->rw !== null ? self::kunciArea((string) $a->rw).'|'.self::kunciArea((string) $a->rt) : self::kunciArea($a->kawasan).'|';
+        $kepala = Anggota::has('kepalaDari')->get();
+        $wilayah = $kepala->map($area)->flip();
+        $anggota = $kepala->groupBy(fn ($a) => $area($a).'|'.NameNormalizer::normal($a->nama));
         $tagihan = Tagihan::where('tahun', '>=', 2025)->get()->keyBy(fn ($t) => $t->anggota_id.'|'.$t->tahun);
         $ada = Pembayaran::whereIn('tagihan_id', $tagihan->pluck('id'))->get(['tagihan_id', 'tanggal', 'jumlah', 'tahap'])
             ->groupBy('tagihan_id');
@@ -163,9 +165,9 @@ class ImporIuran
                 $rt = trim((string) $nilai('RT'));
                 $rw = trim((string) $nilai('RW'));
                 $nama = trim((string) $nilai('Nama'));
-                $area = $wilayah->get(self::kunciArea($rw).'|'.self::kunciArea($rt));
-                $cocok = $area ? $anggota->get($area->id.'|'.NameNormalizer::normal($nama)) : null;
-                if (! $area) {
+                $kunciArea = self::kunciArea($rw).'|'.self::kunciArea($rt);
+                $cocok = $anggota->get($kunciArea.'|'.NameNormalizer::normal($nama));
+                if (! $wilayah->has($kunciArea)) {
                     $err('Wilayah RW '.$rw.($rt !== '' ? ' RT '.$rt : '').' tidak ditemukan.');
                 } elseif (! $cocok) {
                     $err("Nama {$nama} tidak ditemukan di RW {$rw}".($rt !== '' ? " RT {$rt}" : '').'.');
@@ -191,8 +193,8 @@ class ImporIuran
                                 $lebihBayar[] = "Baris {$no}: {$a->nama} tahun {$tahun} akan terbayar lebih dari tagihan.";
                             }
                             $terbayar[$t?->id ?? 'baru'.$a->id.'|'.$tahun] = $sudah + $jumlah;
-                            if ($a->status !== StatusAnggota::Aktif) {
-                                $nonAktif[] = "Baris {$no}: {$a->nama} berstatus ".ucfirst($a->status->value).'.';
+                            if (! $a->aktif()) {
+                                $nonAktif[] = "Baris {$no}: {$a->nama} berstatus ".($a->meninggal() ? 'Meninggal' : 'Tidak aktif').'.';
                             }
                         }
                     }

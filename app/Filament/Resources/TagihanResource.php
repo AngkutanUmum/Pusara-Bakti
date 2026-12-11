@@ -6,8 +6,8 @@ use App\Filament\Anggota\Resources\TagihanSayaResource;
 use App\Filament\Concerns\MenuPengurus;
 use App\Filament\Resources\TagihanResource\Pages;
 use App\Filament\Support\TabelPengurus;
+use App\Models\Anggota;
 use App\Models\Tagihan;
-use App\Models\Wilayah;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -39,11 +39,11 @@ class TagihanResource extends Resource
         $terbayarSql = '(select coalesce(sum(p.jumlah), 0) from pembayaran p where p.tagihan_id = tagihan.id and p.deleted_at is null)';
 
         return TabelPengurus::bawaan($table)
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('anggota.wilayah')->denganTerbayar())
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('anggota.kartuKeluarga.kepala')->denganTerbayar())
             ->columns([
                 TabelPengurus::nama('anggota.nama')->label('Anggota')->searchable()->sortable(),
-                TabelPengurus::sekunder(TextColumn::make('anggota.wilayah.nama')->label('Wilayah')
-                    ->formatStateUsing(fn ($record) => WilayahResource::labelWilayah($record->anggota->wilayah))),
+                TabelPengurus::sekunder(TextColumn::make('wilayah')->label('Wilayah')
+                    ->state(fn (Tagihan $record) => $record->anggota->labelWilayah())),
                 TextColumn::make('tahun')->label('Tahun')->sortable(),
                 TabelPengurus::rupiah('jumlah')->label('Tagihan'),
                 TabelPengurus::rupiah('terbayar')->label('Terbayar')->state(fn (Tagihan $r) => $r->terbayar()),
@@ -60,10 +60,10 @@ class TagihanResource extends Resource
                     ->query(fn (Builder $query) => $query->whereRaw("(tagihan.diputihkan_pada is not null or {$terbayarSql} >= tagihan.jumlah)")),
                 Filter::make('belum_lunas')->label('Belum lunas')->toggle()
                     ->query(fn (Builder $query) => $query->whereRaw("(tagihan.diputihkan_pada is null and {$terbayarSql} < tagihan.jumlah)")),
-                SelectFilter::make('wilayah')->label('Wilayah')
-                    ->options(fn () => Wilayah::all()->mapWithKeys(fn ($w) => [$w->id => WilayahResource::labelWilayah($w)])->all())
+                SelectFilter::make('kawasan')->label('Kawasan')
+                    ->options(fn () => Anggota::daftarKawasan())
                     ->query(fn (Builder $query, array $data) => $data['value']
-                        ? $query->whereHas('anggota', fn ($a) => $a->where('wilayah_id', $data['value']))
+                        ? $query->whereHas('anggota', fn ($a) => $a->where('kawasan', $data['value']))
                         : $query),
             ])
             ->defaultSort('tahun', 'desc');

@@ -6,7 +6,6 @@ use App\Import\ImporIuran;
 use App\Models\Anggota;
 use App\Models\Pembayaran;
 use App\Models\User;
-use App\Models\Wilayah;
 use Database\Seeders\TarifIuranSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
@@ -16,8 +15,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 beforeEach(function () {
     $this->seed(TarifIuranSeeder::class);
-    $w = Wilayah::factory()->create(['rw' => '15', 'rt' => '01']);
-    Anggota::factory()->create(['nama' => 'Budi Uji', 'wilayah_id' => $w->id]);
+    Anggota::factory()->create(['nama' => 'Budi Uji']);
 });
 
 function masuk(Peran $peran = Peran::AdminBendahara): void

@@ -12,24 +12,22 @@ use App\Filament\Anggota\Resources\PermintaanSayaResource\Pages\ListPermintaanSa
 use App\Filament\Resources\PermintaanPerubahanResource\Pages\ListPermintaanPerubahan;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
-use App\Models\Keluarga;
+use App\Models\KartuKeluarga;
 use App\Models\PermintaanPerubahan;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\PermintaanPerubahanService;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 
 beforeEach(function () {
-    $this->wilayah = Wilayah::factory()->create(['nama' => 'RT 05 Mawar']);
     $this->svc = app(PermintaanPerubahanService::class);
 });
 
 function kkPerm(string $wa): Anggota
 {
-    return Anggota::create([
-        'nama' => fake()->name(), 'wilayah_id' => test()->wilayah->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Lama 1',
+    return KartuKeluarga::buatDengan([
+        'nama' => fake()->name(),
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Lama 1',
     ]);
 }
 
@@ -49,12 +47,12 @@ it('maksimal 3 permintaan menunggu per anggota', function () {
     expect(PermintaanPerubahan::count())->toBe(3);
 });
 
-it('keluargaId milik KK lain ditolak', function () {
+it('target anggota KK lain ditolak', function () {
     $a = kkPerm('081200000001');
     $b = kkPerm('081200000002');
-    $kb = Keluarga::create(['anggota_id' => $b->id, 'nama' => 'Anak B', 'hubungan' => 'anak']);
+    $kb = Anggota::factory()->tanggungan($b, 'anak')->create(['nama' => 'Anak B']);
 
-    expect(fn () => $this->svc->ajukan($a, JenisPerubahan::UbahKeluarga, ['nama' => 'X'], $kb->id))
+    expect(fn () => $this->svc->ajukan($a, JenisPerubahan::UbahAnggota, ['nama' => 'X'], $kb->id))
         ->toThrow(PermintaanPerubahanException::class);
     expect(PermintaanPerubahan::count())->toBe(0);
 });
@@ -88,33 +86,36 @@ it('setujui ubah_kontak dengan nomor yang dipakai KK lain gagal dan permintaan t
 
 it('setujui tidak dapat diterapkan dua kali', function () {
     $a = kkPerm('081200000001');
-    $p = $this->svc->ajukan($a, JenisPerubahan::TambahKeluarga, ['nama' => 'Budi', 'hubungan' => 'anak']);
+    $p = $this->svc->ajukan($a, JenisPerubahan::TambahAnggota, ['nama' => 'Budi', 'hubungan' => 'anak', 'jenis_kelamin' => 'L']);
     $this->svc->setujui($p, staffPerm());
     $basi = PermintaanPerubahan::find($p->id);
     $basi->status = StatusPermintaan::Menunggu; // salinan basi di memori
 
     expect(fn () => $this->svc->setujui($basi, staffPerm()))->toThrow(PermintaanPerubahanException::class);
-    expect(Keluarga::where('anggota_id', $a->id)->count())->toBe(1);
+    expect(Anggota::where('nama', 'Budi')->count())->toBe(1);
 });
 
 it('setujui tambah_keluarga membuat anggota keluarga', function () {
     $a = kkPerm('081200000001');
-    $p = $this->svc->ajukan($a, JenisPerubahan::TambahKeluarga, ['nama' => 'Budi', 'hubungan' => 'anak']);
+    expect(fn () => $this->svc->ajukan($a, JenisPerubahan::TambahAnggota, ['nama' => 'Budi', 'hubungan' => 'anak']))
+        ->toThrow(PermintaanPerubahanException::class, 'jenis kelamin');
+    $p = $this->svc->ajukan($a, JenisPerubahan::TambahAnggota, ['nama' => 'Budi', 'hubungan' => 'anak', 'jenis_kelamin' => 'L']);
 
     $this->svc->setujui($p, staffPerm());
 
-    $k = Keluarga::where('anggota_id', $a->id)->first();
-    expect($k->nama)->toBe('Budi')->and($k->hubungan)->toBe('anak');
+    $k = Anggota::where('nama', 'Budi')->first();
+    expect($k->kartu_keluarga_id)->toBe($a->kartu_keluarga_id)->and($k->hubungan)->toBe('anak')
+        ->and($k->jenis_kelamin)->toBe('L')->and($k->isKepala())->toBeFalse();
 });
 
-it('setujui ubah_keluarga hanya mengubah nama dan hubungan', function () {
+it('setujui ubah_anggota hanya mengubah nama dan hubungan', function () {
     $a = kkPerm('081200000001');
-    $k = Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Lama', 'hubungan' => 'anak', 'ditanggung' => true]);
-    $p = $this->svc->ajukan($a, JenisPerubahan::UbahKeluarga, ['nama' => 'Baru', 'hubungan' => 'cucu', 'ditanggung' => false], $k->id);
+    $k = Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Lama', 'status_ekonomi' => 'biasa']);
+    $p = $this->svc->ajukan($a, JenisPerubahan::UbahAnggota, ['nama' => 'Baru', 'hubungan' => 'cucu', 'status_ekonomi' => 'tidak_mampu'], $k->id);
 
     $this->svc->setujui($p, staffPerm());
 
-    expect($k->fresh()->nama)->toBe('Baru')->and($k->fresh()->hubungan)->toBe('cucu')->and($k->fresh()->ditanggung)->toBeTrue();
+    expect($k->fresh()->nama)->toBe('Baru')->and($k->fresh()->hubungan)->toBe('cucu')->and($k->fresh()->status_ekonomi->value)->toBe('biasa');
 });
 
 it('setujui lainnya hanya menandai selesai', function () {
@@ -157,16 +158,16 @@ it('anggota hanya melihat permintaan sendiri beserta status dan catatan, ID asin
         ->and(PermintaanSayaResource::can('edit', $mine))->toBeFalse();
 });
 
-it('anggota mengajukan lewat halaman dan keluargaId KK lain ditolak', function () {
+it('anggota mengajukan lewat halaman dan target anggota KK lain ditolak', function () {
     $a = kkPerm('081200000001');
     $b = kkPerm('081200000002');
-    $kb = Keluarga::create(['anggota_id' => $b->id, 'nama' => 'Anak B', 'hubungan' => 'anak']);
+    $kb = Anggota::factory()->tanggungan($b, 'anak')->create(['nama' => 'Anak B']);
     Filament::setCurrentPanel(Filament::getPanel('anggota'));
     $akun = AkunAnggota::create(['anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
     $this->actingAs($akun, 'anggota');
 
     Livewire::test(CreatePermintaanSaya::class)
-        ->fillForm(['jenis' => 'ubah_keluarga', 'keluarga_id' => $kb->id, 'nama' => 'X'])
+        ->fillForm(['jenis' => 'ubah_anggota', 'target_anggota_id' => $kb->id, 'nama' => 'X'])
         ->call('create');
     expect(PermintaanPerubahan::count())->toBe(0);
 

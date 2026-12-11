@@ -12,16 +12,15 @@ use App\Models\KasKategori;
 use App\Models\KasTransaksi;
 use App\Models\Pembayaran;
 use App\Models\TarifIuran;
-use App\Models\Wilayah;
 use Database\Seeders\KasKategoriSeeder;
 use Database\Seeders\TarifIuranSeeder;
 use Illuminate\Console\Command;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 /**
- * Impor workbook lama sekaligus: wilayah dari config, sheet RT, buku kas, lalu rekonsiliasi dengan Resume dan saldo
+ * Impor workbook lama sekaligus: sheet per lokasi (config), buku kas, lalu rekonsiliasi dengan Resume dan saldo
  * penutup. Dijalankan ulang hanya MENAMBAH baris yang belum pernah diimpor; tidak mengubah, mengoreksi, atau menghapus
- * baris yang sudah ada. Wilayah dicocokkan dengan (rw, rt) saja.
+ * baris yang sudah ada. Anggota dicocokkan dengan lokasi (kawasan, rw, rt) + nama.
  */
 class ImportPb extends Command
 {
@@ -50,15 +49,12 @@ class ImportPb extends Command
         $mulai = microtime(true);
 
         foreach (config('import.sheet_wilayah') as $sheet => $w) {
-            // Dicari dengan (rw, rt) saja: nama boleh sudah diubah di aplikasi; nama config hanya dipakai saat membuat.
-            $wilayah = Wilayah::where('rw', $w['rw'])->where('rt', $w['rt'])->orderBy('id')->first()
-                ?? Wilayah::create(['rw' => $w['rw'], 'rt' => $w['rt'], 'nama' => $w['nama'], 'korwil_nama' => '']);
             if (! in_array($sheet, $workbook, true)) {
                 $this->isuSheet($sheet, 'sheet_tidak_ada', "Sheet '{$sheet}' ada di config import.sheet_wilayah tetapi tidak ada di workbook; wilayah {$w['nama']} tanpa data impor.");
 
                 continue;
             }
-            $total = $this->lapor($sheet, (new RtSheetImporter)->impor($path, $sheet, $wilayah), $total);
+            $total = $this->lapor($sheet, (new RtSheetImporter)->impor($path, $sheet, $w), $total);
         }
 
         foreach (config('import.sheet_kas') as $sheet) {

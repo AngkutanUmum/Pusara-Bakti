@@ -13,12 +13,11 @@ use App\Filament\Resources\KasTransaksiResource;
 use App\Filament\Resources\KasusResource\Pages\CreateKasus;
 use App\Filament\Resources\KasusResource\Pages\EditKasus;
 use App\Filament\Resources\PersetujuanResource;
-use App\Filament\Resources\WilayahResource\Pages\EditWilayah;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
 use App\Models\Bahan;
+use App\Models\KartuKeluarga;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\PersetujuanService;
 use Filament\Facades\Filament;
 use Illuminate\Support\Str;
@@ -43,7 +42,7 @@ test('menu dikelompokkan dan berurutan sesuai kelompok', function () {
         'Layanan duka' => ['Kasus', 'Rekap kasus'],
         'Inventaris' => ['Aset', 'Pemakaian aset', 'Bahan', 'Mutasi stok', 'Perbaikan'],
         'Persetujuan' => ['Persetujuan'],
-        'Pengaturan' => ['Pengaturan persetujuan', 'Wilayah', 'Masalah impor', 'Audit'],
+        'Pengaturan' => ['Pengaturan persetujuan', 'Masalah impor', 'Audit'],
     ]);
 });
 
@@ -72,7 +71,7 @@ test('URL input yang disembunyikan dari Pimpinan tetap 403', function () {
 });
 
 test('Staff tidak melihat Pengaturan persetujuan', function () {
-    expect(navigasiUntuk(Peran::Staff)['Pengaturan'])->not->toContain('Pengaturan persetujuan');
+    expect(navigasiUntuk(Peran::Staff)['Pengaturan'] ?? [])->not->toContain('Pengaturan persetujuan');
 });
 
 test('Uang masuk dan Uang keluar membuka daftar kas dengan filter jenis', function () {
@@ -95,9 +94,8 @@ function badgeMenu(string $label): ?string
 }
 
 test('lencana Akun anggota menghitung status menunggu', function () {
-    $w = Wilayah::factory()->create();
     foreach ([StatusAkunAnggota::Menunggu, StatusAkunAnggota::Menunggu, StatusAkunAnggota::Aktif] as $i => $status) {
-        $a = Anggota::create(['nama' => "A$i", 'wilayah_id' => $w->id, 'status' => StatusAnggota::Aktif, 'no_wa' => "08120000010$i", 'alamat' => 'Jl']);
+        $a = KartuKeluarga::buatDengan(['nama' => "A$i", 'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => "08120000010$i", 'alamat' => 'Jl']);
         AkunAnggota::create(['anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => $status]);
     }
     navigasiUntuk(Peran::AdminBendahara);
@@ -161,7 +159,7 @@ test('semua halaman ubah kecuali kasus kembali ke daftar', function () {
     $halaman = collect(glob(app_path('Filament/Resources/*/Pages/Edit*.php')))
         ->map(fn (string $f) => 'App\\'.str_replace(['/', '.php'], ['\\', ''], Str::after($f, app_path().'/')));
 
-    expect($halaman)->toHaveCount(9);
+    expect($halaman)->toHaveCount(8);
     foreach ($halaman as $kelas) {
         $pakai = in_array(KembaliKeDaftar::class, class_uses_recursive($kelas), true);
         expect($pakai)->toBe($kelas !== EditKasus::class, $kelas);
@@ -184,10 +182,9 @@ test('menu uang masuk dan uang keluar memakai ikon uang tabler', function () {
 
 test('buat anggota baru kembali ke daftar anggota', function () {
     test()->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
-    $w = Wilayah::factory()->create();
 
     Livewire\Livewire::test(CreateAnggota::class)
-        ->fillForm(['nama' => 'Anggota Baru', 'wilayah_id' => $w->id, 'status' => 'aktif'])->call('create')
+        ->fillForm(['nama' => 'Anggota Baru', 'jenis_kelamin' => 'L', 'kawasan' => 'Duta Indah', 'status_keanggotaan' => 'aktif'])->call('create')
         ->assertHasNoFormErrors()
         ->assertRedirect(AnggotaResource::getUrl('index'));
 
@@ -198,21 +195,11 @@ test('semua halaman buat kecuali kasus kembali ke daftar', function () {
     $halaman = collect(glob(app_path('Filament/Resources/*/Pages/Create*.php')))
         ->map(fn (string $f) => 'App\\'.str_replace(['/', '.php'], ['\\', ''], Str::after($f, app_path().'/')));
 
-    expect($halaman)->toHaveCount(9);
+    expect($halaman)->toHaveCount(8);
     foreach ($halaman as $kelas) {
         $pakai = in_array(KembaliKeDaftar::class, class_uses_recursive($kelas), true);
         expect($pakai)->toBe($kelas !== CreateKasus::class, $kelas);
     }
-});
-
-test('ubah wilayah tanpa nama korwil ditolak dengan pesan, bukan galat', function () {
-    test()->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
-    $w = Wilayah::factory()->create(['korwil_nama' => '']);
-
-    Livewire\Livewire::test(EditWilayah::class, ['record' => $w->id])
-        ->call('save')
-        ->assertHasFormErrors(['korwil_nama' => 'required'])
-        ->assertNoRedirect();
 });
 
 test('tombol masuk dan keluar bahan memakai ikon paket untitled ui', function () {

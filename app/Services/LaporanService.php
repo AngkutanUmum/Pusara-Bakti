@@ -4,14 +4,11 @@ namespace App\Services;
 
 use App\Enums\AkunKas;
 use App\Enums\JenisAlmarhum;
-use App\Enums\StatusAnggota;
-use App\Filament\Resources\WilayahResource;
 use App\Models\Anggota;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\Pembayaran;
 use App\Models\SaldoAwal;
-use App\Models\Wilayah;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -75,14 +72,13 @@ class LaporanService
         $kasus = Kasus::query()
             ->whereDate('tanggal_lapor', '>=', $dari->toDateString())
             ->whereDate('tanggal_lapor', '<=', $sampai->toDateString())
-            ->with('wilayah')
             ->get();
 
         $perJenis = [];
         foreach (JenisAlmarhum::cases() as $j) {
             $perJenis[$j->value] = $kasus->where('jenis_almarhum', $j)->count();
         }
-        $perWilayah = $kasus->countBy(fn (Kasus $k) => $k->wilayah?->nama ?? 'Tanpa wilayah')->all();
+        $perWilayah = $kasus->countBy(fn (Kasus $k) => ($w = Anggota::formatWilayah($k->kawasan, $k->rw, $k->rt)) !== '-' ? $w : 'Tanpa wilayah')->all();
         ksort($perWilayah);
         // "Tanpa wilayah" selalu di akhir.
         if (isset($perWilayah['Tanpa wilayah'])) {
@@ -129,6 +125,8 @@ class LaporanService
     /** @return Collection<int, array{wilayah:string, terdaftar:int, lunas:int, persen:float, infaq_yayasan:int}> */
     public function kepatuhan(int $tahun): Collection
     {
+        $kunci = fn ($x) => json_encode([$x->kawasan, $x->rw === null ? null : (int) $x->rw, $x->rt === null ? null : (int) $x->rt]);
+
         // Satu query: tagihan tahun ini beserta total terbayar dan infaq Yayasan (pembayaran terhapus tidak ikut).
         $tagihan = DB::table('tagihan')
             ->join('anggota', 'anggota.id', '=', 'tagihan.anggota_id')
@@ -136,34 +134,37 @@ class LaporanService
                 $j->on('pembayaran.tagihan_id', '=', 'tagihan.id')->whereNull('pembayaran.deleted_at');
             })
             ->where('tagihan.tahun', $tahun)
-            ->groupBy('tagihan.id', 'tagihan.anggota_id', 'tagihan.jumlah', 'tagihan.diputihkan_pada', 'anggota.wilayah_id')
-            ->selectRaw('tagihan.anggota_id, tagihan.jumlah, tagihan.diputihkan_pada, anggota.wilayah_id, COALESCE(SUM(pembayaran.jumlah), 0) as terbayar, COALESCE(SUM(pembayaran.infaq_yayasan), 0) as yayasan')
+            ->groupBy('tagihan.id', 'tagihan.anggota_id', 'tagihan.jumlah', 'tagihan.diputihkan_pada', 'anggota.kawasan', 'anggota.rw', 'anggota.rt')
+            ->selectRaw('tagihan.anggota_id, tagihan.jumlah, tagihan.diputihkan_pada, anggota.kawasan, anggota.rw, anggota.rt, COALESCE(SUM(pembayaran.jumlah), 0) as terbayar, COALESCE(SUM(pembayaran.infaq_yayasan), 0) as yayasan')
             ->get()
-            ->groupBy('wilayah_id');
+            ->groupBy($kunci);
 
-        // Anggota aktif yang semestinya ditagih tahun ini, walau belum punya tagihan.
-        $aktif = Anggota::query()
-            ->where('status', StatusAnggota::Aktif->value)
+        // Yang semestinya ditagih tahun ini, walau belum punya tagihan. Kepala KK selalu punya wilayah sendiri.
+        $aktif = Anggota::ditagih()
             ->where(fn ($q) => $q->whereNull('tahun_gabung')->orWhere('tahun_gabung', '<=', $tahun))
-            ->get(['id', 'wilayah_id'])
-            ->groupBy('wilayah_id');
+            ->get(['id', 'kawasan', 'rw', 'rt'])
+            ->groupBy($kunci);
 
-        return Wilayah::query()->orderBy('rw')->orderBy('rt')->orderBy('nama')->get()->map(function (Wilayah $w) use ($tagihan, $aktif) {
-            $t = $tagihan->get($w->id, collect());
-            $terdaftar = $t->pluck('anggota_id')
-                ->merge($aktif->get($w->id, collect())->pluck('id'))
-                ->unique()
-                ->count();
-            // Tagihan yang diputihkan (penutupan kasus tidak mampu) dihitung lunas.
-            $lunas = $t->filter(fn ($x) => $x->diputihkan_pada !== null || (int) $x->terbayar >= (int) $x->jumlah)->count();
+        return $tagihan->keys()->merge($aktif->keys())->unique()
+            ->map(fn ($k) => json_decode($k, true))
+            ->sortBy([[0, 'asc'], [1, 'asc'], [2, 'asc']])
+            ->map(function (array $w) use ($tagihan, $aktif) {
+                $k = json_encode($w);
+                $t = $tagihan->get($k, collect());
+                $terdaftar = $t->pluck('anggota_id')
+                    ->merge($aktif->get($k, collect())->pluck('id'))
+                    ->unique()
+                    ->count();
+                // Tagihan yang diputihkan (penutupan kasus tidak mampu) dihitung lunas.
+                $lunas = $t->filter(fn ($x) => $x->diputihkan_pada !== null || (int) $x->terbayar >= (int) $x->jumlah)->count();
 
-            return [
-                'wilayah' => WilayahResource::labelWilayah($w),
-                'terdaftar' => $terdaftar,
-                'lunas' => $lunas,
-                'persen' => $terdaftar > 0 ? round($lunas / $terdaftar * 100, 1) : 0.0,
-                'infaq_yayasan' => (int) $t->sum('yayasan'),
-            ];
-        })->values();
+                return [
+                    'wilayah' => Anggota::formatWilayah(...$w),
+                    'terdaftar' => $terdaftar,
+                    'lunas' => $lunas,
+                    'persen' => $terdaftar > 0 ? round($lunas / $terdaftar * 100, 1) : 0.0,
+                    'infaq_yayasan' => (int) $t->sum('yayasan'),
+                ];
+            })->values();
     }
 }

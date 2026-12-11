@@ -3,23 +3,18 @@
 use App\Enums\JenisMutasi;
 use App\Enums\KeputusanTunggakan;
 use App\Enums\Peran;
-use App\Enums\StatusAnggota;
 use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
-use App\Enums\StatusKeluarga;
 use App\Filament\Resources\TagihanResource\Pages\ListTagihan;
-use App\Filament\Resources\WilayahResource;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\KasusItem;
-use App\Models\Keluarga;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\KasusService;
 use App\Services\LaporanService;
 use App\Services\StokService;
@@ -36,13 +31,11 @@ function anggotaTutupUji(array $o = []): Anggota
     return Anggota::factory()->create($o + ['tahun_gabung' => 2010]);
 }
 
-function kasusTutupUji(?Anggota $a, string $jenis = 'anggota_utama', ?Keluarga $kel = null, array $o = []): Kasus
+function kasusTutupUji(?Anggota $a, string $jenis = 'anggota_utama', ?Anggota $kel = null, array $o = []): Kasus
 {
     $dasar = $a === null ? [] : [
         'jenis_almarhum' => $jenis,
-        'anggota_id' => $a->id,
-        'keluarga_id' => $kel?->id,
-        'wilayah_id' => $a->wilayah_id,
+        'anggota_id' => $kel?->id ?? $a->id,
         'uang_duka_nominal' => 1100000,
         'biaya_non_anggota_nominal' => 0,
     ];
@@ -50,9 +43,15 @@ function kasusTutupUji(?Anggota $a, string $jenis = 'anggota_utama', ?Keluarga $
     return Kasus::create(kasusDasarFase3($o + $dasar));
 }
 
-function keluargaTutupUji(Anggota $a, string $nama, array $o = []): Keluarga
+/** Tanggungan di KK $a; 'meninggal' => true mengisi tanggal_meninggal. */
+function keluargaTutupUji(Anggota $a, string $nama, array $o = []): Anggota
 {
-    return Keluarga::create($o + ['anggota_id' => $a->id, 'nama' => $nama, 'hubungan' => 'anak']);
+    if ($o['meninggal'] ?? false) {
+        $o['tanggal_meninggal'] = '2025-01-01';
+    }
+    unset($o['meninggal']);
+
+    return Anggota::factory()->tanggungan($a, $o['hubungan'] ?? 'anak')->create($o + ['nama' => $nama]);
 }
 
 function tagihanTutupUji(Anggota $a, int $tahun, int $bayar = 0): Tagihan
@@ -128,7 +127,7 @@ it('tutup_anggota_utama_menutup_anggota_dan_mengisi_tanggal_meninggal', function
 
     $a->refresh();
     $k->refresh();
-    expect($a->status)->toBe(StatusAnggota::Meninggal)
+    expect($a->meninggal())->toBeTrue()
         ->and($a->tanggal_meninggal->toDateString())->toBe('2026-12-01')
         ->and($hasil->id)->toBe($k->id)
         ->and($k->status)->toBe(StatusKasus::Ditutup)
@@ -147,26 +146,25 @@ it('tutup_keluarga_menutup_keluarga_saja_dan_anggota_tetap_aktif', function () {
 
     svcTutup()->tutup(kasusTutupUji($a, 'keluarga', $istri), KeputusanTunggakan::TidakAda);
 
-    expect($istri->fresh()->status)->toBe(StatusKeluarga::Meninggal)
+    expect($istri->fresh()->meninggal())->toBeTrue()
         ->and($istri->fresh()->tanggal_meninggal->toDateString())->toBe('2026-12-01')
-        ->and($anak->fresh()->status)->toBe(StatusKeluarga::Aktif)
-        ->and($a->fresh()->status)->toBe(StatusAnggota::Aktif)
+        ->and($anak->fresh()->meninggal())->toBeFalse()
+        ->and($a->fresh()->meninggal())->toBeFalse()
         ->and($a->fresh()->tanggal_meninggal)->toBeNull()
-        ->and(Anggota::count())->toBe(1);
+        ->and($a->kartuKeluarga->fresh()->kepala_id)->toBe($a->id);
 });
 
 it('tutup_bukan_anggota_tidak_menyentuh_data_anggota', function () {
     $a = anggotaTutupUji();
-    keluargaTutupUji($a, 'Andi');
+    $andi = keluargaTutupUji($a, 'Andi');
     $sebelum = $a->fresh()->updated_at;
 
     $k = svcTutup()->tutup(kasusTutupUji(null), KeputusanTunggakan::TidakAda);
 
     expect($k->fresh()->status)->toBe(StatusKasus::Ditutup)
-        ->and($a->fresh()->status)->toBe(StatusAnggota::Aktif)
+        ->and($a->fresh()->meninggal())->toBeFalse()
         ->and($a->fresh()->updated_at->equalTo($sebelum))->toBeTrue()
-        ->and(Anggota::count())->toBe(1)
-        ->and(Keluarga::first()->status)->toBe(StatusKeluarga::Aktif);
+        ->and($andi->fresh()->meninggal())->toBeFalse();
 });
 
 it('tutup_ditolak_bila_item_aset_belum_dikembalikan', function () {
@@ -212,7 +210,7 @@ it('tutup_keputusan_tidak_ada_ditolak_bila_ada_tunggakan', function () {
     $k = kasusTutupUji($a);
 
     $e = galatTutup(fn () => svcTutup()->tutup($k, KeputusanTunggakan::TidakAda));
-    expect($e)->toHaveKey('keputusan_tunggakan')->and($a->fresh()->status)->toBe(StatusAnggota::Aktif)
+    expect($e)->toHaveKey('keputusan_tunggakan')->and($a->fresh()->meninggal())->toBeFalse()
         ->and($k->fresh()->status)->toBe(StatusKasus::Dilaporkan);
 });
 
@@ -236,79 +234,63 @@ it('tutup_kepala_kk_dengan_keluarga_hidup_tanpa_penerus_ditolak', function () {
 
     $e = galatTutup(fn () => svcTutup()->tutup($k, KeputusanTunggakan::TidakAda));
     expect($e)->toHaveKey('penerus')
-        ->and($a->fresh()->status)->toBe(StatusAnggota::Aktif)
+        ->and($a->fresh()->meninggal())->toBeFalse()
         ->and($k->fresh()->status)->toBe(StatusKasus::Dilaporkan);
 });
 
 it('tutup_penerus_bukan_keluarga_kk_itu_ditolak', function () {
     $a = anggotaTutupUji();
     keluargaTutupUji($a, 'Andi');
-    $mati = keluargaTutupUji($a, 'Budi', ['status' => StatusKeluarga::Meninggal]);
+    $mati = keluargaTutupUji($a, 'Budi', ['meninggal' => true]);
     $lain = keluargaTutupUji(anggotaTutupUji(), 'Orang Lain');
     $k = kasusTutupUji($a);
 
     expect(galatTutup(fn () => svcTutup()->tutup($k, KeputusanTunggakan::TidakAda, null, $lain)))->toHaveKey('penerus');
     expect(galatTutup(fn () => svcTutup()->tutup($k, KeputusanTunggakan::TidakAda, null, $mati)))->toHaveKey('penerus');
-    expect($a->fresh()->status)->toBe(StatusAnggota::Aktif)->and(Anggota::count())->toBe(2);
+    expect($a->fresh()->meninggal())->toBeFalse()->and($a->kartuKeluarga->fresh()->kepala_id)->toBe($a->id);
 });
 
 it('tutup_kepala_kk_tanpa_keluarga_hidup_tidak_butuh_penerus', function () {
     $a = anggotaTutupUji();
-    $mati = keluargaTutupUji($a, 'Budi', ['status' => StatusKeluarga::Meninggal]);
-    $hapus = keluargaTutupUji($a, 'Cici');
-    $hapus->delete();
+    $mati = keluargaTutupUji($a, 'Budi', ['meninggal' => true]);
     $k = kasusTutupUji($a);
 
     // Penerus yang tidak diperlukan ditolak.
     expect(galatTutup(fn () => svcTutup()->tutup($k, KeputusanTunggakan::TidakAda, null, $mati)))->toHaveKey('penerus');
 
     svcTutup()->tutup($k, KeputusanTunggakan::TidakAda);
-    expect($a->fresh()->status)->toBe(StatusAnggota::Meninggal)->and(Anggota::count())->toBe(1);
+    expect($a->fresh()->meninggal())->toBeTrue()->and($a->kartuKeluarga->fresh()->kepala_id)->toBe($a->id);
 });
 
-it('penerus_membuat_anggota_baru_dengan_pewaris_dari_id_dan_status_ekonomi_tersalin', function () {
-    $a = anggotaTutupUji([
-        'status_ekonomi' => StatusEkonomi::TidakMampu,
-        'status_ekonomi_oleh' => 'Pak RT',
-        'status_ekonomi_tanggal' => '2025-06-01',
-        'tahun_gabung' => 2012,
-    ]);
+it('penerus_menjadi_kepala_kk_dengan_alamat_dan_status_ekonomi_tersalin', function () {
+    $a = anggotaTutupUji(['status_ekonomi' => StatusEkonomi::TidakMampu, 'alamat' => 'Jl. Mawar', 'tahun_gabung' => 2012]);
     $istri = keluargaTutupUji($a, 'Bu Siti', ['hubungan' => 'istri']);
     $k = kasusTutupUji($a);
 
     svcTutup()->tutup($k, KeputusanTunggakan::TidakAda, null, $istri);
 
-    $baru = Anggota::where('pewaris_dari_id', $a->id)->sole();
-    expect($baru->nama)->toBe('Bu Siti')
-        ->and($baru->wilayah_id)->toBe($a->wilayah_id)
-        ->and($baru->status)->toBe(StatusAnggota::Aktif)
+    $baru = Anggota::find($a->kartuKeluarga->fresh()->kepala_id);
+    expect($baru->id)->toBe($istri->id)
+        ->and($baru->hubungan)->toBe('kepala')
+        ->and($baru->alamatLengkap())->toBe($a->alamatLengkap())
+        ->and($baru->meninggal())->toBeFalse()
         ->and($baru->status_ekonomi)->toBe(StatusEkonomi::TidakMampu)
-        ->and($baru->status_ekonomi_oleh)->toBe('Pak RT')
-        ->and($baru->status_ekonomi_tanggal->toDateString())->toBe('2025-06-01')
-        ->and($baru->tahun_gabung)->toBe(2012)
-        ->and($baru->nama_normal)->toBeNull()
-        ->and(Keluarga::find($istri->id))->toBeNull()
-        ->and(Keluarga::withTrashed()->find($istri->id)->trashed())->toBeTrue()
-        ->and($a->fresh()->status)->toBe(StatusAnggota::Meninggal);
+        ->and(Anggota::count())->toBe(2)
+        ->and($a->fresh()->meninggal())->toBeTrue();
 });
 
-it('keluarga_hidup_lain_pindah_ke_anggota_baru', function () {
+it('anggota_kk_lain_tetap_di_kk_yang_sama_dengan_kepala_baru', function () {
     $a = anggotaTutupUji();
     $istri = keluargaTutupUji($a, 'Bu Siti', ['hubungan' => 'istri']);
     $anak1 = keluargaTutupUji($a, 'Andi');
-    $anak2 = keluargaTutupUji($a, 'Ani');
-    $mati = keluargaTutupUji($a, 'Budi', ['status' => StatusKeluarga::Meninggal]);
-    $hapus = keluargaTutupUji($a, 'Cici');
-    $hapus->delete();
+    $mati = keluargaTutupUji($a, 'Budi', ['meninggal' => true]);
 
     svcTutup()->tutup(kasusTutupUji($a), KeputusanTunggakan::TidakAda, null, $istri);
 
-    $baru = Anggota::where('pewaris_dari_id', $a->id)->sole();
-    expect($anak1->fresh()->anggota_id)->toBe($baru->id)
-        ->and($anak2->fresh()->anggota_id)->toBe($baru->id)
-        ->and($mati->fresh()->anggota_id)->toBe($a->id)
-        ->and(Keluarga::withTrashed()->find($hapus->id)->anggota_id)->toBe($a->id)
-        ->and(Keluarga::withTrashed()->find($istri->id)->anggota_id)->toBe($a->id);
+    expect($anak1->fresh()->kartu_keluarga_id)->toBe($a->kartu_keluarga_id)
+        ->and($mati->fresh()->kartu_keluarga_id)->toBe($a->kartu_keluarga_id)
+        ->and($anak1->fresh()->isKepala())->toBeFalse()
+        ->and($istri->fresh()->isKepala())->toBeTrue();
 });
 
 it('dibebankan_penerus_memindahkan_semua_tagihan_belum_lunas_lintas_tahun_dan_riwayat_lunas_tetap', function () {
@@ -322,7 +304,7 @@ it('dibebankan_penerus_memindahkan_semua_tagihan_belum_lunas_lintas_tahun_dan_ri
 
     svcTutup()->tutup($k, KeputusanTunggakan::DibebankanPenerus, null, $istri);
 
-    $baru = Anggota::where('pewaris_dari_id', $a->id)->sole();
+    $baru = Anggota::find($a->kartuKeluarga->fresh()->kepala_id);
     expect($berjalan->fresh()->anggota_id)->toBe($baru->id)
         ->and($berjalan->fresh()->terbayar())->toBe(25000)
         ->and($berjalan->fresh()->pembayaran()->sole()->tagihan_id)->toBe($berjalan->id)
@@ -352,21 +334,20 @@ it('kegagalan_di_tengah_tutup_tidak_meninggalkan_efek_parsial', function () {
     // Paksa kegagalan nyata saat kasus disimpan sebagai ditutup (setelah anggota ditutup dan penerus dibuat).
     Kasus::saving(function (Kasus $x) use ($a) {
         if ($x->status === StatusKasus::Ditutup) {
-            expect(Anggota::find($a->id)->status)->toBe(StatusAnggota::Meninggal);
+            expect(Anggota::find($a->id)->meninggal())->toBeTrue();
             throw new RuntimeException('gagal di tengah');
         }
     });
 
     expect(fn () => svcTutup()->tutup($k, KeputusanTunggakan::DibebankanPenerus, null, $istri))->toThrow(RuntimeException::class, 'gagal di tengah');
 
-    expect($a->fresh()->status)->toBe(StatusAnggota::Aktif)
+    expect($a->fresh()->meninggal())->toBeFalse()
         ->and($a->fresh()->tanggal_meninggal)->toBeNull()
         ->and($k->fresh()->status)->toBe(StatusKasus::Dilaporkan)
         ->and($k->fresh()->ditutup_pada)->toBeNull()
         ->and($k->statusLog()->count())->toBe(0)
-        ->and(Anggota::count())->toBe(1)
-        ->and(Keluarga::find($istri->id))->not->toBeNull()
-        ->and($anak->fresh()->anggota_id)->toBe($a->id)
+        ->and($a->kartuKeluarga->fresh()->kepala_id)->toBe($a->id)
+        ->and($istri->fresh()->hubungan)->toBe('istri')
         ->and($berjalan->fresh()->anggota_id)->toBe($a->id);
 });
 
@@ -413,18 +394,17 @@ it('kk_dan_istri_meninggal_bersamaan_kedua_kasus_bisa_ditutup', function () {
 
     svcTutup()->tutup($kasusKk, KeputusanTunggakan::TidakAda, null, $anak);
 
-    $baru = Anggota::where('pewaris_dari_id', $a->id)->sole();
+    $baru = Anggota::find($a->kartuKeluarga->fresh()->kepala_id);
     expect($baru->nama)->toBe('Andi')
-        ->and($istri->fresh()->anggota_id)->toBe($a->id)
-        ->and(Keluarga::withTrashed()->find($anak->id)->trashed())->toBeTrue();
+        ->and($istri->fresh()->kartu_keluarga_id)->toBe($a->kartu_keluarga_id);
 
     svcTutup()->tutup($kasusIstri, KeputusanTunggakan::TidakAda);
 
     expect($kasusKk->fresh()->status)->toBe(StatusKasus::Ditutup)
         ->and($kasusIstri->fresh()->status)->toBe(StatusKasus::Ditutup)
-        ->and($istri->fresh()->status)->toBe(StatusKeluarga::Meninggal)
+        ->and($istri->fresh()->meninggal())->toBeTrue()
         ->and($istri->fresh()->tanggal_meninggal->toDateString())->toBe('2026-12-01')
-        ->and($a->fresh()->status)->toBe(StatusAnggota::Meninggal);
+        ->and($a->fresh()->meninggal())->toBeTrue();
 });
 
 it('keluarga_kasus_terbuka_tidak_bisa_jadi_penerus', function () {
@@ -435,7 +415,7 @@ it('keluarga_kasus_terbuka_tidak_bisa_jadi_penerus', function () {
     $kasusKk = kasusTutupUji($a);
 
     expect(galatTutup(fn () => svcTutup()->tutup($kasusKk, KeputusanTunggakan::TidakAda, null, $istri)))->toHaveKey('penerus');
-    expect($a->fresh()->status)->toBe(StatusAnggota::Aktif)->and(Anggota::count())->toBe(1);
+    expect($a->fresh()->meninggal())->toBeFalse()->and($a->kartuKeluarga->fresh()->kepala_id)->toBe($a->id);
 });
 
 it('kk_yang_keluarga_hidupnya_hanya_berkasus_terbuka_tutup_tanpa_penerus', function () {
@@ -446,10 +426,9 @@ it('kk_yang_keluarga_hidupnya_hanya_berkasus_terbuka_tutup_tanpa_penerus', funct
 
     svcTutup()->tutup($kasusKk, KeputusanTunggakan::TidakAda);
 
-    expect($a->fresh()->status)->toBe(StatusAnggota::Meninggal)
-        ->and(Anggota::count())->toBe(1)
-        ->and($istri->fresh()->anggota_id)->toBe($a->id)
-        ->and($istri->fresh()->status)->toBe(StatusKeluarga::Aktif);
+    expect($a->fresh()->meninggal())->toBeTrue()
+        ->and($a->kartuKeluarga->fresh()->kepala_id)->toBe($a->id)
+        ->and($istri->fresh()->meninggal())->toBeFalse();
 });
 
 // --- Aturan tunggakan saat penutupan ---
@@ -502,7 +481,7 @@ it('diputihkan_untuk_tidak_mampu_melunasi_semua_tagihan_tanpa_kas_dan_tanpa_pind
 
     svcTutup()->tutup($k, KeputusanTunggakan::Diputihkan, 'Tidak mampu', $istri);
 
-    $baru = Anggota::where('pewaris_dari_id', $a->id)->sole();
+    $baru = Anggota::find($a->kartuKeluarga->fresh()->kepala_id);
     foreach ([$t1, $t2] as $t) {
         $t->refresh();
         expect($t->sisa())->toBe(0)
@@ -546,7 +525,7 @@ it('dicatat_manual_ditolak_bila_ada_penerus', function () {
 
     $e = galatTutup(fn () => svcTutup()->tutup($k, KeputusanTunggakan::DicatatManual, 'manual', $istri));
     expect($e)->toHaveKey('keputusan_tunggakan')->and($e)->not->toHaveKey('penerus')
-        ->and($a->fresh()->status)->toBe(StatusAnggota::Aktif);
+        ->and($a->fresh()->meninggal())->toBeFalse();
 });
 
 it('tanpa_tunggakan_kepala_kk_hanya_tidak_ada', function () {
@@ -575,13 +554,12 @@ it('opsi_keputusan_sesuai_aturan', function () {
 });
 
 it('tagihan_diputihkan_dihitung_lunas_oleh_kepatuhan_dan_filter_tagihan', function () {
-    $w = Wilayah::factory()->create();
-    $a1 = Anggota::factory()->create(['wilayah_id' => $w->id, 'status' => 'meninggal']);
+    $a1 = Anggota::factory()->create(['tanggal_meninggal' => '2024-06-01']);
     $putih = Tagihan::create(['anggota_id' => $a1->id, 'tahun' => 2024, 'jumlah' => 125000, 'diputihkan_pada' => now()]);
-    $a2 = Anggota::factory()->create(['wilayah_id' => $w->id]);
+    $a2 = Anggota::factory()->create([]);
     $belum = Tagihan::create(['anggota_id' => $a2->id, 'tahun' => 2024, 'jumlah' => 125000]);
 
-    $baris = app(LaporanService::class)->kepatuhan(2024)->firstWhere('wilayah', WilayahResource::labelWilayah($w));
+    $baris = app(LaporanService::class)->kepatuhan(2024)->firstWhere('wilayah', $a1->labelWilayah());
     expect($baris['lunas'])->toBe(1)->and($baris['terdaftar'])->toBe(2);
 
     $this->actingAs(User::factory()->create(['peran' => Peran::Pimpinan]));

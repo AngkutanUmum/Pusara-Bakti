@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\StatusAkunAnggota;
-use App\Enums\StatusAnggota;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
 use Filament\Panel;
@@ -42,7 +41,7 @@ class AkunAnggota extends Authenticatable implements AuditableContract, Filament
     {
         return self::where('no_wa', $noWa)
             ->when($kecualiAnggotaId, fn (Builder $q) => $q->where('anggota_id', '!=', $kecualiAnggotaId))
-            ->whereHas('anggota', fn (Builder $q) => $q->where('status', StatusAnggota::Aktif->value))
+            ->whereHas('anggota', fn (Builder $q) => $q->aktifHidup())
             ->exists();
     }
 
@@ -53,7 +52,7 @@ class AkunAnggota extends Authenticatable implements AuditableContract, Filament
     public static function lepasNomorBasi(string $noWa, int $untukAnggotaId): void
     {
         self::where('no_wa', $noWa)->where('anggota_id', '!=', $untukAnggotaId)
-            ->whereHas('anggota', fn (Builder $q) => $q->where('status', '!=', StatusAnggota::Aktif->value))
+            ->whereDoesntHave('anggota', fn (Builder $q) => $q->aktifHidup())
             ->get()
             ->each(fn (self $akun) => $akun->update(['no_wa' => null]));
     }

@@ -4,7 +4,6 @@ use App\Import\RtSheetImporter;
 use App\Models\Anggota;
 use App\Models\ImportIssue;
 use App\Models\Pembayaran;
-use App\Models\Wilayah;
 use Database\Seeders\TarifIuranSeeder;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -63,7 +62,7 @@ function bayarTahun(string $nama, int $tahun): Pembayaran
 
 beforeEach(function () {
     $this->seed(TarifIuranSeeder::class);
-    $this->wilayah = Wilayah::factory()->create();
+    $this->wilayah = ['kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 1, 'nama' => 'RW 15 RT 01'];
     $this->path = buatRtAsli();
     $this->hasil = (new RtSheetImporter)->impor($this->path, 'rtx', $this->wilayah);
 });

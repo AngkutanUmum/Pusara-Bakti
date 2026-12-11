@@ -6,7 +6,6 @@ use App\Models\Anggota;
 use App\Models\ImportIssue;
 use App\Models\KasTransaksi;
 use App\Models\Pembayaran;
-use App\Models\Wilayah;
 use Database\Seeders\TarifIuranSeeder;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -14,7 +13,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 beforeEach(function () {
     $this->seed(TarifIuranSeeder::class);
-    $this->wilayah = Wilayah::factory()->create(['rw' => '15', 'rt' => '01', 'nama' => 'RW 15 RT 01']);
+    $this->wilayah = ['kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 1, 'nama' => 'RW 15 RT 01'];
     $this->path = base_path('tests/fixtures/rt_contoh.xlsx');
     $this->hasil = (new RtSheetImporter)->impor($this->path, 'rt1', $this->wilayah);
 });
@@ -29,8 +28,34 @@ function pembayaranTahun(Anggota $a, int $tahun): Collection
     return Pembayaran::whereHas('tagihan', fn ($q) => $q->where('anggota_id', $a->id)->where('tahun', $tahun))->get();
 }
 
+it('setiap_baris_menjadi_kepala_kk_sendiri_di_lokasi_sheet_dengan_jenis_kelamin_kosong_tercatat', function () {
+    $a = anggotaBernama('Hendra Gunawan');
+    expect($a->isKepala())->toBeTrue()
+        ->and($a->labelWilayah())->toBe('Duta Indah RW 15 RT 1')
+        ->and($a->jenis_kelamin)->toBeNull();
+
+    $isu = ImportIssue::where('sheet', 'rt1')->where('jenis', 'jenis_kelamin_kosong')->sole();
+    expect($isu->pesan)->toBe("6 anggota dari sheet ini belum punya jenis kelamin. Lengkapi lewat Anggota → filter 'Jenis kelamin belum diisi'.");
+});
+
+it('teks_meninggal_menjadi_tidak_aktif_dengan_isu_karena_tanggal_tidak_diketahui', function () {
+    $path = tempnam(sys_get_temp_dir(), 'rt').'.xlsx';
+    $ss = new Spreadsheet;
+    $ss->getActiveSheet()->setTitle('wafat')->fromArray([
+        ['No', 'Nama', 'Lunas 2019', 'Infaq Yysn', 'Infaq PB'],
+        [1, 'Ahmad (alm)', 125000, 6000, 4000],
+    ]);
+    (new Xlsx($ss))->save($path);
+
+    (new RtSheetImporter)->impor($path, 'wafat', ['kawasan' => 'Sigma', 'rw' => null, 'rt' => null, 'nama' => 'Sigma']);
+    @unlink($path);
+
+    expect(anggotaBernama('Ahmad')->status_keanggotaan)->toBe(StatusAnggota::TidakAktif)
+        ->and(ImportIssue::where('sheet', 'wafat')->where('jenis', 'meninggal_tanpa_tanggal')->value('pesan'))->toContain('Ahmad');
+});
+
 it('mengimpor_semua_baris_anggota_dan_melewati_baris_jumlah', function () {
-    expect(Anggota::where('wilayah_id', $this->wilayah->id)->count())->toBe(6)
+    expect(Anggota::diLokasi($this->wilayah)->count())->toBe(6)
         ->and(Anggota::where('nama', 'Jumlah')->exists())->toBeFalse()
         ->and($this->hasil->anggota)->toBe(6)
         ->and($this->hasil->pembayaran)->toBe(7)
@@ -62,7 +87,7 @@ it('kelebihan_di_atas_tarif_menjadi_infaq_pb_bukan_iuran', function () {
         [2, 'Budi', 125000, 6000, 4000],
     ]);
     (new Xlsx($ss))->save($path);
-    $wilayah = Wilayah::factory()->create();
+    $wilayah = ['kawasan' => 'Sigma', 'rw' => null, 'rt' => null, 'nama' => 'Sigma'];
 
     (new RtSheetImporter)->impor($path, 'lebih', $wilayah);
     $ulang = (new RtSheetImporter)->impor($path, 'lebih', $wilayah);
@@ -125,13 +150,13 @@ it('nama_mirip_tetap_dua_anggota_dengan_satu_isu', function () {
         ->and($isu[0]->pesan)->toContain('Joko S')->toContain('Joko Susanto');
 });
 
-it('catatan_pindah_menjadi_status_pindah', function () {
+it('catatan_pindah_menjadi_tidak_aktif', function () {
     $s = anggotaBernama('Warsini');
 
-    expect($s->status)->toBe(StatusAnggota::Pindah)
+    expect($s->status_keanggotaan)->toBe(StatusAnggota::TidakAktif)
         ->and($s->catatan)->toContain('pindah ke Taman Mini')
         ->and($s->legacy_name)->toBe('Warsini( pindah ke Taman Mini )')
-        ->and(anggotaBernama('Hendra Gunawan')->status)->toBe(StatusAnggota::Aktif);
+        ->and(anggotaBernama('Hendra Gunawan')->status_keanggotaan)->toBe(StatusAnggota::Aktif);
 });
 
 it('tahun_gabung_dan_tanggal_dari_teks', function () {
@@ -181,7 +206,7 @@ it('nama_sama_dalam_satu_sheet_jadi_isu_nama_ganda_bukan_digabung', function () 
         [2, 'ahmad ', 125000, 6000, 4000],
     ]);
     (new Xlsx($ss))->save($path);
-    $wilayah = Wilayah::factory()->create();
+    $wilayah = ['kawasan' => 'Sigma', 'rw' => null, 'rt' => null, 'nama' => 'Sigma'];
 
     $hasil = (new RtSheetImporter)->impor($path, 'ganda', $wilayah);
     @unlink($path);

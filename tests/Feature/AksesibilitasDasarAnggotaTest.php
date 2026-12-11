@@ -4,10 +4,9 @@ use App\Enums\StatusAkunAnggota;
 use App\Enums\StatusAnggota;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\Keluarga;
 use App\Models\Tagihan;
-use App\Models\Wilayah;
 
 // Fokus Review 1 dan 5: pemeriksaan struktur dasar yang bisa diuji tanpa peramban.
 beforeEach(function () {
@@ -69,14 +68,14 @@ test('halaman tamu memenuhi aksesibilitas dasar', function (string $url) {
 })->with(['/anggota/login', '/anggota/register', '/anggota/lupa-sandi']);
 
 test('halaman anggota memenuhi aksesibilitas dasar', function (string $url) {
-    $a = Anggota::create([
-        'nama' => 'Bu Uji', 'wilayah_id' => Wilayah::factory()->create()->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => '081200000001', 'alamat' => 'Jl. Kenanga 7',
+    $a = KartuKeluarga::buatDengan([
+        'nama' => 'Bu Uji',
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '081200000001', 'alamat' => 'Jl. Kenanga 7',
     ]);
     $ids = [
         'tagihan' => Tagihan::create(['anggota_id' => $a->id, 'tahun' => now()->year, 'jumlah' => 1250000])->id,
-        'keluarga' => Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Anak', 'hubungan' => 'anak'])->id,
-        'kasus' => Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id]))->id,
+        'keluarga' => Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak'])->id,
+        'kasus' => Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]))->id,
     ];
     $this->actingAs(AkunAnggota::create([
         'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
@@ -91,13 +90,13 @@ test('halaman anggota memenuhi aksesibilitas dasar', function (string $url) {
 
 // Halaman detail (tagihan/keluarga/kasus) memakai Section infolist Filament yang judulnya h3 tetap; dicatat di audit.
 test('tingkat judul tidak melompat pada halaman kartu anggota', function (string $url) {
-    $a = Anggota::create([
-        'nama' => 'Bu Uji', 'wilayah_id' => Wilayah::factory()->create()->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => '081200000001', 'alamat' => 'Jl. Kenanga 7',
+    $a = KartuKeluarga::buatDengan([
+        'nama' => 'Bu Uji',
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '081200000001', 'alamat' => 'Jl. Kenanga 7',
     ]);
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => now()->year, 'jumlah' => 1250000]);
-    Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Anak', 'hubungan' => 'anak']);
-    Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id]));
+    Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
+    Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
     $this->actingAs(AkunAnggota::create([
         'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
     ]), 'anggota');

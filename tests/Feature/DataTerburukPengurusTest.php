@@ -8,12 +8,11 @@ use App\Models\AkunAnggota;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
+use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\Keluarga;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\PersetujuanService;
 use Database\Seeders\KasKategoriSeeder;
 use Database\Seeders\PengaturanSeeder;
@@ -23,12 +22,11 @@ use Database\Seeders\PengaturanSeeder;
 beforeEach(function () {
     $this->seed([PengaturanSeeder::class, KasKategoriSeeder::class]);
     $this->nama = mb_substr('Ñúñez 李小龍 Сергей 👵🏽 '.str_repeat('Sriwahyuningsih ', 10), 0, 120);
-    $w = Wilayah::create(['rw' => '15', 'rt' => '07', 'nama' => 'RW 15 RT 07 Gang Mawar 🌺 '.str_repeat('Kenanga ', 8), 'korwil_nama' => 'Pak Korwil']);
-    $this->anggota = Anggota::create([
-        'nama' => $this->nama, 'wilayah_id' => $w->id, 'status' => StatusAnggota::Aktif, 'no_wa' => '+628120000001',
+    $this->anggota = KartuKeluarga::buatDengan([
+        'nama' => $this->nama, 'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '+628120000001',
         'alamat' => mb_substr(str_repeat('Jl. Kenanga Gang Mawar 🌺 RT 07/RW 12 ', 10), 0, 300),
     ]);
-    Keluarga::create(['anggota_id' => $this->anggota->id, 'nama' => 'Anak '.str_repeat('Wijayakusuma', 9), 'hubungan' => 'anak']);
+    Anggota::factory()->tanggungan($this->anggota, 'anak')->create(['nama' => 'Anak '.str_repeat('Wijayakusuma', 9)]);
     foreach (range(now()->year - 29, now()->year) as $tahun) {
         $t = Tagihan::create(['anggota_id' => $this->anggota->id, 'tahun' => $tahun, 'jumlah' => 1250000]);
         if ($tahun % 3 === 0) {
@@ -37,7 +35,7 @@ beforeEach(function () {
     }
     AkunAnggota::create(['anggota_id' => $this->anggota->id, 'no_wa' => '+628120000001', 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
     $this->kasus = Kasus::create(kasusDasarFase3([
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $this->anggota->id, 'wilayah_id' => $w->id,
+        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $this->anggota->id,
         'nama_almarhum' => $this->nama, 'lokasi_makam' => str_repeat('TPU Pondok Ranggon Blok AA ', 6),
     ]));
     $this->aset = Aset::create(['nama' => 'Tenda '.str_repeat('Lipat Besar ', 6), 'jumlah' => 0]);
@@ -61,7 +59,7 @@ test('setiap halaman daftar dan detail terbentuk untuk data terburuk', function 
         '/admin/laporan-keuangan', '/admin/kepatuhan-iuran', '/admin/kasuses', '/admin/kasuses/{kasus}', '/admin/kasuses/{kasus}/edit',
         '/admin/kasuses/{kasus}/penutupan', '/admin/rekap-kasus', '/admin/asets', '/admin/asets/{aset}/edit', '/admin/pemakaian-asets',
         '/admin/bahans', '/admin/bahans/{bahan}/edit', '/admin/mutasi-stoks', '/admin/perbaikans', '/admin/persetujuan',
-        '/admin/wilayahs', '/admin/audits',
+        '/admin/audits',
     ]],
     'Staff' => [Peran::Staff, ['/admin', '/admin/anggotas', '/admin/kasuses', '/admin/kasuses/{kasus}', '/admin/asets', '/admin/bahans', '/admin/persetujuan']],
     'Pimpinan' => [Peran::Pimpinan, ['/admin', '/admin/persetujuan', '/admin/kasuses/{kasus}', '/admin/laporan-keuangan']],
@@ -76,11 +74,11 @@ test('nama 120 karakter dan nominal 12 digit tampil utuh di kartu persetujuan Pi
 });
 
 test('sel kosong di tabel tidak menjadi tautan tanpa teks', function () {
-    Wilayah::factory()->create(['korwil_nama' => '', 'korwil_telepon' => null, 'rt' => null]);
+    Anggota::factory()->create(['kawasan' => null, 'rw' => null, 'rt' => null, 'no_wa' => null, 'alamat' => null, 'tahun_gabung' => null]);
     $this->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
 
-    $html = $this->get('/admin/wilayahs')->assertOk()->getContent();
-    preg_match_all('#<a\s[^>]*href="[^"]*/wilayahs/\d+/edit"[^>]*>(.*?)</a>#s', $html, $m);
+    $html = $this->get('/admin/anggotas')->assertOk()->getContent();
+    preg_match_all('#<a\s[^>]*href="[^"]*/anggotas/\d+/edit"[^>]*>(.*?)</a>#s', $html, $m);
 
     expect($m[1])->not->toBeEmpty();
     foreach ($m[1] as $isi) {

@@ -6,21 +6,20 @@ use App\Enums\StatusAnggota;
 use App\Exceptions\AkunAnggotaException;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\AkunAnggotaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 
 beforeEach(function () {
-    $this->wilayah = Wilayah::factory()->create();
     $this->svc = app(AkunAnggotaService::class);
 });
 
 function anggotaWa(string $wa = '081234567890', array $attr = []): Anggota
 {
-    return Anggota::create(array_merge(['nama' => fake()->name(), 'wilayah_id' => test()->wilayah->id, 'status' => StatusAnggota::Aktif, 'no_wa' => $wa], $attr));
+    return KartuKeluarga::buatDengan(array_merge(['nama' => fake()->name(), 'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => $wa], $attr));
 }
 
 function staffUji(): User
@@ -40,7 +39,7 @@ function akunAktif(string $sandi = 'rahasia123', string $wa = '081234567890'): A
 const PESAN_DAFTAR = 'nomor belum terdaftar atau sudah dipakai, hubungi pengurus';
 
 it('daftar menolak nomor yang tidak ada pada anggota aktif', function () {
-    anggotaWa('081111111111', ['status' => StatusAnggota::Meninggal]);
+    anggotaWa('081111111111', ['tanggal_meninggal' => '2025-01-01']);
 
     expect(fn () => $this->svc->daftar('082222222222', 'rahasia123'))->toThrow(AkunAnggotaException::class, PESAN_DAFTAR)
         ->and(fn () => $this->svc->daftar('081111111111', 'rahasia123'))->toThrow(AkunAnggotaException::class, PESAN_DAFTAR);
@@ -187,12 +186,12 @@ it('login berhasil mereset percobaan gagal', function () {
     expect($this->svc->masuk('081234567890', 'rahasia123', '10.0.0.1'))->toBeInstanceOf(AkunAnggota::class);
 });
 
-it('masuk menolak anggota berstatus meninggal/pindah/nonaktif', function (StatusAnggota $status) {
+it('masuk menolak anggota tidak aktif atau meninggal', function (array $ubah) {
     $akun = akunAktif();
-    $akun->anggota->update(['status' => $status]);
+    $akun->anggota->update($ubah);
 
     expect(fn () => $this->svc->masuk('081234567890', 'rahasia123'))->toThrow(AkunAnggotaException::class);
-})->with([StatusAnggota::Meninggal, StatusAnggota::Pindah, StatusAnggota::Nonaktif]);
+})->with([[['status_keanggotaan' => StatusAnggota::TidakAktif]], [['tanggal_meninggal' => '2025-01-01']]]);
 
 it('resetSandi menghasilkan sandi sementara dan wajib_ganti_sandi', function () {
     $akun = akunAktif();
@@ -232,7 +231,7 @@ it('buatAkun membuat akun aktif dengan sandi sementara', function () {
 });
 
 it('buatAkun menolak anggota tanpa no_wa', function () {
-    $a = Anggota::create(['nama' => 'Tanpa WA', 'wilayah_id' => $this->wilayah->id]);
+    $a = KartuKeluarga::buatDengan(['nama' => 'Tanpa WA']);
 
     expect(fn () => $this->svc->buatAkun($a, staffUji()))->toThrow(AkunAnggotaException::class);
 });
@@ -240,8 +239,8 @@ it('buatAkun menolak anggota tanpa no_wa', function () {
 it('penerus KK mendaftar dengan nomornya sendiri', function () {
     $akunLama = akunAktif('rahasia123', '081234567890');
     $lama = $akunLama->anggota;
-    $lama->update(['status' => StatusAnggota::Meninggal]);
-    $penerus = anggotaWa('087777777777', ['pewaris_dari_id' => $lama->id]);
+    $lama->update(['tanggal_meninggal' => '2025-01-01']);
+    $penerus = anggotaWa('087777777777');
 
     $akunBaru = $this->svc->daftar('087777777777', 'sandipenerus1');
 

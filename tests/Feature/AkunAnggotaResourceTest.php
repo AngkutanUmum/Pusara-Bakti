@@ -6,20 +6,17 @@ use App\Enums\StatusAnggota;
 use App\Filament\Resources\AkunAnggotaResource\Pages\ListAkunAnggota;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\User;
-use App\Models\Wilayah;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 
-beforeEach(function () {
-    $this->wilayah = Wilayah::factory()->create(['nama' => 'RT 05 Mawar']);
-});
-
 function kkResAkun(string $wa, array $attr = []): Anggota
 {
-    return Anggota::create($attr + [
-        'nama' => fake()->name(), 'wilayah_id' => test()->wilayah->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Kenanga 7',
+    return KartuKeluarga::buatDengan($attr + [
+        'nama' => fake()->name(),
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Kenanga 7',
+        'kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 5,
     ]);
 }
 
@@ -52,7 +49,7 @@ it('staff melihat daftar akun dengan nama, wilayah, dan alamat', function () {
 
     Livewire::test(ListAkunAnggota::class)
         ->assertCanSeeTableRecords([$akun])
-        ->assertSee('Sri Rahayu')->assertSee('RT 05 Mawar')->assertSee('Jl. Kenanga 7');
+        ->assertSee('Sri Rahayu')->assertSee('Duta Indah RW 15 RT 5')->assertSee('Jl. Kenanga 7');
 });
 
 it('tab menunggu dan minta reset menyaring akun', function () {

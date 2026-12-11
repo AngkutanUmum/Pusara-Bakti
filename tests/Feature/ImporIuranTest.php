@@ -1,13 +1,11 @@
 <?php
 
 use App\Enums\AkunKas;
-use App\Enums\StatusAnggota;
 use App\Import\ImporIuran;
 use App\Models\Anggota;
 use App\Models\KasTransaksi;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
-use App\Models\Wilayah;
 use App\Services\KasService;
 use App\Services\PembayaranService;
 use Database\Seeders\TarifIuranSeeder;
@@ -130,10 +128,12 @@ it('berkas_bukan_excel_menghasilkan_galat_bukan_error', function () {
 
 function anggotaIuranUji(string $nama, string $rw = '15', ?string $rt = '01', array $extra = [])
 {
-    $w = Wilayah::where('rw', $rw)->where('rt', $rt)->first()
-        ?? Wilayah::factory()->create(['rw' => $rw, 'rt' => $rt]);
+    // RW bernomor = Duta Indah; RW berupa nama (mis. "Sigma") = kawasan tanpa RW/RT.
+    $lokasi = ctype_digit($rw)
+        ? ['kawasan' => 'Duta Indah', 'rw' => (int) $rw, 'rt' => $rt === null ? null : (int) $rt]
+        : ['kawasan' => $rw, 'rw' => null, 'rt' => null];
 
-    return Anggota::factory()->create(['nama' => $nama, 'wilayah_id' => $w->id, ...$extra]);
+    return Anggota::factory()->create(['nama' => $nama, ...$lokasi, ...$extra]);
 }
 
 it('wilayah_tidak_ada_ditolak', function () {
@@ -171,7 +171,7 @@ it('dua_anggota_bernama_sama_ditolak', function () {
 });
 
 it('anggota_tidak_aktif_diterima_dan_ditandai', function () {
-    anggotaIuranUji('Joko Contoh', '15', '01', ['status' => StatusAnggota::Meninggal]);
+    anggotaIuranUji('Joko Contoh', '15', '01', ['tanggal_meninggal' => '2025-01-01']);
     $hasil = periksaIuranUji([['Joko Contoh', '15', '01', 2025, '2025-03-01', 125000]]);
 
     expect($hasil->galat)->toBe([])->and($hasil->nonAktif)->toHaveCount(1)

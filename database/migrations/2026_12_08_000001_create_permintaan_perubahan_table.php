@@ -12,7 +12,7 @@ return new class extends Migration
             $t->id();
             $t->foreignId('anggota_id')->constrained('anggota');
             $t->string('jenis');
-            $t->foreignId('keluarga_id')->nullable()->constrained('keluarga');
+            $t->foreignId('target_anggota_id')->nullable()->constrained('anggota'); // kosong untuk tambah anggota
             $t->json('data')->nullable();
             $t->text('catatan')->nullable();
             $t->string('status')->default('menunggu');
@@ -22,6 +22,7 @@ return new class extends Migration
             $t->timestamps();
 
             $t->index(['anggota_id', 'status']);
+            $t->index('target_anggota_id');
         });
     }
 

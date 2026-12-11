@@ -15,7 +15,6 @@ use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\KasusItem;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\KasusService;
 use Database\Seeders\KasKategoriSeeder;
 use Database\Seeders\PengaturanSeeder;
@@ -37,8 +36,6 @@ function masukKasusSebagai(Peran $peran): User
 
 function dataFormKasusUi(array $o = []): array
 {
-    $w = Wilayah::first() ?? Wilayah::factory()->create();
-
     return $o + [
         'jenis_almarhum' => 'bukan_anggota',
         'nama_almarhum' => 'Almarhum Form',
@@ -48,7 +45,6 @@ function dataFormKasusUi(array $o = []): array
         'tanggal_lapor' => '2026-12-01',
         'pelapor_nama' => 'Pelapor',
         'pelapor_kontak' => '0800',
-        'wilayah_id' => $w->id,
         'lokasi_wafat' => 'rumah',
         'lokasi_pemandian' => 'rumah_duka',
         'makam_jenis' => 'tpu_rekanan',
@@ -59,7 +55,7 @@ function dataFormKasusUi(array $o = []): array
 function kasusUi(array $o = [], ?Anggota $a = null): Kasus
 {
     $d = $a
-        ? dataFormKasusUi($o + ['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'nama_almarhum' => null, 'wilayah_id' => $a->wilayah_id])
+        ? dataFormKasusUi($o + ['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'nama_almarhum' => null])
         : dataFormKasusUi($o);
 
     return app(KasusService::class)->buat($d);
@@ -188,10 +184,10 @@ it('bukan_anggota_form_menampilkan_alamat_dan_kontak_pelapor', function () {
         ->fillForm(['jenis_almarhum' => 'anggota_utama'])
         ->assertFormFieldExists('anggota_id', fn (Field $f) => $f->isVisible())
         ->assertFormFieldExists('alamat', fn (Field $f) => ! $f->isVisible())
-        ->assertFormFieldExists('keluarga_id', fn (Field $f) => ! $f->isVisible())
+        ->assertFormFieldExists('kawasan', fn (Field $f) => ! $f->isVisible())
         ->assertFormFieldExists('pelapor_kontak', fn (Field $f) => $f->isVisible())
         ->fillForm(['jenis_almarhum' => 'keluarga'])
-        ->assertFormFieldExists('keluarga_id', fn (Field $f) => $f->isVisible());
+        ->assertFormFieldExists('anggota_id', fn (Field $f) => $f->isVisible());
 });
 
 it('form_menolak_kasus_kedua_untuk_almarhum_yang_sama_dengan_pesan_jelas', function () {
@@ -200,7 +196,7 @@ it('form_menolak_kasus_kedua_untuk_almarhum_yang_sama_dengan_pesan_jelas', funct
     $pertama = kasusUi([], $a);
 
     Livewire::test(CreateKasus::class)
-        ->fillForm(dataFormKasusUi(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'nama_almarhum' => null, 'wilayah_id' => $a->wilayah_id]))
+        ->fillForm(dataFormKasusUi(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'nama_almarhum' => null]))
         ->call('create')
         ->assertHasFormErrors(['anggota_id' => "Almarhum ini sudah punya kasus {$pertama->nomor}."]);
 
@@ -271,4 +267,17 @@ it('stepper_di_halaman_view_menandai_status_sekarang_dan_ikut_maju', function ()
     app(KasusService::class)->ubahStatus($k, StatusKasus::Pengiriman);
     $stepper->dispatch('kasus-diubah');
     expect(collect($data($stepper))->firstWhere('sekarang', true)['label'])->toBe('Pengiriman');
+});
+
+it('pencarian_almarhum_memisahkan_kepala_kk_dan_anggota_keluarga', function () {
+    masukKasusSebagai(Peran::Staff);
+    $kepala = Anggota::factory()->create(['nama' => 'Budi Kepala']);
+    Anggota::factory()->tanggungan($kepala)->create(['nama' => 'Budi Istri']);
+    Anggota::factory()->create(['nama' => 'Budi Wafat', 'tanggal_meninggal' => '2025-01-01']);
+
+    $label = fn ($lw) => collect($lw->instance()->getFormSelectSearchResults('data.anggota_id', 'Budi'))->pluck('label')->all();
+
+    $lw = Livewire::test(CreateKasus::class)->fillForm(['jenis_almarhum' => 'anggota_utama']);
+    expect($label($lw))->toBe(['Budi Kepala — Duta Indah RW 15 RT 1']);
+    expect($label($lw->fillForm(['jenis_almarhum' => 'keluarga'])))->toBe(['Budi Istri — KK Budi Kepala']);
 });

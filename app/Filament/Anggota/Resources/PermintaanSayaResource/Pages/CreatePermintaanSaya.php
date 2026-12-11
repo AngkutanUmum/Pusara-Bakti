@@ -6,7 +6,7 @@ use App\Enums\JenisPerubahan;
 use App\Enums\StatusPermintaan;
 use App\Exceptions\PermintaanPerubahanException;
 use App\Filament\Anggota\Resources\PermintaanSayaResource;
-use App\Models\Keluarga;
+use App\Models\Anggota;
 use App\Models\PermintaanPerubahan;
 use App\Services\PermintaanPerubahanService;
 use App\Support\NomorWa;
@@ -61,9 +61,9 @@ class CreatePermintaanSaya extends CreateRecord
     {
         $jenis = fn (JenisPerubahan ...$j) => fn ($get) => in_array($get('jenis'), array_map(fn ($x) => $x->value, $j), true);
         $kontak = $jenis(JenisPerubahan::UbahKontak);
-        $ubahKel = $jenis(JenisPerubahan::UbahKeluarga);
-        $tambahKel = $jenis(JenisPerubahan::TambahKeluarga);
-        $kel = $jenis(JenisPerubahan::UbahKeluarga, JenisPerubahan::TambahKeluarga);
+        $ubahKel = $jenis(JenisPerubahan::UbahAnggota);
+        $tambahKel = $jenis(JenisPerubahan::TambahAnggota);
+        $kel = $jenis(JenisPerubahan::UbahAnggota, JenisPerubahan::TambahAnggota);
         $lainnya = $jenis(JenisPerubahan::Lainnya);
         $t = fn (string $k) => __("istilah_anggota.{$k}");
 
@@ -87,13 +87,15 @@ class CreatePermintaanSaya extends CreateRecord
                         }),
                     Textarea::make('alamat')->label($t('alamat_baru'))->rows(3)->maxLength(255)
                         ->autocomplete('street-address')->visible($kontak),
-                    Select::make('keluarga_id')->label($t('anggota_keluarga'))
+                    Select::make('target_anggota_id')->label($t('anggota_keluarga'))
                         ->visible($ubahKel)->required($ubahKel)
-                        ->options(fn () => Keluarga::where('anggota_id', $this->anggota()->id)->orderBy('nama')->pluck('nama', 'id')->all()),
+                        ->options(fn () => $this->satuKk()->pluck('nama', 'id')->all()),
                     TextInput::make('nama')->label($t('nama'))->maxLength(255)
                         ->visible($kel)->required($tambahKel),
                     TextInput::make('hubungan')->label($t('hubungan'))->helperText('Contoh: anak, menantu, cucu')->maxLength(100)
                         ->visible($kel)->required($tambahKel),
+                    Radio::make('jenis_kelamin')->label('Jenis kelamin')->options(['L' => 'Laki-laki', 'P' => 'Perempuan'])
+                        ->visible($tambahKel)->required($tambahKel),
                     Textarea::make('catatan')->label($t('catatan'))->rows(3)->maxLength(1000)
                         ->required($lainnya),
                 ]),
@@ -124,10 +126,11 @@ class CreatePermintaanSaya extends CreateRecord
             $t('no_wa_baru') => $jenis === JenisPerubahan::UbahKontak && filled($get('no_wa'))
                 ? (NomorWa::normalisasi($get('no_wa')) ?? $get('no_wa')) : null,
             $t('alamat_baru') => $jenis === JenisPerubahan::UbahKontak ? $get('alamat') : null,
-            $t('anggota_keluarga') => $jenis === JenisPerubahan::UbahKeluarga && $get('keluarga_id')
-                ? Keluarga::where('anggota_id', $this->anggota()->id)->find($get('keluarga_id'))?->nama : null,
-            $t('nama') => in_array($jenis, [JenisPerubahan::UbahKeluarga, JenisPerubahan::TambahKeluarga], true) ? $get('nama') : null,
-            $t('hubungan') => in_array($jenis, [JenisPerubahan::UbahKeluarga, JenisPerubahan::TambahKeluarga], true) ? $get('hubungan') : null,
+            $t('anggota_keluarga') => $jenis === JenisPerubahan::UbahAnggota && $get('target_anggota_id')
+                ? $this->satuKk()->find($get('target_anggota_id'))?->nama : null,
+            $t('nama') => in_array($jenis, [JenisPerubahan::UbahAnggota, JenisPerubahan::TambahAnggota], true) ? $get('nama') : null,
+            $t('hubungan') => in_array($jenis, [JenisPerubahan::UbahAnggota, JenisPerubahan::TambahAnggota], true) ? $get('hubungan') : null,
+            'Jenis kelamin' => $jenis === JenisPerubahan::TambahAnggota ? ['L' => 'Laki-laki', 'P' => 'Perempuan'][$get('jenis_kelamin')] ?? null : null,
             $t('catatan') => $get('catatan'),
         ];
 
@@ -142,7 +145,7 @@ class CreatePermintaanSaya extends CreateRecord
                 $this->anggota(),
                 JenisPerubahan::from($data['jenis']),
                 $data,
-                isset($data['keluarga_id']) ? (int) $data['keluarga_id'] : null,
+                isset($data['target_anggota_id']) ? (int) $data['target_anggota_id'] : null,
                 $data['catatan'] ?? null,
             );
         } catch (PermintaanPerubahanException $e) {
@@ -165,6 +168,13 @@ class CreatePermintaanSaya extends CreateRecord
     protected function getCreatedNotificationTitle(): ?string
     {
         return null;
+    }
+
+    /** Orang lain di KK yang sama dengan akun yang masuk. */
+    private function satuKk()
+    {
+        return Anggota::where('kartu_keluarga_id', $this->anggota()->kartu_keluarga_id)
+            ->whereKeyNot($this->anggota()->id)->orderBy('nama');
     }
 
     private function anggota()

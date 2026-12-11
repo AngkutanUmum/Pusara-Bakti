@@ -2,21 +2,22 @@
 
 /*
  * Peta sheet workbook lama (anggota_pb_xl_2017.xlsx). Dibaca oleh perintah import:pb (Tugas 9).
- * Sigma dan Cilepuk tidak berada di bawah RW bernomor; nama kawasannya dipakai sebagai nilai `rw`.
+ * Setiap sheet = satu lokasi (kawasan + RW + RT). Duta Indah, Blok M, Intan Lestari, Sigma, dan Cilepuk adalah
+ * perumahan berbeda; yang tanpa RW/RT bernomor diisi null. `nama` hanya label untuk pesan impor.
  */
 
 $rt = [];
 foreach (range(1, 15) as $i) {
     $no = str_pad((string) $i, 2, '0', STR_PAD_LEFT);
-    $rt[$i === 3 ? 'rt03' : "rt{$i}"] = ['rw' => '15', 'rt' => $no, 'nama' => "RW 15 RT {$no}"]; // workbook asli: "rt03"
+    $rt[$i === 3 ? 'rt03' : "rt{$i}"] = ['kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => $i, 'nama' => "RW 15 RT {$no}"]; // workbook asli: "rt03"
 }
 
 return [
     'sheet_wilayah' => $rt + [
-        'RW021 BlokM' => ['rw' => '21', 'rt' => null, 'nama' => 'Blok M'],
-        'rw22ntan lestari' => ['rw' => '22', 'rt' => null, 'nama' => 'Intan Lestari'],
-        'sigma' => ['rw' => 'Sigma', 'rt' => null, 'nama' => 'Sigma'],
-        'clp. gab' => ['rw' => 'Cilepuk', 'rt' => null, 'nama' => 'Cilepuk'],
+        'RW021 BlokM' => ['kawasan' => 'Blok M', 'rw' => 21, 'rt' => null, 'nama' => 'Blok M'],
+        'rw22ntan lestari' => ['kawasan' => 'Intan Lestari', 'rw' => 22, 'rt' => null, 'nama' => 'Intan Lestari'],
+        'sigma' => ['kawasan' => 'Sigma', 'rw' => null, 'rt' => null, 'nama' => 'Sigma'],
+        'clp. gab' => ['kawasan' => 'Cilepuk', 'rw' => null, 'rt' => null, 'nama' => 'Cilepuk'],
     ],
 
     // Buku kas tahunan (Tugas 8). "2021" dilewati karena digantikan "2021 rev 1".

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\JenisKelamin;
-use App\Enums\StatusAnggota;
 use App\Enums\StatusKasus;
 use App\Enums\StatusPerbaikan;
 use App\Models\Anggota;
@@ -31,11 +30,11 @@ class DasborService
     {
         $acuan = (int) now()->year;
 
-        return Anggota::where('status', StatusAnggota::Aktif->value)
+        return Anggota::aktifHidup()
             ->whereHas('tagihan', fn ($q) => $q->where('tahun', '<', $acuan))
-            ->with(['wilayah', 'tagihan' => fn ($q) => $q->withSum('pembayaran as terbayar_sum', 'jumlah')])
+            ->with(['kartuKeluarga.kepala', 'tagihan' => fn ($q) => $q->withSum('pembayaran as terbayar_sum', 'jumlah')])
             ->get()
-            ->map(fn (Anggota $a) => ['anggota' => $a, 'wilayah' => $a->wilayah?->nama ?? '-'] + $this->tunggakan->dariTagihan($a->tagihan, $acuan))
+            ->map(fn (Anggota $a) => ['anggota' => $a, 'wilayah' => $a->labelWilayah()] + $this->tunggakan->dariTagihan($a->tagihan, $acuan))
             ->filter(fn (array $r) => $r['tahun'] > 0)
             ->sortBy([['tahun', 'desc'], ['sisa', 'desc']])
             ->values();

@@ -130,11 +130,11 @@ class AkunAnggotaResource extends Resource
     public static function table(Table $table): Table
     {
         return TabelPengurus::bawaan($table)
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('anggota.wilayah'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('anggota.kartuKeluarga.kepala'))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TabelPengurus::nama('anggota.nama')->label('Nama')->searchable(),
-                TextColumn::make('anggota.wilayah.nama')->label('Wilayah'),
+                TextColumn::make('wilayah')->label('Wilayah')->state(fn ($record) => $record->anggota->labelWilayah()),
                 // Alamat dipakai pengurus untuk memeriksa identitas pendaftar: tetap tampil, hanya disembunyikan di layar sempit.
                 TextColumn::make('anggota.alamat')->label('Alamat')->placeholder('-')->wrap()->searchable()->visibleFrom('md'),
                 TabelPengurus::cariNomorWa(TextColumn::make('no_wa')->label('Nomor WA')->placeholder('-')),

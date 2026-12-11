@@ -13,7 +13,6 @@ use App\Filament\Widgets\PersetujuanWidget;
 use App\Models\Anggota;
 use App\Models\Tagihan;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\DasborService;
 use App\Services\PersetujuanService;
 use Livewire\Livewire;
@@ -89,14 +88,13 @@ it('staff tidak bisa memutuskan lewat widget', function () {
 });
 
 it('ekspor penunggak berisi kolom nama, wilayah, jumlah tahun, total sisa', function () {
-    $w = Wilayah::factory()->create(['nama' => 'RW 01 RT 02']);
-    $a = Anggota::factory()->create(['nama' => 'Budi', 'wilayah_id' => $w->id]);
+    $a = Anggota::factory()->create(['nama' => 'Budi', 'kawasan' => 'Duta Indah', 'rw' => 1, 'rt' => 2]);
     Tagihan::factory()->create(['anggota_id' => $a->id, 'tahun' => now()->year - 1, 'jumlah' => 125000]);
 
     $baris = (new PenunggakExport(app(DasborService::class)->penunggak()))->array();
 
     expect($baris[0])->toBe(['Nama', 'Wilayah', 'Jumlah Tahun', 'Total Sisa', 'Berpotensi Kehilangan Hak'])
-        ->and($baris[1])->toBe(['Budi', 'RW 01 RT 02', 1, 125000, 'Tidak']);
+        ->and($baris[1])->toBe(['Budi', 'Duta Indah RW 1 RT 2', 1, 125000, 'Tidak']);
 });
 
 it('widget penunggak mengunduh ekspor', function () {

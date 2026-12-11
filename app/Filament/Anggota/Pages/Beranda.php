@@ -34,7 +34,7 @@ class Beranda extends Dashboard
 
     public function getSubheading(): ?string
     {
-        return 'Keluarga '.Auth::guard('anggota')->user()->anggota->nama;
+        return 'Keluarga '.(Auth::guard('anggota')->user()->anggota->kartuKeluarga?->kepala?->nama ?? '');
     }
 
     public function getTahun(): int

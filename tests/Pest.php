@@ -23,7 +23,6 @@ use App\Models\Kasus;
 use App\Models\PengaturanPersetujuan;
 use App\Models\Persetujuan;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\PersetujuanService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -33,8 +32,6 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 function kasusDasarFase3(array $o = []): array
 {
-    $w = Wilayah::first() ?? Wilayah::create(['rw' => '15', 'rt' => '01', 'nama' => 'RW 15 RT 01', 'korwil_nama' => 'X']);
-
     return $o + [
         'nomor' => 'KS-2026-'.str_pad((string) (Kasus::withTrashed()->count() + 1), 3, '0', STR_PAD_LEFT),
         'jenis_almarhum' => 'bukan_anggota',
@@ -44,7 +41,6 @@ function kasusDasarFase3(array $o = []): array
         'tanggal_lapor' => '2026-12-01',
         'pelapor_nama' => 'Pelapor',
         'pelapor_kontak' => '0800',
-        'wilayah_id' => $w->id,
         'lokasi_wafat' => 'rumah',
         'lokasi_pemandian' => 'rumah_duka',
         'makam_jenis' => 'tpu_rekanan',

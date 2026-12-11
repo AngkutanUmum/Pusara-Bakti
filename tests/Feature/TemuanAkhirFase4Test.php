@@ -11,8 +11,8 @@ use App\Filament\Resources\AkunAnggotaResource\Pages\ListAkunAnggota;
 use App\Filament\Resources\AnggotaResource\Pages\EditAnggota;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\AkunAnggotaService;
 use App\Services\PermintaanPerubahanService;
 use Filament\Facades\Filament;
@@ -21,15 +21,14 @@ use Livewire\Livewire;
 use OwenIt\Auditing\Models\Audit;
 
 beforeEach(function () {
-    $this->wilayah = Wilayah::factory()->create();
     $this->svc = app(AkunAnggotaService::class);
 });
 
 function kkF4(?string $wa = null, array $attr = []): Anggota
 {
-    return Anggota::create($attr + [
-        'nama' => fake()->name(), 'wilayah_id' => test()->wilayah->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => $wa,
+    return KartuKeluarga::buatDengan($attr + [
+        'nama' => fake()->name(), 'jenis_kelamin' => 'L', 'kawasan' => 'Duta Indah',
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => $wa,
     ]);
 }
 
@@ -88,9 +87,9 @@ it('serah terima ke penerus: nomor almarhum dipindah ke penerus, penerus bisa me
     staffF4();
     $ortu = kkF4('081200000001');
     $akunOrtu = akunF4($ortu);
-    $penerus = kkF4(null, ['pewaris_dari_id' => $ortu->id]);
+    $penerus = kkF4(null);
 
-    $ortu->update(['status' => StatusAnggota::Meninggal]);
+    $ortu->update(['tanggal_meninggal' => '2025-01-01']);
     ubahWaLewatForm($ortu, null)->assertHasNoFormErrors();
     ubahWaLewatForm($penerus, '0812 0000 0001')->assertHasNoFormErrors();
 
@@ -104,7 +103,7 @@ it('akun basi milik anggota tidak aktif melepas nomornya saat nomor dipakai pene
     staffF4();
     $ortu = kkF4('081200000001');
     $akunOrtu = akunF4($ortu);
-    $ortu->update(['status' => StatusAnggota::Meninggal]);
+    $ortu->update(['tanggal_meninggal' => '2025-01-01']);
     // Data lama: nomor anggota dikosongkan tanpa sinkron, akun almarhum masih memegang nomor.
     DB::table('anggota')->where('id', $ortu->id)->update(['no_wa' => null]);
     $penerus = kkF4();
@@ -128,7 +127,7 @@ it('permintaan ubah kontak memakai nomor akun basi melepasnya; nomor akun anggot
     $perm = app(PermintaanPerubahanService::class);
     $ortu = kkF4('081200000001');
     $akunOrtu = akunF4($ortu);
-    $ortu->update(['status' => StatusAnggota::Meninggal]);
+    $ortu->update(['tanggal_meninggal' => '2025-01-01']);
     DB::table('anggota')->where('id', $ortu->id)->update(['no_wa' => null]);
     $penerus = kkF4('081200000005');
     $akunPenerus = akunF4($penerus);
@@ -188,7 +187,7 @@ it('setujui menolak anggota yang tidak aktif dan akun yang sudah aktif', functio
     $oleh = User::factory()->create(['peran' => Peran::Staff]);
     $a = kkF4('081200000001');
     $akun = akunF4($a, StatusAkunAnggota::Diblokir);
-    $a->update(['status' => StatusAnggota::Meninggal]);
+    $a->update(['tanggal_meninggal' => '2025-01-01']);
 
     expect(fn () => $this->svc->setujui($akun, $oleh))->toThrow(AkunAnggotaException::class);
     expect($akun->fresh()->status)->toBe(StatusAkunAnggota::Diblokir);

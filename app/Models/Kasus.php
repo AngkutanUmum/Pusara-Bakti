@@ -54,14 +54,9 @@ class Kasus extends Model implements AuditableContract
         return $this->belongsTo(Anggota::class);
     }
 
-    public function keluarga(): BelongsTo
+    public function labelWilayah(): string
     {
-        return $this->belongsTo(Keluarga::class)->withTrashed();
-    }
-
-    public function wilayah(): BelongsTo
-    {
-        return $this->belongsTo(Wilayah::class);
+        return Anggota::formatWilayah($this->kawasan, $this->rw, $this->rt);
     }
 
     public function statusLog(): HasMany

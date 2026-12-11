@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\StatusAnggota;
 use App\Models\Anggota;
 use App\Models\Tagihan;
 use App\Models\TarifIuran;
@@ -19,7 +18,7 @@ class TagihanService
         return DB::transaction(function () use ($tahun, $tarif) {
             $dibuat = 0;
 
-            Anggota::where('status', StatusAnggota::Aktif)
+            Anggota::ditagih()
                 ->where(fn ($q) => $q->whereNull('tahun_gabung')->orWhere('tahun_gabung', '<=', $tahun))
                 ->whereDoesntHave('tagihan', fn ($q) => $q->where('tahun', $tahun))
                 // Per id, bukan offset: tiap tagihan baru mengeluarkan anggota dari hasil, offset jadi melompati sisanya.

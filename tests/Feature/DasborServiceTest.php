@@ -2,7 +2,6 @@
 
 use App\Enums\JenisKelamin;
 use App\Enums\JenisMutasi;
-use App\Enums\StatusAnggota;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
@@ -52,7 +51,7 @@ it('penunggak hanya anggota aktif dengan tagihan tahun lalu atau sebelumnya yang
     tagihanUji($lunas, $tahun - 1, 125000);
     $putih = Anggota::factory()->create();
     tagihanUji($putih, $tahun - 1)->update(['diputihkan_pada' => now()]);
-    $nonaktif = Anggota::factory()->create(['status' => StatusAnggota::Meninggal]);
+    $nonaktif = Anggota::factory()->create(['tanggal_meninggal' => '2025-01-01']);
     tagihanUji($nonaktif, $tahun - 1);
 
     $hasil = app(DasborService::class)->penunggak();

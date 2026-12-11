@@ -15,13 +15,13 @@ use Livewire\Livewire;
 
 beforeEach(fn () => $this->seed(TarifIuranSeeder::class));
 
-it('buatUntukTahun_melewati_anggota_pindah_meninggal_nonaktif', function () {
+it('buatUntukTahun_melewati_anggota_tidak_aktif_meninggal_dan_tanggungan', function () {
     $aktif = Anggota::factory()->create(['tahun_gabung' => 2017]);
     $tanpaTahun = Anggota::factory()->create(['tahun_gabung' => null]);
     Anggota::factory()->create(['tahun_gabung' => 2030]);
-    foreach ([StatusAnggota::Pindah, StatusAnggota::Meninggal, StatusAnggota::Nonaktif] as $s) {
-        Anggota::factory()->create(['status' => $s, 'tahun_gabung' => 2017]);
-    }
+    Anggota::factory()->create(['status_keanggotaan' => StatusAnggota::TidakAktif, 'tahun_gabung' => 2017]);
+    Anggota::factory()->create(['tanggal_meninggal' => '2024-05-01', 'tahun_gabung' => 2017]);
+    Anggota::factory()->tanggungan($aktif)->create(['tahun_gabung' => 2017]); // tahap 1: hanya kepala KK ditagih
 
     $dibuat = (new TagihanService)->buatUntukTahun(2025);
 

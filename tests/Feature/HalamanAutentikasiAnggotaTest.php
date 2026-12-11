@@ -8,7 +8,7 @@ use App\Filament\Anggota\Pages\LupaSandi;
 use App\Filament\Anggota\Pages\Masuk;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
-use App\Models\Wilayah;
+use App\Models\KartuKeluarga;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
@@ -18,9 +18,9 @@ beforeEach(function () {
     config(['dasbor.wa_pengurus' => '+6281200000000']);
 });
 
-$kk = fn (string $wa) => Anggota::create([
-    'nama' => 'KK Uji', 'wilayah_id' => Wilayah::factory()->create()->id,
-    'status' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Uji',
+$kk = fn (string $wa) => KartuKeluarga::buatDengan([
+    'nama' => 'KK Uji',
+    'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Uji',
 ]);
 
 it('form masuk memuat type tel, inputmode tel, autocomplete tel dan current-password', function () {
@@ -99,8 +99,8 @@ it('akun menunggu menampilkan halaman Menunggu persetujuan dengan langkah beriku
 });
 
 it('ganti sandi memakai new-password dan tombol tampilkan sandi', function () {
-    $akun = AkunAnggota::create(['anggota_id' => Anggota::create([
-        'nama' => 'X', 'wilayah_id' => Wilayah::factory()->create()->id, 'status' => StatusAnggota::Aktif, 'no_wa' => '081200000001',
+    $akun = AkunAnggota::create(['anggota_id' => KartuKeluarga::buatDengan([
+        'nama' => 'X', 'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '081200000001',
     ])->id, 'no_wa' => '+6281200000001', 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
     $this->actingAs($akun, 'anggota');
 

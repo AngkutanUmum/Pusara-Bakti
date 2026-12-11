@@ -3,9 +3,7 @@
 namespace App\Filament\Resources\AkunAnggotaResource\Pages;
 
 use App\Enums\StatusAkunAnggota;
-use App\Enums\StatusAnggota;
 use App\Filament\Resources\AkunAnggotaResource;
-use App\Filament\Resources\WilayahResource;
 use App\Models\Anggota;
 use App\Services\AkunAnggotaService;
 use Filament\Actions\Action;
@@ -39,12 +37,12 @@ class ListAkunAnggota extends ListRecords
                 ->modalDescription('Akun langsung aktif dengan sandi sementara. Pilihan hanya berisi anggota aktif yang punya nomor WA dan belum punya akun.')
                 ->form([
                     Select::make('anggota_id')->label('Anggota')->required()->searchable()
-                        ->getSearchResultsUsing(fn (string $search) => Anggota::with('wilayah')
-                            ->where('status', StatusAnggota::Aktif->value)->whereNotNull('no_wa')
+                        ->getSearchResultsUsing(fn (string $search) => Anggota::with('kartuKeluarga.kepala')
+                            ->aktifHidup()->whereNotNull('no_wa')
                             ->whereDoesntHave('akun')
                             ->where('nama', 'like', "%{$search}%")->orderBy('nama')->limit(50)->get()
                             ->mapWithKeys(fn (Anggota $a) => [$a->id => self::labelAnggota($a)])->all())
-                        ->getOptionLabelUsing(fn ($value) => ($a = Anggota::with('wilayah')->find($value)) ? self::labelAnggota($a) : null),
+                        ->getOptionLabelUsing(fn ($value) => ($a = Anggota::with('kartuKeluarga.kepala')->find($value)) ? self::labelAnggota($a) : null),
                 ])
                 ->action(function (array $data) {
                     $hasil = AkunAnggotaResource::jalankan(
@@ -60,6 +58,6 @@ class ListAkunAnggota extends ListRecords
 
     private static function labelAnggota(Anggota $a): string
     {
-        return "{$a->nama} — ".WilayahResource::labelWilayah($a->wilayah)." — {$a->no_wa}";
+        return "{$a->nama} — ".$a->labelWilayah()." — {$a->no_wa}";
     }
 }

@@ -74,7 +74,7 @@ it('pembayaran iuran wajib bukti dan buktinya ada di baris kas iuran', function 
 it('biaya di halaman kasus wajib bukti', function () {
     $a = Anggota::factory()->create(['tahun_gabung' => 2010]);
     $k = app(KasusService::class)->buat([
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id,
+        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
         'jenis_kelamin' => 'L', 'tanggal_meninggal' => '2026-12-01', 'tanggal_lapor' => '2026-12-01',
         'pelapor_nama' => 'P', 'pelapor_kontak' => '0800', 'lokasi_wafat' => 'rumah',
         'lokasi_pemandian' => 'rumah_duka', 'makam_jenis' => 'tpu_rekanan', 'lokasi_makam' => 'TPU',

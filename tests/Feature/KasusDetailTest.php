@@ -3,7 +3,6 @@
 use App\Enums\JenisMutasi;
 use App\Enums\JenisPersetujuan;
 use App\Enums\Peran;
-use App\Enums\StatusAnggota;
 use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
 use App\Filament\Resources\KasusResource\Pages\PenutupanKasus;
@@ -16,7 +15,6 @@ use App\Models\Bahan;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\KasusItem;
-use App\Models\Keluarga;
 use App\Models\PaketItem;
 use App\Models\Tagihan;
 use App\Models\User;
@@ -41,7 +39,7 @@ function masukDetailSebagai(Peran $peran): User
 function kasusDetailUji(array $o = [], ?Anggota $a = null): Kasus
 {
     $dasar = $a === null ? [] : [
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id,
+        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
         'uang_duka_nominal' => 1100000, 'biaya_non_anggota_nominal' => 0,
     ];
 
@@ -201,7 +199,7 @@ function kasusSiapTutupDetail(?Anggota $a = null): array
 it('tutup_menampilkan_pesan_prasyarat_yang_belum_terpenuhi', function () {
     masukDetailSebagai(Peran::Staff);
     [$k, $a] = kasusSiapTutupDetail();
-    Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Anak', 'hubungan' => 'anak']);
+    Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
 
     // isian dikosongkan: tidak ada yang dicatat, keputusan tunggakan dan penerus kosong
     Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
@@ -226,7 +224,7 @@ it('tutup_berhasil_menampilkan_bahan_menipis', function () {
         ->assertSee('Bahan menipis')->assertSee('Sabun');
 
     expect($k->fresh()->status)->toBe(StatusKasus::Ditutup)
-        ->and($a->fresh()->status)->toBe(StatusAnggota::Meninggal)
+        ->and($a->fresh()->meninggal())->toBeTrue()
         ->and($ia->fresh()->jumlah_baik)->toBe(2)
         ->and($ib->fresh()->jumlah_terpakai)->toBe(4);
 });
@@ -234,7 +232,7 @@ it('tutup_berhasil_menampilkan_bahan_menipis', function () {
 it('penerus_wajib_dipilih_untuk_kepala_kk_dengan_keluarga_hidup', function () {
     masukDetailSebagai(Peran::Staff);
     [$k, $a] = kasusSiapTutupDetail();
-    $anak = Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Anak', 'hubungan' => 'anak']);
+    $anak = Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
 
     $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
         ->assertSee('Penerus KK')
@@ -283,7 +281,7 @@ it('tetapkan_santunan_bisa_dipanggil_admin_dan_hilang_setelah_dibayar', function
 it('tutup_menampilkan_galat_item_dan_prasyarat_lain_sekaligus', function () {
     masukDetailSebagai(Peran::Staff);
     [$k, $a, $ia, $ib] = kasusSiapTutupDetail();
-    Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Anak', 'hubungan' => 'anak']);
+    Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
 
     Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
         ->set("data.aset.{$ia->id}.baik", 1)
@@ -297,7 +295,7 @@ it('tutup_menampilkan_galat_item_dan_prasyarat_lain_sekaligus', function () {
 it('penutupan_kk_biasa_dengan_penerus_dan_tunggakan_hanya_menawarkan_dibebankan_penerus', function () {
     masukDetailSebagai(Peran::Staff);
     [$k, $a] = kasusSiapTutupDetail();
-    Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Anak', 'hubungan' => 'anak']);
+    Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025, 'jumlah' => 125000]);
 
     $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
@@ -329,9 +327,9 @@ it('penutupan_kk_tidak_mampu_menawarkan_pemutihan', function () {
 it('penutupan_kasus_keluarga_menampilkan_tunggakan_kk_tanpa_pilihan_keputusan', function () {
     masukDetailSebagai(Peran::Staff);
     $a = Anggota::factory()->create(['tahun_gabung' => 2010]);
-    $istri = Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Bu Siti', 'hubungan' => 'istri']);
+    $istri = Anggota::factory()->tanggungan($a, 'istri')->create(['nama' => 'Bu Siti']);
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025, 'jumlah' => 125000]);
-    $k = kasusDetailUji(['jenis_almarhum' => 'keluarga', 'keluarga_id' => $istri->id, 'status_ekonomi' => 'tidak_mampu'], $a);
+    $k = kasusDetailUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $istri->id, 'status_ekonomi' => 'tidak_mampu'], $a);
 
     Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
         ->assertSee('2025: sisa Rp125.000')

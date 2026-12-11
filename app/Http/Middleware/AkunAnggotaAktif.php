@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Enums\StatusAkunAnggota;
-use App\Enums\StatusAnggota;
 use App\Filament\Anggota\Pages\GantiSandi;
 use App\Models\AkunAnggota;
 use Closure;
@@ -24,7 +23,7 @@ class AkunAnggotaAktif
         $id = $guard->id();
         $akun = $id ? AkunAnggota::with('anggota')->find($id) : null;
 
-        if (! $akun || $akun->status !== StatusAkunAnggota::Aktif || $akun->anggota?->status !== StatusAnggota::Aktif) {
+        if (! $akun || $akun->status !== StatusAkunAnggota::Aktif || ! $akun->anggota?->aktif()) {
             $guard->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

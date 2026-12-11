@@ -6,11 +6,11 @@ use App\Filament\Resources\AnggotaResource;
 use App\Filament\Resources\AnggotaResource\Pages\CreateAnggota;
 use App\Filament\Resources\AnggotaResource\Pages\EditAnggota;
 use App\Filament\Resources\AnggotaResource\Pages\ListAnggotas;
-use App\Filament\Resources\AnggotaResource\RelationManagers\KeluargaRelationManager;
+use App\Filament\Resources\AnggotaResource\RelationManagers\SatuKkRelationManager;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\Tagihan;
 use App\Models\User;
-use App\Models\Wilayah;
 use Livewire\Livewire;
 
 function masukSebagai(Peran $peran): User
@@ -21,35 +21,71 @@ function masukSebagai(Peran $peran): User
     return $user;
 }
 
-it('staff_bisa_tambah_anggota_dan_keluarga', function () {
+it('staff_bisa_tambah_kepala_kk_lalu_tanggungan', function () {
     masukSebagai(Peran::Staff);
-    $wilayah = Wilayah::factory()->create();
+    Anggota::factory()->create(['kawasan' => 'Duta Indah']);
 
     Livewire::test(CreateAnggota::class)
         ->fillForm([
             'nama' => 'Budi Santoso',
-            'wilayah_id' => $wilayah->id,
-            'status' => StatusAnggota::Aktif->value,
+            'jenis_kelamin' => 'L',
+            'kawasan' => 'Duta Indah',
+            'rw' => 15,
+            'rt' => 3,
+            'status_keanggotaan' => StatusAnggota::Aktif->value,
             'tahun_gabung' => 2017,
         ])
         ->call('create')
         ->assertHasNoFormErrors();
 
-    $anggota = Anggota::where('nama', 'Budi Santoso')->firstOrFail();
-    expect($anggota->wilayah_id)->toBe($wilayah->id);
+    $budi = Anggota::where('nama', 'Budi Santoso')->firstOrFail();
+    expect($budi->isKepala())->toBeTrue()->and($budi->hubungan)->toBe('kepala');
 
-    Livewire::test(KeluargaRelationManager::class, [
-        'ownerRecord' => $anggota,
-        'pageClass' => EditAnggota::class,
-    ])
-        ->callTableAction('create', data: [
-            'nama' => 'Siti Santoso',
-            'hubungan' => 'istri',
-            'ditanggung' => true,
-        ])
+    Livewire::test(SatuKkRelationManager::class, ['ownerRecord' => $budi, 'pageClass' => EditAnggota::class])
+        ->callTableAction('create', data: ['nama' => 'Siti Santoso', 'jenis_kelamin' => 'P', 'hubungan' => 'istri'])
         ->assertHasNoTableActionErrors();
 
-    expect($anggota->keluarga()->where('nama', 'Siti Santoso')->where('ditanggung', true)->exists())->toBeTrue();
+    $siti = Anggota::where('nama', 'Siti Santoso')->firstOrFail();
+    expect($siti->kartu_keluarga_id)->toBe($budi->kartu_keluarga_id)
+        ->and($siti->isKepala())->toBeFalse()
+        ->and($siti->labelWilayah())->toBe('Duta Indah RW 15 RT 3');
+});
+
+it('tambah_anggota_ke_kk_yang_ada_lewat_form', function () {
+    masukSebagai(Peran::Staff);
+    $kepala = Anggota::factory()->create();
+
+    Livewire::test(CreateAnggota::class)
+        ->fillForm(['nama' => 'Anak', 'jenis_kelamin' => 'P', 'kartu_keluarga_id' => $kepala->kartu_keluarga_id, 'hubungan' => 'anak'])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Anggota::where('nama', 'Anak')->first()->kartu_keluarga_id)->toBe($kepala->kartu_keluarga_id)
+        ->and($kepala->fresh()->isKepala())->toBeTrue();
+});
+
+it('jenis_kelamin_dan_kawasan_kepala_wajib_di_form', function () {
+    masukSebagai(Peran::Staff);
+
+    Livewire::test(CreateAnggota::class)
+        ->fillForm(['nama' => 'Tanpa Kelamin'])
+        ->call('create')
+        ->assertHasFormErrors(['jenis_kelamin' => 'required', 'kawasan' => 'required']);
+});
+
+it('hapus_kepala_yang_masih_punya_anggota_ditolak_kepala_tunggal_terhapus_bersama_kk', function () {
+    masukSebagai(Peran::AdminBendahara);
+    $kepala = Anggota::factory()->create();
+    Anggota::factory()->tanggungan($kepala)->create();
+    $sendiri = Anggota::factory()->create();
+
+    Livewire::test(ListAnggotas::class)->callTableAction('delete', $kepala)
+        ->assertNotified('Anggota ini kepala KK yang masih berisi anggota lain, jadi tidak bisa dihapus.');
+    expect(Anggota::find($kepala->id))->not->toBeNull();
+
+    Livewire::test(ListAnggotas::class)->callTableAction('delete', $sendiri);
+    expect(Anggota::find($sendiri->id))->toBeNull()
+        ->and(KartuKeluarga::find($sendiri->kartu_keluarga_id))->toBeNull();
 });
 
 it('pencarian_menemukan_nama_lama', function () {
@@ -63,18 +99,18 @@ it('pencarian_menemukan_nama_lama', function () {
         ->assertCanNotSeeTableRecords([$lain]);
 });
 
-it('filter_wilayah_dan_status', function () {
+it('filter_kawasan_ikut_kepala_dan_status', function () {
     masukSebagai(Peran::Staff);
-    $w = Wilayah::factory()->create();
-    $a = Anggota::factory()->create(['wilayah_id' => $w->id]);
-    $b = Anggota::factory()->create(['status' => StatusAnggota::Pindah]);
+    $a = Anggota::factory()->create(['kawasan' => 'Sigma']);
+    $istri = Anggota::factory()->tanggungan($a)->create();
+    $b = Anggota::factory()->create(['kawasan' => 'Duta Indah', 'status_keanggotaan' => StatusAnggota::TidakAktif]);
 
     Livewire::test(ListAnggotas::class)
-        ->filterTable('wilayah_id', $w->id)
-        ->assertCanSeeTableRecords([$a])
+        ->filterTable('kawasan', 'Sigma')
+        ->assertCanSeeTableRecords([$a, $istri])
         ->assertCanNotSeeTableRecords([$b])
-        ->removeTableFilter('wilayah_id')
-        ->filterTable('status', 'pindah')
+        ->removeTableFilter('kawasan')
+        ->filterTable('status_keanggotaan', 'tidak_aktif')
         ->assertCanSeeTableRecords([$b])
         ->assertCanNotSeeTableRecords([$a]);
 });
@@ -116,7 +152,7 @@ it('hapus_anggota_yang_punya_tagihan_ditolak_dengan_pesan_tanpa_galat_dan_tanpa_
     Livewire::test(ListAnggotas::class)
         ->assertTableBulkActionDoesNotExist('delete')
         ->callTableAction('delete', $anggota)
-        ->assertNotified('Anggota ini tidak bisa dihapus karena sudah punya tagihan, keluarga, atau kasus. Ubah statusnya menjadi Nonaktif.');
+        ->assertNotified('Anggota ini tidak bisa dihapus karena sudah punya tagihan atau kasus. Ubah statusnya menjadi Tidak aktif.');
     Livewire::test(EditAnggota::class, ['record' => $anggota->id])->callAction('delete');
 
     expect(Anggota::find($anggota->id))->not->toBeNull();

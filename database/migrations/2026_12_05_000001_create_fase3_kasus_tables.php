@@ -8,20 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('anggota', function (Blueprint $t) {
-            $t->string('status_ekonomi')->default('biasa');
-            $t->string('status_ekonomi_oleh')->nullable();
-            $t->date('status_ekonomi_tanggal')->nullable();
-            $t->date('tanggal_meninggal')->nullable();
-            $t->foreignId('pewaris_dari_id')->nullable()->constrained('anggota');
-        });
-
-        Schema::table('keluarga', function (Blueprint $t) {
-            $t->string('status')->default('aktif');
-            $t->date('tanggal_meninggal')->nullable();
-            $t->softDeletes();
-        });
-
         Schema::create('pengaturan', function (Blueprint $t) {
             $t->id();
             $t->string('kunci')->unique();
@@ -34,14 +20,15 @@ return new class extends Migration
             $t->string('nomor')->unique();
             $t->string('jenis_almarhum');
             $t->foreignId('anggota_id')->nullable()->constrained('anggota');
-            $t->foreignId('keluarga_id')->nullable()->constrained('keluarga');
             $t->string('nama_almarhum');
             $t->string('jenis_kelamin');
             $t->date('tanggal_meninggal');
             $t->date('tanggal_lapor');
             $t->string('pelapor_nama');
             $t->string('pelapor_kontak');
-            $t->foreignId('wilayah_id')->nullable()->constrained('wilayah');
+            $t->string('kawasan')->nullable();
+            $t->unsignedSmallInteger('rw')->nullable();
+            $t->unsignedSmallInteger('rt')->nullable();
             $t->string('alamat')->nullable();
             $t->string('lokasi_wafat');
             $t->boolean('butuh_ambulans')->default(false);
@@ -125,13 +112,5 @@ return new class extends Migration
         Schema::dropIfExists('kasus_status_log');
         Schema::dropIfExists('kasus');
         Schema::dropIfExists('pengaturan');
-        Schema::table('keluarga', function (Blueprint $t) {
-            $t->dropSoftDeletes();
-            $t->dropColumn(['status', 'tanggal_meninggal']);
-        });
-        Schema::table('anggota', function (Blueprint $t) {
-            $t->dropConstrainedForeignId('pewaris_dari_id');
-            $t->dropColumn(['status_ekonomi', 'status_ekonomi_oleh', 'status_ekonomi_tanggal', 'tanggal_meninggal']);
-        });
     }
 };

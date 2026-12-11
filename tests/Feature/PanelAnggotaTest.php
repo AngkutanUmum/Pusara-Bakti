@@ -12,27 +12,25 @@ use App\Filament\Anggota\Resources\KeluargaSayaResource\Pages\ListKeluargaSaya;
 use App\Filament\Anggota\Resources\TagihanSayaResource\Pages\ListTagihanSaya;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\Keluarga;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
-use App\Models\Wilayah;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 
 beforeEach(function () {
-    $this->wilayah = Wilayah::factory()->create(['nama' => 'RT 05 Mawar']);
     Filament::setCurrentPanel(Filament::getPanel('anggota'));
 });
 
 function kkPanel(string $wa, array $attr = []): Anggota
 {
-    return Anggota::create($attr + [
-        'nama' => fake()->name(), 'wilayah_id' => test()->wilayah->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Kenanga 7',
+    return KartuKeluarga::buatDengan($attr + [
+        'nama' => fake()->name(),
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Kenanga 7',
     ]);
 }
 
@@ -48,7 +46,6 @@ function kasusPanel(Anggota $a, array $o = []): Kasus
 {
     return Kasus::create(kasusDasarFase3($o + [
         'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'nama_almarhum' => $a->nama,
-        'wilayah_id' => $a->wilayah_id,
     ]));
 }
 
@@ -67,8 +64,8 @@ it('anggota hanya melihat tagihan KK sendiri', function () {
 it('keluarga dan kasus hanya milik KK sendiri', function () {
     $saya = kkPanel('081200000001');
     $lain = kkPanel('081200000002');
-    $kSaya = Keluarga::create(['anggota_id' => $saya->id, 'nama' => 'Anak Saya', 'hubungan' => 'anak']);
-    $kLain = Keluarga::create(['anggota_id' => $lain->id, 'nama' => 'Anak Lain', 'hubungan' => 'anak']);
+    $kSaya = Anggota::factory()->tanggungan($saya, 'anak')->create(['nama' => 'Anak Saya']);
+    $kLain = Anggota::factory()->tanggungan($lain, 'anak')->create(['nama' => 'Anak Lain']);
     $ksSaya = kasusPanel($saya);
     $ksLain = kasusPanel($lain);
     $ksUmum = Kasus::create(kasusDasarFase3()); // bukan anggota, anggota_id null
@@ -83,8 +80,8 @@ it('akses langsung ke ID milik KK lain mengembalikan 404 untuk tagihan, kasus, d
     $lain = kkPanel('081200000002');
     $tSaya = Tagihan::create(['anggota_id' => $saya->id, 'tahun' => 2025, 'jumlah' => 125000]);
     $tLain = Tagihan::create(['anggota_id' => $lain->id, 'tahun' => 2025, 'jumlah' => 125000]);
-    $kSaya = Keluarga::create(['anggota_id' => $saya->id, 'nama' => 'Anak Saya', 'hubungan' => 'anak']);
-    $kLain = Keluarga::create(['anggota_id' => $lain->id, 'nama' => 'Anak Lain', 'hubungan' => 'anak']);
+    $kSaya = Anggota::factory()->tanggungan($saya, 'anak')->create(['nama' => 'Anak Saya']);
+    $kLain = Anggota::factory()->tanggungan($lain, 'anak')->create(['nama' => 'Anak Lain']);
     $ksSaya = kasusPanel($saya);
     $ksLain = kasusPanel($lain);
     $this->actingAs(akunPanel($saya), 'anggota');
@@ -122,11 +119,11 @@ it('kasus tidak menampilkan kolom uang atau catatan petugas', function () {
 });
 
 it('profil menampilkan data KK sendiri', function () {
-    $saya = kkPanel('081200000001', ['nama' => 'Sri Rahayu']);
+    $saya = kkPanel('081200000001', ['nama' => 'Sri Rahayu', 'kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 5]);
     $this->actingAs(akunPanel($saya), 'anggota');
 
     $this->get('/anggota/profil')->assertOk()
-        ->assertSee('Sri Rahayu')->assertSee('RT 05 Mawar')->assertSee('Jl. Kenanga 7')->assertSee('+6281200000001');
+        ->assertSee('Sri Rahayu')->assertSee('Duta Indah RW 15 RT 5')->assertSee('Jl. Kenanga 7')->assertSee('+6281200000001');
 });
 
 it('masuk dengan nomor dan sandi yang benar', function () {
@@ -166,7 +163,7 @@ it('akun yang diblokir atau anggotanya meninggal terlempar pada permintaan berik
     $a2 = kkPanel('081200000002');
     $akun2 = akunPanel($a2);
     $this->actingAs($akun2, 'anggota')->get('/anggota/tagihan')->assertOk();
-    $a2->update(['status' => StatusAnggota::Meninggal]);
+    $a2->update(['tanggal_meninggal' => '2025-01-01']);
     $this->get('/anggota/tagihan')->assertRedirect('/anggota/login');
     $this->assertGuest('anggota');
 });
@@ -257,4 +254,20 @@ it('panel anggota tidak bisa dibuka tanpa masuk dan pengguna staff tidak diangga
     $this->get('/anggota/login')->assertOk()->assertSee('Lupa sandi?')->assertSee('Nomor WhatsApp');
     $this->actingAs(User::factory()->create(['peran' => Peran::Staff]))
         ->get('/anggota/profil')->assertRedirect('/anggota/login');
+});
+
+it('anggota bukan kepala melihat tagihan, kasus, dan isi KK sendiri, bukan KK lain', function () {
+    $kepala = kkPanel('081200000001');
+    $istri = Anggota::factory()->tanggungan($kepala)->create(['no_wa' => '081200000009']);
+    $anak = Anggota::factory()->tanggungan($kepala, 'anak')->create();
+    $lain = kkPanel('081200000002');
+    $tKk = Tagihan::create(['anggota_id' => $kepala->id, 'tahun' => 2025, 'jumlah' => 125000]);
+    $tLain = Tagihan::create(['anggota_id' => $lain->id, 'tahun' => 2025, 'jumlah' => 125000]);
+    $kKk = kasusPanel($anak, ['jenis_almarhum' => 'keluarga']);
+    $kLain = kasusPanel($lain);
+    $this->actingAs(akunPanel($istri), 'anggota');
+
+    Livewire::test(ListTagihanSaya::class)->assertCanSeeTableRecords([$tKk])->assertCanNotSeeTableRecords([$tLain]);
+    Livewire::test(ListKasusSaya::class)->assertCanSeeTableRecords([$kKk])->assertCanNotSeeTableRecords([$kLain]);
+    Livewire::test(ListKeluargaSaya::class)->assertCanSeeTableRecords([$kepala, $anak])->assertCanNotSeeTableRecords([$lain]);
 });

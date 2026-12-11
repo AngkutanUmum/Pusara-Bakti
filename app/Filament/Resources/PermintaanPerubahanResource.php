@@ -87,8 +87,8 @@ class PermintaanPerubahanResource extends Resource
                 $baris[] = "{$label}: {$d[$k]}";
             }
         }
-        if ($p->keluarga) {
-            array_unshift($baris, "Anggota keluarga: {$p->keluarga->nama}");
+        if ($p->target) {
+            array_unshift($baris, "Anggota: {$p->target->nama}");
         }
 
         return implode("\n", $baris) ?: '-';
@@ -112,11 +112,11 @@ class PermintaanPerubahanResource extends Resource
     public static function table(Table $table): Table
     {
         return TabelPengurus::bawaan($table)
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['anggota.wilayah', 'keluarga']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['anggota.kartuKeluarga.kepala', 'target']))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TabelPengurus::nama('anggota.nama')->label('Anggota')->searchable(),
-                TabelPengurus::sekunder(TextColumn::make('anggota.wilayah.nama')->label('Wilayah')),
+                TabelPengurus::sekunder(TextColumn::make('wilayah')->label('Wilayah')->state(fn (PermintaanPerubahan $record) => $record->anggota->labelWilayah())),
                 TextColumn::make('jenis')->label('Jenis')->formatStateUsing(fn (JenisPerubahan $state) => $state->label()),
                 TextColumn::make('perubahan')->label('Perubahan')->state(fn (PermintaanPerubahan $record) => self::ringkasan($record))->wrap(),
                 TabelPengurus::sekunder(TextColumn::make('catatan')->label('Catatan anggota')->placeholder('-')->wrap()),

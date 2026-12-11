@@ -3,9 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\JenisAlmarhum;
-use App\Enums\StatusAnggota;
 use App\Enums\StatusKasus;
-use App\Enums\StatusKeluarga;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Filament\Concerns\MenuPengurus;
 use App\Filament\Concerns\TawarkanPersetujuan;
@@ -13,7 +11,6 @@ use App\Filament\Resources\KasusResource\Pages;
 use App\Filament\Support\TabelPengurus;
 use App\Models\Anggota;
 use App\Models\Kasus;
-use App\Models\Keluarga;
 use App\Models\User;
 use App\Services\KasusService;
 use App\Support\Rupiah;
@@ -86,6 +83,11 @@ class KasusResource extends Resource
         return $berikut === null || $berikut === StatusKasus::Ditutup ? null : $berikut;
     }
 
+    private static function labelAlmarhum(Anggota $a): string
+    {
+        return $a->isKepala() ? "{$a->nama} — {$a->labelWilayah()}" : "{$a->nama} — KK {$a->kartuKeluarga?->kepala?->nama}";
+    }
+
     public static function form(Form $form): Form
     {
         $bukanAnggota = fn ($get) => $get('jenis_almarhum') === JenisAlmarhum::BukanAnggota->value;
@@ -96,32 +98,28 @@ class KasusResource extends Resource
             Section::make('Almarhum')->schema([
                 Select::make('jenis_almarhum')->label('Jenis almarhum')
                     ->options(self::opsiJenis())->required()->live()->disabled($terkunci)
-                    ->afterStateUpdated(function ($set) {
-                        $set('anggota_id', null);
-                        $set('keluarga_id', null);
-                    }),
-                Select::make('anggota_id')->label('Anggota')
+                    ->afterStateUpdated(fn ($set) => $set('anggota_id', null)),
+                Select::make('anggota_id')->label('Almarhum')
+                    ->helperText(fn ($get) => $get('jenis_almarhum') === JenisAlmarhum::Keluarga->value
+                        ? 'Cari nama anggota keluarga (bukan kepala KK).' : 'Cari nama kepala KK.')
                     ->searchable()->live()->disabled($terkunci)
                     ->visible($anggotaTerkait)
                     ->required($anggotaTerkait)
-                    ->getSearchResultsUsing(fn (string $search) => Anggota::where('status', '!=', StatusAnggota::Meninggal->value)
-                        ->where('nama', 'like', "%{$search}%")->orderBy('nama')->limit(50)->pluck('nama', 'id')->all())
-                    ->getOptionLabelUsing(fn ($value) => Anggota::find($value)?->nama)
-                    ->afterStateUpdated(fn ($set) => $set('keluarga_id', null)),
-                Select::make('keluarga_id')->label('Anggota keluarga')
-                    ->visible(fn ($get) => $get('jenis_almarhum') === JenisAlmarhum::Keluarga->value)
-                    ->required(fn ($get) => $get('jenis_almarhum') === JenisAlmarhum::Keluarga->value)
-                    ->disabled($terkunci)
-                    ->options(fn ($get) => Keluarga::where('anggota_id', $get('anggota_id'))
-                        ->where('status', '!=', StatusKeluarga::Meninggal->value)->pluck('nama', 'id')->all()),
+                    ->getSearchResultsUsing(fn (string $search, $get) => Anggota::with('kartuKeluarga.kepala')->whereNull('tanggal_meninggal')
+                        ->when($get('jenis_almarhum') === JenisAlmarhum::AnggotaUtama->value, fn ($q) => $q->has('kepalaDari'), fn ($q) => $q->doesntHave('kepalaDari'))
+                        ->where('nama', 'like', "%{$search}%")->orderBy('nama')->limit(50)->get()
+                        ->mapWithKeys(fn (Anggota $a) => [$a->id => self::labelAlmarhum($a)])->all())
+                    ->getOptionLabelUsing(fn ($value) => ($a = Anggota::find($value)) ? self::labelAlmarhum($a) : null),
                 TextInput::make('nama_almarhum')->label('Nama almarhum')
                     ->visible($bukanAnggota)->required($bukanAnggota)->maxLength(255),
                 TextInput::make('alamat')->label('Alamat')
                     ->visible($bukanAnggota)->required($bukanAnggota)->maxLength(255),
-                Select::make('wilayah_id')->label('Wilayah')
-                    ->relationship('wilayah', 'nama')
-                    ->getOptionLabelFromRecordUsing(fn ($record) => WilayahResource::labelWilayah($record))
-                    ->searchable()->preload()->visible($bukanAnggota)->required($bukanAnggota),
+                TextInput::make('kawasan')->label('Kawasan')->maxLength(100)
+                    ->datalist(fn () => array_values(Anggota::daftarKawasan()))
+                    ->dehydrateStateUsing(fn (?string $state) => Anggota::rapikanKawasan($state))
+                    ->visible($bukanAnggota),
+                TextInput::make('rw')->label('RW')->numeric()->minValue(1)->maxValue(999)->visible($bukanAnggota),
+                TextInput::make('rt')->label('RT')->numeric()->minValue(1)->maxValue(999)->visible($bukanAnggota),
                 Select::make('jenis_kelamin')->label('Jenis kelamin')
                     ->options(['L' => 'Laki-laki', 'P' => 'Perempuan'])->required(),
                 DatePicker::make('tanggal_meninggal')->label('Tanggal meninggal')->required()->maxDate(now()),
@@ -161,7 +159,7 @@ class KasusResource extends Resource
                 TextEntry::make('nomor')->label('Nomor'),
                 TextEntry::make('nama_almarhum')->label('Nama almarhum'),
                 TextEntry::make('jenis_almarhum')->label('Jenis')->formatStateUsing(fn ($state) => self::opsiJenis()[$state->value] ?? $state->value),
-                TextEntry::make('wilayah.nama')->label('Wilayah')->placeholder('-'),
+                TextEntry::make('wilayah')->label('Wilayah')->state(fn (Kasus $record) => $record->labelWilayah()),
                 TextEntry::make('alamat')->label('Alamat')->placeholder('-'),
                 TextEntry::make('tanggal_meninggal')->label('Tanggal meninggal')->date('d M Y'),
                 TextEntry::make('pelapor_nama')->label('Pelapor'),
@@ -197,12 +195,12 @@ class KasusResource extends Resource
     public static function table(Table $table): Table
     {
         return TabelPengurus::bawaan($table)
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('wilayah')->withExists(['kasTransaksi as uang_duka_ada' => fn ($q) => $q->whereHas('kategori', fn ($k) => $k->where('nama', 'Uang Duka'))]))
+            ->modifyQueryUsing(fn (Builder $query) => $query->withExists(['kasTransaksi as uang_duka_ada' => fn ($q) => $q->whereHas('kategori', fn ($k) => $k->where('nama', 'Uang Duka'))]))
             ->defaultSort('tanggal_lapor', 'desc')
             ->columns([
                 TextColumn::make('nomor')->label('Nomor')->searchable()->sortable(),
                 TabelPengurus::nama('nama_almarhum')->label('Almarhum')->searchable()->description(fn (Kasus $record) => self::opsiJenis()[$record->jenis_almarhum->value]),
-                TabelPengurus::sekunder(TextColumn::make('wilayah.nama')->label('Wilayah')),
+                TabelPengurus::sekunder(TextColumn::make('wilayah')->label('Wilayah')->state(fn (Kasus $record) => $record->labelWilayah())),
                 TabelPengurus::tanggal('tanggal_meninggal')->label('Tanggal')->sortable(),
                 TextColumn::make('status')->label('Status')->badge()
                     ->formatStateUsing(fn ($state) => self::opsiStatus()[$state->value])
@@ -217,7 +215,7 @@ class KasusResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('status')->label('Status')->options(self::opsiStatus()),
-                SelectFilter::make('wilayah_id')->label('Wilayah')->relationship('wilayah', 'nama'),
+                SelectFilter::make('kawasan')->label('Kawasan')->options(fn () => Kasus::query()->whereNotNull('kawasan')->distinct()->orderBy('kawasan')->pluck('kawasan', 'kawasan')->all()),
                 TabelPengurus::filterTahun('tahun', 'tanggal_meninggal', Kasus::class, tanggal: true),
                 Filter::make('uang_duka_belum_dibayar')->label('Uang duka belum dibayar')->toggle()
                     ->query(fn (Builder $query) => $query->where('jenis_almarhum', '!=', JenisAlmarhum::BukanAnggota->value)

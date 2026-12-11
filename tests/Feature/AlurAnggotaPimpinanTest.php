@@ -12,9 +12,9 @@ use App\Exceptions\PersetujuanDiperlukanException;
 use App\Exceptions\PersetujuanException;
 use App\Filament\Anggota\Pages\Masuk;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\KasTransaksi;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\AkunAnggotaService;
 use App\Services\KasusBiayaService;
 use App\Services\KasusService;
@@ -35,9 +35,9 @@ beforeEach(function () {
 it('alur anggota: daftar, disetujui, masuk, ganti sandi, ubah kontak lalu nomor login berubah', function () {
     Filament::setCurrentPanel(Filament::getPanel('anggota'));
     $staff = User::factory()->create(['peran' => Peran::Staff]);
-    $kk = Anggota::create([
-        'nama' => 'Bapak Alur', 'wilayah_id' => Wilayah::factory()->create()->id,
-        'status' => StatusAnggota::Aktif, 'no_wa' => '081234500001', 'alamat' => 'Jl. Alur 1',
+    $kk = KartuKeluarga::buatDengan([
+        'nama' => 'Bapak Alur',
+        'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '081234500001', 'alamat' => 'Jl. Alur 1',
     ]);
     $akunSvc = app(AkunAnggotaService::class);
 
@@ -86,7 +86,7 @@ it('alur uang duka: Staff mengajukan, Pimpinan menyetujui, bayar sekali, ulangi 
     $pimpinan = User::factory()->create(['peran' => Peran::Pimpinan]);
     $a = Anggota::factory()->create(['tahun_gabung' => 2010]);
     $k = app(KasusService::class)->buat([
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id,
+        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
         'jenis_kelamin' => 'L', 'tanggal_meninggal' => '2026-12-01', 'tanggal_lapor' => '2026-12-01',
         'pelapor_nama' => 'P', 'pelapor_kontak' => '0800', 'lokasi_wafat' => 'rumah',
         'lokasi_pemandian' => 'rumah_duka', 'makam_jenis' => 'tpu_rekanan', 'lokasi_makam' => 'TPU',

@@ -4,17 +4,15 @@ use App\Enums\Peran;
 use App\Filament\Pages\Auth\EditProfil;
 use App\Filament\Resources\AnggotaResource\Pages\CreateAnggota;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\Pengaturan;
 use App\Models\User;
-use App\Models\Wilayah;
 use Illuminate\Database\QueryException;
 use Livewire\Livewire;
 
-beforeEach(fn () => $this->wilayah = Wilayah::factory()->create());
-
 function buatAnggotaKontak(array $attr = []): Anggota
 {
-    return Anggota::create(array_merge(['nama' => fake()->name(), 'wilayah_id' => test()->wilayah->id], $attr));
+    return KartuKeluarga::buatDengan(array_merge(['nama' => fake()->name()], $attr));
 }
 
 it('menyimpan_no_wa_dinormalkan_dan_alamat', function () {
@@ -49,12 +47,12 @@ it('form_anggota_menolak_nomor_ganda_dan_menormalkan', function () {
     buatAnggotaKontak(['no_wa' => '+628123456789']);
 
     Livewire::test(CreateAnggota::class)
-        ->fillForm(['nama' => 'Budi', 'wilayah_id' => $this->wilayah->id, 'status' => 'aktif', 'no_wa' => '0812 3456 789'])
+        ->fillForm(['nama' => 'Budi', 'jenis_kelamin' => 'L', 'kawasan' => 'Duta Indah', 'status_keanggotaan' => 'aktif', 'no_wa' => '0812 3456 789'])
         ->call('create')
         ->assertHasFormErrors(['no_wa']);
 
     Livewire::test(CreateAnggota::class)
-        ->fillForm(['nama' => 'Budi', 'wilayah_id' => $this->wilayah->id, 'status' => 'aktif', 'no_wa' => '0857-1111-2222'])
+        ->fillForm(['nama' => 'Budi', 'jenis_kelamin' => 'L', 'kawasan' => 'Duta Indah', 'status_keanggotaan' => 'aktif', 'no_wa' => '0857-1111-2222'])
         ->call('create')
         ->assertHasNoFormErrors();
 

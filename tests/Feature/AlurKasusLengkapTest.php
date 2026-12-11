@@ -3,14 +3,12 @@
 use App\Enums\AkunKas;
 use App\Enums\JenisMutasi;
 use App\Enums\KeputusanTunggakan;
-use App\Enums\StatusAnggota;
 use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
 use App\Enums\StatusPerbaikan;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
-use App\Models\Keluarga;
 use App\Models\PaketItem;
 use App\Models\Perbaikan;
 use App\Models\SaldoAwal;
@@ -43,7 +41,7 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
 
     // Anggota tidak mampu dengan keluarga hidup.
     $anggota = Anggota::factory()->create(['nama' => 'Ibu Sari', 'status_ekonomi' => StatusEkonomi::TidakMampu, 'tahun_gabung' => 2015]);
-    $anak = Keluarga::create(['anggota_id' => $anggota->id, 'nama' => 'Anak Sari', 'hubungan' => 'anak']);
+    $anak = Anggota::factory()->tanggungan($anggota, 'anak')->create(['nama' => 'Anak Sari']);
 
     $kasus = app(KasusService::class)->buat([
         'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $anggota->id, 'jenis_kelamin' => 'P',
@@ -94,11 +92,11 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
         ->and($celemek->fresh()->jumlah_rusak)->toBe(0)
         ->and(Perbaikan::where('aset_id', $keranda->id)->count())->toBe(1)
         ->and(Perbaikan::where('aset_id', $keranda->id)->first()->status)->toBe(StatusPerbaikan::Direncanakan)
-        ->and($anggota->fresh()->status)->toBe(StatusAnggota::Meninggal)
+        ->and($anggota->fresh()->meninggal())->toBeTrue()
         ->and($kasus->fresh()->status)->toBe(StatusKasus::Ditutup);
 
-    $baru = Anggota::where('pewaris_dari_id', $anggota->id)->firstOrFail();
-    expect($baru->status)->toBe(StatusAnggota::Aktif)->and($baru->nama)->toBe('Anak Sari');
+    $baru = $anggota->kartuKeluarga->fresh()->kepala;
+    expect($baru->aktif())->toBeTrue()->and($baru->nama)->toBe('Anak Sari');
 
     $laporan = app(LaporanService::class);
     $r = $laporan->ringkasan(Carbon::parse('2026-12-01'), Carbon::parse('2026-12-31'));

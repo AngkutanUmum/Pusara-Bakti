@@ -6,10 +6,10 @@ use App\Enums\AkunKas;
 use App\Enums\StatusAnggota;
 use App\Models\Anggota;
 use App\Models\ImportIssue;
+use App\Models\KartuKeluarga;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\TarifIuran;
-use App\Models\Wilayah;
 use App\Services\PembayaranService;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -36,13 +36,14 @@ class RtSheetImporter
 
     public function __construct(private PembayaranService $service = new PembayaranService) {}
 
-    public function impor(string $path, string $sheet, Wilayah $wilayah): ImportHasil
+    /** @param array{kawasan: ?string, rw: ?int, rt: ?int} $lokasi lokasi sheet dari config import.sheet_wilayah */
+    public function impor(string $path, string $sheet, array $lokasi): ImportHasil
     {
         $this->sheet = $sheet;
         $this->anggota = $this->pembayaran = $this->isu = 0;
         $semua = iterator_to_array(SheetReader::baris($path, $sheet), true);
 
-        DB::transaction(function () use ($semua, $wilayah) {
+        DB::transaction(function () use ($semua, $lokasi) {
             $kepala = $this->kenaliKepala($semua);
             if ($kepala === null) {
                 $this->isu(null, 'kepala_tidak_ditemukan', 'Kepala kolom "Nama" dan "Lunas YYYY" tidak ditemukan di '
@@ -83,13 +84,17 @@ class RtSheetImporter
                 foreach (array_diff_key($sel, $kepala['dikenal']) as $kol => $_) {
                     $kolomLain[$kol] ??= null;
                 }
-                $this->imporBaris($no, $sel, $kepala, $this->labelKolom($kolomLain), $wilayah, $terlihat);
+                $this->imporBaris($no, $sel, $kepala, $this->labelKolom($kolomLain), $lokasi, $terlihat);
             }
             if ($ringkasan !== null) {
                 $this->isuRingkasan($ringkasan);
             }
             $this->isuKolomLain($kepala['baris'], $kolomLain);
             $this->periksaNamaMirip($terlihat);
+            if ($this->anggota > 0) {
+                $this->isu(null, 'jenis_kelamin_kosong', "{$this->anggota} anggota dari sheet ini belum punya jenis kelamin. "
+                    ."Lengkapi lewat Anggota → filter 'Jenis kelamin belum diisi'.");
+            }
         });
 
         return new ImportHasil($this->anggota, $this->pembayaran, $this->isu);
@@ -201,7 +206,7 @@ class RtSheetImporter
     }
 
     /** @param array<int, string> $kolomLain indeks => label kolom yang tidak dikenali */
-    private function imporBaris(int $no, array $sel, array $kepala, array $kolomLain, Wilayah $wilayah, array &$terlihat): void
+    private function imporBaris(int $no, array $sel, array $kepala, array $kolomLain, array $lokasi, array &$terlihat): void
     {
         ['nama' => $kolomNama, 'tahun' => $kolomTahun] = $kepala;
         $mentah = trim(preg_replace('/\s+/u', ' ', (string) ($sel[$kolomNama] ?? '')));
@@ -262,13 +267,19 @@ class RtSheetImporter
         }
 
         // Anggota yang sudah ada tidak diubah, jadi catatan tidak pernah ditambahkan dua kali.
-        $anggota = Anggota::where('wilayah_id', $wilayah->id)->where('nama_normal', $kunci)->first();
+        $anggota = Anggota::diLokasi($lokasi)->where('nama_normal', $kunci)->first();
         if ($anggota === null) {
-            $anggota = Anggota::create([
+            $wafat = $this->wafat(implode(' ', array_filter($teksStatus)));
+            if ($wafat) {
+                $this->isu($no, 'meninggal_tanpa_tanggal', "'{$n['nama']}' ditandai meninggal di workbook tetapi tanggalnya tidak "
+                    .'diketahui; dicatat Tidak aktif. Bila perlu, catat lewat kasus kematian.');
+            }
+            // Satu baris workbook = satu KK; jenis kelamin tidak ada di workbook (dilaporkan sekali per sheet).
+            $anggota = KartuKeluarga::buatDengan([
                 'nama' => $n['nama'],
                 'nama_normal' => $kunci,
-                'wilayah_id' => $wilayah->id,
-                'status' => $this->status(implode(' ', array_filter($teksStatus))),
+                'kawasan' => $lokasi['kawasan'], 'rw' => $lokasi['rw'], 'rt' => $lokasi['rt'],
+                'status_keanggotaan' => $wafat || $this->pindah(implode(' ', array_filter($teksStatus))) ? StatusAnggota::TidakAktif : StatusAnggota::Aktif,
                 'tahun_gabung' => $n['tahun_gabung'] ?? ($rencana ? min(array_keys($rencana)) : null),
                 'catatan' => $catatan ? implode("\n", $catatan) : null,
                 'legacy_name' => $mentah,
@@ -388,15 +399,14 @@ class RtSheetImporter
         return true;
     }
 
-    private function status(string $teks): StatusAnggota
+    private function wafat(string $teks): bool
     {
-        $teks = mb_strtolower($teks);
+        return (bool) preg_match('/meninggal|\balm(h|arhum|arhumah)?\b/u', mb_strtolower($teks));
+    }
 
-        return match (true) {
-            (bool) preg_match('/meninggal|\balm(h|arhum|arhumah)?\b/u', $teks) => StatusAnggota::Meninggal,
-            str_contains($teks, 'pindah') => StatusAnggota::Pindah,
-            default => StatusAnggota::Aktif,
-        };
+    private function pindah(string $teks): bool
+    {
+        return str_contains(mb_strtolower($teks), 'pindah');
     }
 
     /** Angka rupiah: numerik, atau teks "150000" / "150.000" / "Rp 150.000". Kosong → null; teks lain → null. */

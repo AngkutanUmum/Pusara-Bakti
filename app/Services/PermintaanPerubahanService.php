@@ -7,7 +7,6 @@ use App\Enums\StatusPermintaan;
 use App\Exceptions\PermintaanPerubahanException as Galat;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
-use App\Models\Keluarga;
 use App\Models\PermintaanPerubahan;
 use App\Models\User;
 use App\Support\NomorWa;
@@ -17,9 +16,9 @@ class PermintaanPerubahanService
 {
     public const MAKS_MENUNGGU = 3;
 
-    public function ajukan(Anggota $a, JenisPerubahan $jenis, array $data, ?int $keluargaId = null, ?string $catatan = null): PermintaanPerubahan
+    public function ajukan(Anggota $a, JenisPerubahan $jenis, array $data, ?int $targetAnggotaId = null, ?string $catatan = null): PermintaanPerubahan
     {
-        return DB::transaction(function () use ($a, $jenis, $data, $keluargaId, $catatan) {
+        return DB::transaction(function () use ($a, $jenis, $data, $targetAnggotaId, $catatan) {
             // Kunci anggota lebih dulu agar batas maksimal berlaku di bawah akses bersamaan.
             Anggota::whereKey($a->id)->lockForUpdate()->firstOrFail();
 
@@ -27,16 +26,16 @@ class PermintaanPerubahanService
                 throw new Galat('Sudah ada '.self::MAKS_MENUNGGU.' permintaan yang menunggu. Tunggu pengurus menanganinya dulu.');
             }
 
-            if ($jenis === JenisPerubahan::UbahKeluarga) {
-                $this->keluargaMilik($a->id, $keluargaId);
+            if ($jenis === JenisPerubahan::UbahAnggota) {
+                $this->satuKk($a, $targetAnggotaId);
             } else {
-                $keluargaId = null;
+                $targetAnggotaId = null;
             }
 
             return PermintaanPerubahan::create([
                 'anggota_id' => $a->id,
                 'jenis' => $jenis,
-                'keluarga_id' => $keluargaId,
+                'target_anggota_id' => $targetAnggotaId,
                 'data' => $this->bersihkan($jenis, $data),
                 'catatan' => $catatan,
                 'status' => StatusPermintaan::Menunggu,
@@ -53,10 +52,11 @@ class PermintaanPerubahanService
 
             match ($p->jenis) {
                 JenisPerubahan::UbahKontak => $this->terapkanKontak($a, $data),
-                JenisPerubahan::TambahKeluarga => Keluarga::create([
-                    'anggota_id' => $a->id, 'nama' => $data['nama'], 'hubungan' => $data['hubungan'],
+                JenisPerubahan::TambahAnggota => Anggota::create([
+                    'kartu_keluarga_id' => $a->kartu_keluarga_id, 'nama' => $data['nama'],
+                    'hubungan' => $data['hubungan'], 'jenis_kelamin' => $data['jenis_kelamin'],
                 ]),
-                JenisPerubahan::UbahKeluarga => $this->keluargaMilik($a->id, $p->keluarga_id)->update(
+                JenisPerubahan::UbahAnggota => $this->satuKk($a, $p->target_anggota_id)->update(
                     array_intersect_key($data, array_flip(['nama', 'hubungan']))
                 ),
                 JenisPerubahan::Lainnya => null,
@@ -90,9 +90,9 @@ class PermintaanPerubahanService
         return $p;
     }
 
-    private function keluargaMilik(int $anggotaId, ?int $keluargaId): Keluarga
+    private function satuKk(Anggota $pemohon, ?int $targetId): Anggota
     {
-        $k = $keluargaId ? Keluarga::where('anggota_id', $anggotaId)->find($keluargaId) : null;
+        $k = $targetId ? Anggota::where('kartu_keluarga_id', $pemohon->kartu_keluarga_id)->find($targetId) : null;
 
         return $k ?? throw new Galat('Anggota keluarga tidak ditemukan pada KK ini.');
     }
@@ -141,14 +141,14 @@ class PermintaanPerubahanService
                 }
 
                 return $d;
-            case JenisPerubahan::TambahKeluarga:
-                $d = $ambil(['nama', 'hubungan']);
-                if (count($d) < 2) {
-                    throw new Galat('Nama dan hubungan wajib diisi.');
+            case JenisPerubahan::TambahAnggota:
+                $d = $ambil(['nama', 'hubungan', 'jenis_kelamin']);
+                if (count($d) < 3 || ! in_array($d['jenis_kelamin'], ['L', 'P'], true)) {
+                    throw new Galat('Nama, hubungan, dan jenis kelamin wajib diisi.');
                 }
 
                 return $d;
-            case JenisPerubahan::UbahKeluarga:
+            case JenisPerubahan::UbahAnggota:
                 $d = $ambil(['nama', 'hubungan']);
                 if (! $d) {
                     throw new Galat('Isi nama atau hubungan baru.');

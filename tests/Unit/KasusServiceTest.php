@@ -1,16 +1,12 @@
 <?php
 
-use App\Enums\StatusAnggota;
 use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
-use App\Enums\StatusKeluarga;
 use App\Models\Anggota;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
-use App\Models\Keluarga;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\KasusService;
 use Database\Seeders\KasKategoriSeeder;
 use Database\Seeders\PengaturanSeeder;
@@ -23,8 +19,6 @@ beforeEach(function () {
 
 function dataKasusUji(array $o = []): array
 {
-    $w = Wilayah::first() ?? Wilayah::factory()->create();
-
     return $o + [
         'jenis_almarhum' => 'bukan_anggota',
         'nama_almarhum' => 'Almarhum Uji',
@@ -33,7 +27,6 @@ function dataKasusUji(array $o = []): array
         'tanggal_lapor' => '2026-12-01',
         'pelapor_nama' => 'Pelapor',
         'pelapor_kontak' => '0800',
-        'wilayah_id' => $w->id,
         'lokasi_wafat' => 'rumah',
         'lokasi_pemandian' => 'rumah_duka',
         'makam_jenis' => 'tpu_rekanan',
@@ -43,7 +36,7 @@ function dataKasusUji(array $o = []): array
 
 function dataKasusAnggotaUji(Anggota $a, array $o = []): array
 {
-    return dataKasusUji($o + ['nama_almarhum' => null, 'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id]);
+    return dataKasusUji($o + ['nama_almarhum' => null, 'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]);
 }
 
 function svcKasus(): KasusService
@@ -93,7 +86,7 @@ it('nomor_berurutan_per_tahun', function () {
 });
 
 it('menolak_anggota_meninggal', function () {
-    $a = Anggota::factory()->create(['status' => StatusAnggota::Meninggal]);
+    $a = Anggota::factory()->create(['tanggal_meninggal' => '2025-01-01']);
 
     expect(fn () => svcKasus()->buat(dataKasusAnggotaUji($a)))->toThrow(ValidationException::class);
     expect(Kasus::count())->toBe(0);
@@ -101,9 +94,9 @@ it('menolak_anggota_meninggal', function () {
 
 it('menolak_keluarga_meninggal', function () {
     $a = Anggota::factory()->create();
-    $kel = Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Ibu', 'hubungan' => 'istri', 'status' => StatusKeluarga::Meninggal]);
+    $kel = Anggota::factory()->tanggungan($a)->create(['nama' => 'Ibu', 'tanggal_meninggal' => '2025-01-01']);
 
-    expect(fn () => svcKasus()->buat(dataKasusUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $a->id, 'keluarga_id' => $kel->id])))
+    expect(fn () => svcKasus()->buat(dataKasusUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $kel->id])))
         ->toThrow(ValidationException::class);
 });
 
@@ -140,13 +133,12 @@ it('menolak_jenis_kelamin_kosong', function () {
         ->toThrow(ValidationException::class);
 });
 
-it('menolak_keluarga_milik_anggota_lain', function () {
-    $a = Anggota::factory()->create();
-    $lain = Anggota::factory()->create();
-    $kel = Keluarga::create(['anggota_id' => $lain->id, 'nama' => 'Anak', 'hubungan' => 'anak']);
+it('status_ekonomi_kasus_tanggungan_ikut_kepala', function () {
+    $a = Anggota::factory()->create(['status_ekonomi' => StatusEkonomi::TidakMampu]);
+    $kel = Anggota::factory()->tanggungan($a)->create(['status_ekonomi' => StatusEkonomi::Biasa]);
 
-    expect(fn () => svcKasus()->buat(dataKasusUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $a->id, 'keluarga_id' => $kel->id])))
-        ->toThrow(ValidationException::class);
+    expect(svcKasus()->buat(dataKasusUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $kel->id, 'nama_almarhum' => null]))->status_ekonomi)
+        ->toBe(StatusEkonomi::TidakMampu);
 });
 
 it('salinan_status_ekonomi_tidak_berubah_saat_anggota_diubah', function () {
@@ -233,15 +225,15 @@ it('ubahStatus_dimakamkan_mengisi_waktu_dimakamkan', function () {
 
 it('buat_keluarga_menyalin_nama_dan_wilayah_dan_uang_duka', function () {
     $a = Anggota::factory()->create();
-    $kel = Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Ibu Siti', 'hubungan' => 'istri']);
+    $kel = Anggota::factory()->tanggungan($a)->create(['nama' => 'Ibu Siti']);
 
-    $k = svcKasus()->buat(dataKasusUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $a->id, 'keluarga_id' => $kel->id, 'nama_almarhum' => null]));
+    $k = svcKasus()->buat(dataKasusUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $kel->id, 'nama_almarhum' => null]));
 
     expect($k->nama_almarhum)->toBe('Ibu Siti')
-        ->and($k->wilayah_id)->toBe($a->wilayah_id)
+        ->and($k->labelWilayah())->toBe($a->labelWilayah())
         ->and($k->uang_duka_nominal)->toBe(1100000);
 
-    expect(fn () => svcKasus()->buat(dataKasusUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $a->id, 'keluarga_id' => $kel->id])))
+    expect(fn () => svcKasus()->buat(dataKasusUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $kel->id])))
         ->toThrow(ValidationException::class);
 });
 

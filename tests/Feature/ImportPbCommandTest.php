@@ -2,11 +2,11 @@
 
 use App\Models\Anggota;
 use App\Models\ImportIssue;
+use App\Models\KartuKeluarga;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
 use App\Models\Pembayaran;
 use App\Models\TarifIuran;
-use App\Models\Wilayah;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -37,8 +37,8 @@ beforeEach(function () {
 
     config([
         'import.sheet_wilayah' => [
-            'rt1' => ['rw' => '15', 'rt' => '01', 'nama' => 'RW 15 RT 01'],
-            'rt2' => ['rw' => '15', 'rt' => '02', 'nama' => 'RW 15 RT 02'], // tidak ada di workbook
+            'rt1' => ['kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 1, 'nama' => 'RW 15 RT 01'],
+            'rt2' => ['kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 2, 'nama' => 'RW 15 RT 02'], // tidak ada di workbook
         ],
         'import.sheet_kas' => ['PB 2017 updated'],
         'import.sheet_dilewati' => ['Resume', 'THR 21,22,23,24'], // THR tidak ada di workbook uji
@@ -56,7 +56,8 @@ it('perintah_import_pb_mengimpor_merekonsiliasi_dan_mencetak_ringkasan', functio
         ->expectsOutputToContain('rekonsiliasi')
         ->assertSuccessful();
 
-    expect(Wilayah::orderBy('rt')->pluck('nama')->all())->toBe(['RW 15 RT 01', 'RW 15 RT 02'])
+    expect(Anggota::pluck('kawasan')->unique()->values()->all())->toBe(['Duta Indah'])
+        ->and(Anggota::has('kepalaDari')->count())->toBe(2)
         ->and(TarifIuran::count())->toBeGreaterThan(0)
         ->and(KasKategori::where('nama', 'Lainnya')->exists())->toBeTrue() // kategori tetap ikut dibuat
         ->and(ImportIssue::where('jenis', 'sheet_tidak_dikenal')->pluck('sheet')->all())->toBe(['Sheet1'])
@@ -67,7 +68,7 @@ it('perintah_import_pb_mengimpor_merekonsiliasi_dan_mencetak_ringkasan', functio
 
 it('perintah_import_pb_dua_kali_tidak_menambah_apa_pun', function () {
     $this->artisan('import:pb', ['path' => $this->path])->assertSuccessful();
-    $jumlah = fn () => [Wilayah::count(), Anggota::count(), Pembayaran::count(), KasTransaksi::count(), ImportIssue::count()];
+    $jumlah = fn () => [KartuKeluarga::count(), Anggota::count(), Pembayaran::count(), KasTransaksi::count(), ImportIssue::count()];
     $sebelum = $jumlah();
 
     $this->artisan('import:pb', ['path' => $this->path])->assertSuccessful();
@@ -78,7 +79,7 @@ it('perintah_import_pb_dua_kali_tidak_menambah_apa_pun', function () {
 it('perintah_import_pb_gagal_rapi_bila_berkas_tidak_ada', function () {
     $this->artisan('import:pb', ['path' => '/tidak/ada.xlsx'])->assertFailed();
 
-    expect(Wilayah::count())->toBe(0);
+    expect(Anggota::count())->toBe(0);
 });
 
 it('sheet_dilewati_yang_ada_di_workbook_jadi_satu_isu_informasi', function () {
@@ -88,15 +89,4 @@ it('sheet_dilewati_yang_ada_di_workbook_jadi_satu_isu_informasi', function () {
     $isu = ImportIssue::where('jenis', 'sheet_dilewati')->get();
     expect($isu->pluck('sheet')->all())->toBe(['Resume'])
         ->and($isu[0]->pesan)->toContain('sheet_dilewati');
-});
-
-it('impor_ulang_setelah_wilayah_diganti_nama_tidak_membuat_wilayah_atau_anggota_baru', function () {
-    $this->artisan('import:pb', ['path' => $this->path])->assertSuccessful();
-    Wilayah::where('rt', '01')->update(['nama' => 'RT 01 Melati']);
-    $sebelum = [Wilayah::count(), Anggota::count(), Pembayaran::count()];
-
-    $this->artisan('import:pb', ['path' => $this->path])->assertSuccessful();
-
-    expect([Wilayah::count(), Anggota::count(), Pembayaran::count()])->toBe($sebelum)
-        ->and(Wilayah::where('rt', '01')->value('nama'))->toBe('RT 01 Melati');
 });

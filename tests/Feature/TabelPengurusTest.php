@@ -8,14 +8,26 @@ use App\Filament\Resources\PembayaranResource\Pages\ListPembayaran;
 use App\Filament\Resources\TagihanResource\Pages\ListTagihan;
 use App\Filament\Support\TabelPengurus;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\KasKategori;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
-use App\Models\Wilayah;
 use Filament\Support\Enums\Alignment;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+
+/** Insert massal n kepala KK (id anggota = id KK = $i), untuk uji jumlah query. */
+function isiKepalaMassal(int $dari, int $n, callable $kolom): void
+{
+    $ids = range($dari, $dari + $n - 1);
+    DB::table('kartu_keluarga')->insert(collect($ids)->map(fn ($i) => ['id' => $i, 'created_at' => now(), 'updated_at' => now()])->all());
+    DB::table('anggota')->insert(collect($ids)->map(fn ($i) => $kolom($i) + [
+        'id' => $i, 'kartu_keluarga_id' => $i, 'hubungan' => 'kepala', 'status_keanggotaan' => 'aktif', 'status_ekonomi' => 'biasa',
+        'created_at' => now(), 'updated_at' => now(),
+    ])->all());
+    DB::table('kartu_keluarga')->whereIn('id', $ids)->update(['kepala_id' => DB::raw('id')]);
+}
 
 function masukTabel(Peran $peran = Peran::Staff): User
 {
@@ -74,9 +86,8 @@ it('status tagihan di daftar tertulis Lunas Sebagian Belum lunas', function () {
 
 it('tabel anggota dapat dicari dengan nama, nomor WA berformat berbeda, dan alamat', function () {
     masukTabel();
-    $w = Wilayah::factory()->create();
-    $budi = Anggota::create(['nama' => 'Budi Santoso', 'wilayah_id' => $w->id, 'status' => StatusAnggota::Aktif, 'no_wa' => '+628123456789', 'alamat' => 'Jl. Kenanga 5']);
-    $sri = Anggota::create(['nama' => 'Sri Wahyuni', 'wilayah_id' => $w->id, 'status' => StatusAnggota::Aktif, 'no_wa' => '+628777000111', 'alamat' => 'Gang Mawar 9']);
+    $budi = KartuKeluarga::buatDengan(['nama' => 'Budi Santoso', 'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '+628123456789', 'alamat' => 'Jl. Kenanga 5']);
+    $sri = KartuKeluarga::buatDengan(['nama' => 'Sri Wahyuni', 'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '+628777000111', 'alamat' => 'Gang Mawar 9']);
 
     foreach (['Budi', '0812-3456-789', '+62 812 3456 789', '08123456789', '0812 3456 789', 'Kenanga'] as $kata) {
         Livewire::test(ListAnggotas::class)->searchTable($kata)
@@ -88,11 +99,7 @@ it('tabel anggota dapat dicari dengan nama, nomor WA berformat berbeda, dan alam
 // yang dijaga di sini hanya kolom/state yang menghitung per baris.
 it('tabel anggota 900 baris terbuka dengan jumlah query tetap', function () {
     masukTabel();
-    $w = Wilayah::factory()->count(5)->create();
-    $isi = fn (int $dari, int $n) => DB::table('anggota')->insert(collect(range($dari, $dari + $n - 1))->map(fn ($i) => [
-        'nama' => "Anggota {$i}", 'wilayah_id' => $w[$i % 5]->id, 'status' => 'aktif', 'status_ekonomi' => 'biasa',
-        'created_at' => now(), 'updated_at' => now(),
-    ])->all());
+    $isi = fn (int $dari, int $n) => isiKepalaMassal($dari, $n, fn ($i) => ['nama' => "Anggota {$i}", 'kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => $i % 5 + 1]);
 
     $isi(1, 5);
     $kecil = hitungQuery(ListAnggotas::class);
@@ -137,25 +144,24 @@ it('keadaan kosong menjelaskan langkah berikutnya dan menawarkan Tambah bila dii
 it('nama anggota 120 karakter dan emoji tidak memecah tabel', function () {
     masukTabel();
     $nama = mb_substr('Ñúñez 李小龍 Сергей 👵🏽 '.str_repeat('Sriwahyuningsih ', 10), 0, 120);
-    $a = Anggota::create(['nama' => $nama, 'wilayah_id' => Wilayah::factory()->create()->id, 'status' => StatusAnggota::Aktif]);
+    $a = KartuKeluarga::buatDengan(['nama' => $nama, 'status_keanggotaan' => StatusAnggota::Aktif]);
 
     Livewire::test(ListAnggotas::class)->assertCanSeeTableRecords([$a])
         ->assertSeeHtml('break-words'); // kolom nama membungkus kata panjang
 });
 
-it('filter tahun dan wilayah bertahan setelah pindah halaman', function () {
+it('filter tahun dan kawasan bertahan setelah pindah halaman', function () {
     masukTabel();
-    $w = Wilayah::factory()->create();
     foreach (range(1, 30) as $i) {
-        Anggota::create(['nama' => sprintf('Warga %02d', $i), 'wilayah_id' => $w->id, 'status' => StatusAnggota::Aktif, 'tahun_gabung' => 2020]);
+        KartuKeluarga::buatDengan(['nama' => sprintf('Warga %02d', $i), 'kawasan' => 'Sigma', 'status_keanggotaan' => StatusAnggota::Aktif, 'tahun_gabung' => 2020]);
     }
-    Anggota::create(['nama' => 'Luar', 'wilayah_id' => Wilayah::factory()->create()->id, 'status' => StatusAnggota::Aktif, 'tahun_gabung' => 2019]);
+    KartuKeluarga::buatDengan(['nama' => 'Luar', 'kawasan' => 'Cilepuk', 'status_keanggotaan' => StatusAnggota::Aktif, 'tahun_gabung' => 2020]);
 
     Livewire::test(ListAnggotas::class)
-        ->filterTable('wilayah_id', $w->id)
+        ->filterTable('kawasan', 'Sigma')
         ->filterTable('tahun_gabung', 2020)
         ->call('gotoPage', 2)
-        ->assertSet('tableFilters.wilayah_id.value', (string) $w->id)
+        ->assertSet('tableFilters.kawasan.value', 'Sigma')
         ->assertSet('tableFilters.tahun_gabung.value', '2020')
         ->assertCountTableRecords(30)
         ->assertSet('paginators.page', 2);
@@ -164,12 +170,8 @@ it('filter tahun dan wilayah bertahan setelah pindah halaman', function () {
 /** Isi n tagihan (satu anggota tiap baris) beserta satu pembayaran sebagian per tagihan, lewat insert massal. */
 function isiTagihanPembayaran(int $dari, int $n): void
 {
-    $w = Wilayah::query()->first() ?? Wilayah::factory()->create();
     $ids = range($dari, $dari + $n - 1);
-    DB::table('anggota')->insert(collect($ids)->map(fn ($i) => [
-        'id' => $i, 'nama' => "Warga {$i}", 'wilayah_id' => $w->id, 'status' => 'aktif', 'status_ekonomi' => 'biasa',
-        'created_at' => now(), 'updated_at' => now(),
-    ])->all());
+    isiKepalaMassal($dari, $n, fn ($i) => ['nama' => "Warga {$i}", 'kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 1]);
     DB::table('tagihan')->insert(collect($ids)->map(fn ($i) => [
         'id' => $i, 'anggota_id' => $i, 'tahun' => 2024, 'jumlah' => 125000, 'created_at' => now(), 'updated_at' => now(),
     ])->all());

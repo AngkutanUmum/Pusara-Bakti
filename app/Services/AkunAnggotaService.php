@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\StatusAkunAnggota;
-use App\Enums\StatusAnggota;
 use App\Exceptions\AkunAnggotaException;
 use App\Models\AkunAnggota;
 use App\Models\Anggota;
@@ -36,7 +35,7 @@ class AkunAnggotaService
         return $this->tanpaGalatUnik(self::PESAN_DAFTAR, fn () => DB::transaction(function () use ($no, $sandi) {
             $anggota = Anggota::where('no_wa', $no)->lockForUpdate()->first();
 
-            if (! $anggota || $anggota->status !== StatusAnggota::Aktif
+            if (! $anggota || ! $anggota->aktif()
                 || AkunAnggota::where('anggota_id', $anggota->id)->exists()) {
                 throw new AkunAnggotaException(self::PESAN_DAFTAR);
             }
@@ -60,7 +59,7 @@ class AkunAnggotaService
             if (! in_array($akun->status, [StatusAkunAnggota::Menunggu, StatusAkunAnggota::Ditolak, StatusAkunAnggota::Diblokir], true)) {
                 throw new AkunAnggotaException('Akun ini sudah aktif.');
             }
-            if ($akun->anggota()->first()?->status !== StatusAnggota::Aktif) {
+            if (! $akun->anggota()->first()?->aktif()) {
                 throw new AkunAnggotaException('Akun tidak bisa diaktifkan karena anggotanya tidak berstatus Aktif.');
             }
 
@@ -109,7 +108,7 @@ class AkunAnggotaService
                 ? 'Akun menunggu persetujuan pengurus.'
                 : 'Akun tidak dapat dipakai, hubungi pengurus.');
         }
-        if ($akun->anggota()->first()?->status !== StatusAnggota::Aktif) {
+        if (! $akun->anggota()->first()?->aktif()) {
             throw new AkunAnggotaException('Akun tidak dapat dipakai, hubungi pengurus.');
         }
 

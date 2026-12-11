@@ -3,10 +3,9 @@
 namespace App\Filament\Anggota\Pages;
 
 use App\Enums\StatusKasus;
+use App\Filament\Anggota\Resources\KasusSayaResource;
 use App\Filament\Anggota\Resources\TagihanSayaResource;
 use App\Models\Anggota;
-use App\Models\Kasus;
-use App\Models\Tagihan;
 use App\Support\Rupiah;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
@@ -28,20 +27,20 @@ class Profil extends Page
 
     public function getAnggota(): Anggota
     {
-        return Auth::guard('anggota')->user()->anggota()->with('wilayah')->firstOrFail();
+        return Auth::guard('anggota')->user()->anggota()->with('kartuKeluarga.kepala')->firstOrFail();
     }
 
     /** @return array{tahun:int, status:string} */
     public function getIuranTahunIni(): array
     {
         $tahun = (int) now()->year;
-        $t = Tagihan::where('anggota_id', $this->getAnggota()->id)->where('tahun', $tahun)->first();
+        $t = TagihanSayaResource::getEloquentQuery()->where('tahun', $tahun)->first();
 
         return ['tahun' => $tahun, 'status' => $t ? TagihanSayaResource::status($t).($t->lunas() ? '' : ' (sisa '.Rupiah::format($t->sisa()).')') : 'Belum ada tagihan'];
     }
 
     public function getKasusBerjalan(): int
     {
-        return Kasus::where('anggota_id', $this->getAnggota()->id)->where('status', '!=', StatusKasus::Ditutup->value)->count();
+        return KasusSayaResource::getEloquentQuery()->where('status', '!=', StatusKasus::Ditutup->value)->count();
     }
 }

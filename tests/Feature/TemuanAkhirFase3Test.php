@@ -5,7 +5,7 @@ use App\Enums\JenisMutasi;
 use App\Enums\JenisPersetujuan;
 use App\Enums\Peran;
 use App\Filament\Resources\AnggotaResource\Pages\EditAnggota;
-use App\Filament\Resources\AnggotaResource\RelationManagers\KeluargaRelationManager;
+use App\Filament\Resources\AnggotaResource\RelationManagers\SatuKkRelationManager;
 use App\Filament\Resources\KasTransaksiResource;
 use App\Filament\Resources\KasTransaksiResource\Pages\CreateKasTransaksi;
 use App\Filament\Resources\KasTransaksiResource\Pages\EditKasTransaksi;
@@ -22,7 +22,6 @@ use App\Models\KasKategori;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\KasusItem;
-use App\Models\Keluarga;
 use App\Models\MutasiStok;
 use App\Models\PemakaianAset;
 use App\Models\User;
@@ -55,7 +54,7 @@ function fa3KasusAnggota(array $o = []): Kasus
     $a = Anggota::factory()->create();
 
     return Kasus::create(kasusDasarFase3($o + [
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id,
+        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
         'uang_duka_nominal' => 1100000, 'biaya_non_anggota_nominal' => 0,
     ]));
 }
@@ -288,10 +287,10 @@ it('m2_gagal_tutup_setelah_item_tersimpan_memberi_tahu_item_sudah_tersimpan', fu
     fa3Masuk(Peran::Staff);
     $a = Anggota::factory()->create(['tahun_gabung' => 2010]);
     $k = Kasus::create(kasusDasarFase3([
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $a->wilayah_id,
+        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
         'uang_duka_nominal' => 1100000, 'biaya_non_anggota_nominal' => 0,
     ]));
-    Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Anak', 'hubungan' => 'anak']); // butuh penerus -> tutup gagal
+    Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']); // butuh penerus -> tutup gagal
     $aset = Aset::create(['nama' => 'Keranda', 'jumlah' => 5]);
     $i = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $aset->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 1]);
     app(KasusService::class)->berangkat($k);
@@ -308,10 +307,10 @@ it('m2_gagal_tutup_setelah_item_tersimpan_memberi_tahu_item_sudah_tersimpan', fu
 it('m3_daftar_keluarga_menampilkan_status', function () {
     fa3Masuk(Peran::AdminBendahara);
     $a = Anggota::factory()->create();
-    Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Hidup', 'hubungan' => 'anak']);
-    Keluarga::create(['anggota_id' => $a->id, 'nama' => 'Wafat', 'hubungan' => 'istri', 'status' => 'meninggal']);
+    Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Hidup']);
+    Anggota::factory()->tanggungan($a, 'istri')->create(['nama' => 'Wafat', 'tanggal_meninggal' => '2025-01-01']);
 
-    Livewire::test(KeluargaRelationManager::class, ['ownerRecord' => $a, 'pageClass' => EditAnggota::class])
+    Livewire::test(SatuKkRelationManager::class, ['ownerRecord' => $a, 'pageClass' => EditAnggota::class])
         ->assertTableColumnExists('status')
         ->assertSee('Meninggal')->assertSee('Aktif');
 });

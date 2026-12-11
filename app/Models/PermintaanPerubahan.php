@@ -33,9 +33,9 @@ class PermintaanPerubahan extends Model implements AuditableContract
         return $this->belongsTo(Anggota::class);
     }
 
-    public function keluarga(): BelongsTo
+    public function target(): BelongsTo
     {
-        return $this->belongsTo(Keluarga::class);
+        return $this->belongsTo(Anggota::class, 'target_anggota_id');
     }
 
     public function penangan(): BelongsTo

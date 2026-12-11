@@ -9,9 +9,9 @@ use App\Models\AkunAnggota;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
+use App\Models\KartuKeluarga;
 use App\Models\Kasus;
 use App\Models\User;
-use App\Models\Wilayah;
 use App\Services\PersetujuanService;
 use Database\Seeders\KasKategoriSeeder;
 use Database\Seeders\PengaturanSeeder;
@@ -73,15 +73,13 @@ beforeEach(function () {
         fn (string $g) => ! str_contains($g, "content: 'Hapus semua filter'"),
     ));
     $this->data = function (): array {
-        $w = Wilayah::factory()->create();
-        $a = Anggota::create(['nama' => 'Bu Uji', 'wilayah_id' => $w->id, 'status' => StatusAnggota::Aktif, 'no_wa' => '+628120000001', 'alamat' => 'Jl. Kenanga 7']);
+        $a = KartuKeluarga::buatDengan(['nama' => 'Bu Uji', 'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '+628120000001', 'alamat' => 'Jl. Kenanga 7']);
 
         return [
             '{anggota}' => $a->id,
-            '{kasus}' => Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'wilayah_id' => $w->id]))->id,
+            '{kasus}' => Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]))->id,
             '{aset}' => Aset::create(['nama' => 'Tenda', 'jumlah' => 5])->id,
             '{bahan}' => Bahan::create(['nama' => 'Kain kafan', 'satuan' => 'lembar', 'stok_minimum' => 2])->id,
-            '{wilayah}' => $w->id,
         ];
     };
 });
@@ -113,7 +111,7 @@ test('halaman Admin/Bendahara memenuhi aksesibilitas dasar', function (string $u
     '/admin/kasuses', '/admin/kasuses/create', '/admin/kasuses/{kasus}', '/admin/kasuses/{kasus}/edit', '/admin/rekap-kasus',
     '/admin/asets', '/admin/asets/{aset}/edit', '/admin/pemakaian-asets', '/admin/bahans', '/admin/bahans/{bahan}/edit',
     '/admin/mutasi-stoks', '/admin/perbaikans', '/admin/persetujuan', '/admin/pengaturan-persetujuan',
-    '/admin/wilayahs', '/admin/import-issues', '/admin/audits', '/admin/profile',
+    '/admin/import-issues', '/admin/audits', '/admin/profile',
 ]);
 
 test('halaman Pimpinan memenuhi aksesibilitas dasar', function (string $url) {
