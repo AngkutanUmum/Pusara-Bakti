@@ -10,6 +10,7 @@ enum JenisPersetujuan: string
     case Perbaikan = 'perbaikan';
     case SetoranYayasan = 'setoran_yayasan';
     case KoreksiKas = 'koreksi_kas';
+    case Pemutihan = 'pemutihan';
 
     public function label(): string
     {
@@ -20,12 +21,13 @@ enum JenisPersetujuan: string
             self::Perbaikan => 'Perbaikan',
             self::SetoranYayasan => 'Setoran Yayasan',
             self::KoreksiKas => 'Koreksi kas',
+            self::Pemutihan => 'Pemutihan tunggakan',
         };
     }
 
     /** Jenis yang selalu wajib persetujuan, apa pun pengaturannya. */
     public function selaluWajib(): bool
     {
-        return in_array($this, [self::UangDuka, self::Santunan], true);
+        return in_array($this, [self::UangDuka, self::Santunan, self::Pemutihan], true);
     }
 }

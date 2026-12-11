@@ -35,8 +35,8 @@ function disetujuiPst(JenisPersetujuan $jenis, int $jumlah, $subjek = null): Per
     return $p->fresh();
 }
 
-it('migrasi mengisi 6 pengaturan: wajib, batas 0', function () {
-    expect(Pengaturan::count())->toBe(6)
+it('migrasi mengisi 7 pengaturan (termasuk pemutihan): wajib, batas 0', function () {
+    expect(Pengaturan::count())->toBe(7)
         ->and(Pengaturan::where('wajib', false)->count())->toBe(0)
         ->and(Pengaturan::where('batas_nominal', '!=', 0)->count())->toBe(0);
 });
@@ -132,8 +132,7 @@ it('pakai menandai terpakai dan kedua kalinya gagal', function () {
     $hasil = DB::transaction(fn () => $this->svc->pakai(JenisPersetujuan::Pengadaan, 500, $p->id, $b));
 
     expect($hasil->id)->toBe($p->id)
-        ->and($p->fresh()->status)->toBe(StatusPersetujuan::Terpakai)
-        ->and($p->fresh()->terpakai_pada)->not->toBeNull();
+        ->and($p->fresh()->status)->toBe(StatusPersetujuan::Terpakai);
     expect(fn () => DB::transaction(fn () => $this->svc->pakai(JenisPersetujuan::Pengadaan, 500, $p->id, $b)))
         ->toThrow(PersetujuanDiperlukanException::class);
     expect(fn () => DB::transaction(fn () => $this->svc->pakai(JenisPersetujuan::Pengadaan, 500, null, $b)))
@@ -250,7 +249,7 @@ it('rollback transaksi pemanggil mengembalikan persetujuan ke disetujui', functi
         ->and($tertangkap?->getMessage())->toBe('penulisan kas gagal')
         ->and($dipakai?->id)->toBe($p->id)
         ->and($p->fresh()->status)->toBe(StatusPersetujuan::Disetujui)
-        ->and($p->fresh()->terpakai_pada)->toBeNull();
+        ->and($p->fresh()->status)->not->toBe(StatusPersetujuan::Terpakai);
 });
 
 it('pengaturan hanya bisa diubah Admin dan berlaku untuk pengajuan berikutnya', function () {

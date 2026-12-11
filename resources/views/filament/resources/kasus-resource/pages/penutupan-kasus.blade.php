@@ -68,23 +68,15 @@
             @empty
                 <p class="text-sm text-gray-500">Tidak ada tunggakan.</p>
             @endforelse
-            @php($opsi = $this->opsiKeputusan())
-            @if ($record->jenis_almarhum === \App\Enums\JenisAlmarhum::Keluarga)
-                @if ($tg['tagihan']->isNotEmpty())
-                    <p class="text-sm text-gray-500 mt-2">Tunggakan ini milik KK yang masih hidup. Ini hanya informasi, tidak perlu keputusan.</p>
-                @endif
-            @elseif (array_keys($opsi) !== [\App\Enums\KeputusanTunggakan::TidakAda->value])
-                <label class="block mt-3 text-sm">Keputusan tunggakan
-                    <x-filament::input.wrapper>
-                        <x-filament::input.select wire:model.live="data.keputusan_tunggakan">
-                            @foreach ($opsi as $nilai => $label)
-                                <option value="{{ $nilai }}">{{ $label }}</option>
-                            @endforeach
-                        </x-filament::input.select>
-                    </x-filament::input.wrapper>
-                </label>
+            @if ($tg['tagihan']->isNotEmpty())
+                <p class="text-sm text-gray-500 mt-2">Tunggakan ini tagihan KK; kasus tetap bisa ditutup.</p>
             @endif
-            <label class="block mt-3 text-sm">Catatan{{ ($data['keputusan_tunggakan'] ?? null) === \App\Enums\KeputusanTunggakan::DicatatManual->value ? ' (wajib: jelaskan cara penyelesaian tunggakan)' : '' }}
+            @if ($this->pemutihanMenunggu())
+                <x-filament::badge color="warning" class="mt-3">Pemutihan menunggu keputusan pimpinan</x-filament::badge>
+            @elseif ($this->bisaAjukanPemutihan())
+                <x-filament::button wire:click="ajukanPemutihan" color="warning" class="mt-3">Ajukan pemutihan</x-filament::button>
+            @endif
+            <label class="block mt-3 text-sm">Catatan penutupan
                 <x-filament::input.wrapper><x-filament::input type="text" wire:model="data.catatan" /></x-filament::input.wrapper>
             </label>
         </x-filament::section>

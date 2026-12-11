@@ -8,6 +8,7 @@ use App\Filament\Resources\KasusResource;
 use App\Filament\Resources\KasusResource\Widgets\StatusStepper;
 use App\Models\Kasus;
 use App\Services\KasusService;
+use App\Support\Rupiah;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -63,6 +64,28 @@ class ViewKasus extends ViewRecord
                 ->size('xl')
                 ->url(fn (Kasus $record) => KasusResource::getUrl('penutupan', ['record' => $record]))
                 ->visible(fn (Kasus $record) => (auth()->user()?->bisaUbah() ?? false) && $record->status !== StatusKasus::Ditutup),
+            Action::make('ajukanPemutihan')
+                ->label('Ajukan pemutihan')
+                ->icon('heroicon-o-document-check')
+                ->color('warning')
+                ->visible(function (Kasus $record) {
+                    $svc = app(KasusService::class);
+
+                    return (auth()->user()?->bisaUbah() ?? false) && $record->status_ekonomi === StatusEkonomi::TidakMampu
+                        && $svc->tunggakanAlmarhum($record)->isNotEmpty() && $svc->pemutihanMenunggu($record) === null;
+                })
+                ->requiresConfirmation()
+                ->modalDescription(fn (Kasus $record) => 'Ajukan pemutihan tunggakan almarhum sebesar '
+                    .Rupiah::format((int) app(KasusService::class)->tunggakanAlmarhum($record)->sum->sisa())
+                    .' ke pimpinan? Begitu disetujui, tagihan itu dianggap lunas.')
+                ->action(function (Kasus $record) {
+                    try {
+                        app(KasusService::class)->ajukanPemutihan($record, auth()->user());
+                        Notification::make()->success()->title('Pemutihan diajukan ke pimpinan')->send();
+                    } catch (ValidationException $e) {
+                        Notification::make()->danger()->title('Pemutihan tidak diajukan')->body(collect($e->errors())->flatten()->implode("\n"))->send();
+                    }
+                }),
             Action::make('koreksiStatusEkonomi')
                 ->label('Koreksi status ekonomi')
                 ->icon('heroicon-o-scale')

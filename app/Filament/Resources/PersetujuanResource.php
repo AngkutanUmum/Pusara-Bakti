@@ -108,7 +108,7 @@ class PersetujuanResource extends Resource
     {
         $s = $p->subjek;
         if ($s === null) {
-            return $p->kasus ? "Kasus {$p->kasus->nomor}" : '-';
+            return '-';
         }
 
         return match (true) {
@@ -121,7 +121,7 @@ class PersetujuanResource extends Resource
     /** Judul kartu Pimpinan dalam kata sehari-hari; nama almarhum dari kasus terkait bila ada (tanpa ubah skema). */
     public static function judulKartu(Persetujuan $p): string
     {
-        $kasus = $p->kasus ?? ($p->subjek instanceof Kasus ? $p->subjek : null);
+        $kasus = $p->subjek instanceof Kasus ? $p->subjek : null;
         $untuk = $kasus?->nama_almarhum ? 'keluarga almarhum '.$kasus->nama_almarhum : null;
 
         return match ($p->jenis) {
@@ -130,6 +130,7 @@ class PersetujuanResource extends Resource
             JenisPersetujuan::Pengadaan => 'Pembelian perlengkapan',
             JenisPersetujuan::Perbaikan => 'Biaya perbaikan',
             JenisPersetujuan::SetoranYayasan => 'Setoran ke Yayasan',
+            JenisPersetujuan::Pemutihan => 'Pemutihan tunggakan iuran almarhum '.($p->subjek?->nama ?? ''),
             JenisPersetujuan::KoreksiKas => match ($p->tindakan) {
                 'hapus' => 'Hapus catatan kas',
                 'ubah' => 'Ubah catatan kas',
@@ -187,7 +188,7 @@ class PersetujuanResource extends Resource
 
         return match ($p->status) {
             StatusPersetujuan::Menunggu => $p->diajukan_oleh === $u?->id,
-            StatusPersetujuan::Disetujui => ($u?->bisaKelolaKas() ?? false) && $p->terpakai_pada === null,
+            StatusPersetujuan::Disetujui => ($u?->bisaKelolaKas() ?? false),
             default => false,
         };
     }
@@ -198,7 +199,7 @@ class PersetujuanResource extends Resource
         return TabelPengurus::bawaan($table)
             ->persistFiltersInSession(fn () => ! self::pimpinan())
             ->persistSearchInSession(fn () => ! self::pimpinan())
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['subjek', 'kasus', 'pemohon', 'pemutus']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['subjek', 'pemohon', 'pemutus']))
             ->defaultSort('diajukan_pada', 'desc')
             ->columns([
                 TextColumn::make('jenis')->label('Jenis')->formatStateUsing(fn (JenisPersetujuan $state) => $state->label()),

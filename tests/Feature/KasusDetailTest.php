@@ -16,6 +16,7 @@ use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\KasusItem;
 use App\Models\PaketItem;
+use App\Models\Persetujuan;
 use App\Models\Tagihan;
 use App\Models\User;
 use App\Services\KasusService;
@@ -39,7 +40,7 @@ function masukDetailSebagai(Peran $peran): User
 function kasusDetailUji(array $o = [], ?Anggota $a = null): Kasus
 {
     $dasar = $a === null ? [] : [
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
+        'almarhum_id' => $a->id,
         'uang_duka_nominal' => 1100000, 'biaya_non_anggota_nominal' => 0,
     ];
 
@@ -201,7 +202,7 @@ it('tutup_menampilkan_pesan_prasyarat_yang_belum_terpenuhi', function () {
     [$k, $a] = kasusSiapTutupDetail();
     Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
 
-    // isian dikosongkan: tidak ada yang dicatat, keputusan tunggakan dan penerus kosong
+    // isian dikosongkan: tidak ada yang dicatat, penerus kosong
     Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
         ->set('data.aset', [])->set('data.bahan', [])
         ->call('tutup')
@@ -219,7 +220,6 @@ it('tutup_berhasil_menampilkan_bahan_menipis', function () {
     $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()]);
     // default: baik = jumlah_dibawa, terpakai = jumlah_dibawa
     $t->assertSet("data.aset.{$ia->id}.baik", 2)->assertSet("data.bahan.{$ib->id}.terpakai", 4)
-        ->set('data.keputusan_tunggakan', 'tidak_ada')
         ->call('tutup')
         ->assertSee('Bahan menipis')->assertSee('Sabun');
 
@@ -236,7 +236,6 @@ it('penerus_wajib_dipilih_untuk_kepala_kk_dengan_keluarga_hidup', function () {
 
     $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
         ->assertSee('Penerus KK')
-        ->set('data.keputusan_tunggakan', 'tidak_ada')
         ->call('tutup')->assertSee('Pilih penerus KK');
     expect($k->fresh()->status)->not->toBe(StatusKasus::Ditutup);
 
@@ -292,50 +291,45 @@ it('tutup_menampilkan_galat_item_dan_prasyarat_lain_sekaligus', function () {
         ->and($ib->fresh()->jumlah_terpakai)->toBe(4);
 });
 
-it('penutupan_kk_biasa_dengan_penerus_dan_tunggakan_hanya_menawarkan_dibebankan_penerus', function () {
+it('penutupan_kk_biasa_menampilkan_tunggakan_tanpa_tombol_pemutihan_dan_tetap_bisa_ditutup', function () {
     masukDetailSebagai(Peran::Staff);
     [$k, $a] = kasusSiapTutupDetail();
-    Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
+    $anak = Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025]);
 
-    $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
-        ->assertSee('Keputusan tunggakan')
-        ->assertSee('Dibebankan ke penerus')
-        ->assertDontSee('Diputihkan (tidak mampu)')
-        ->assertDontSee('Tetap tercatat belum lunas')
-        ->assertSet('data.keputusan_tunggakan', 'dibebankan_penerus');
-    expect(array_keys($t->instance()->opsiKeputusan()))->toBe(['dibebankan_penerus']);
+    Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
+        ->assertSee('2025: sisa Rp125.000')
+        ->assertDontSee('Ajukan pemutihan')
+        ->set('data.penerus_id', $anak->id)->call('tutup');
+    expect($k->fresh()->status)->toBe(StatusKasus::Ditutup)->and(Tagihan::first()->sisa())->toBe(125000);
 });
-
-it('penutupan_kk_tidak_mampu_menawarkan_pemutihan', function () {
+it('penutupan_kk_tidak_mampu_menawarkan_ajukan_pemutihan_ke_pimpinan', function () {
     masukDetailSebagai(Peran::Staff);
     [$k, $a] = kasusSiapTutupDetail();
     $k->update(['status_ekonomi' => 'tidak_mampu']);
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025]);
 
     $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
-        ->assertSee('Diputihkan (tidak mampu)')
-        ->assertSee('Tetap tercatat belum lunas (diselesaikan manual)')
-        ->assertDontSee('Dibebankan ke penerus');
-    expect(array_keys($t->instance()->opsiKeputusan()))->toBe(['dicatat_manual', 'diputihkan']);
+        ->assertSee('Ajukan pemutihan')
+        ->call('ajukanPemutihan')
+        ->assertSee('Pemutihan menunggu keputusan pimpinan')
+        ->assertDontSee('Ajukan pemutihan');
+    expect(Persetujuan::where('jenis', 'pemutihan')->sole()->jumlah)->toBe(125000);
 
-    $t->set('data.keputusan_tunggakan', 'diputihkan')->call('tutup');
+    $t->call('tutup');
     expect($k->fresh()->status)->toBe(StatusKasus::Ditutup)
-        ->and(Tagihan::first()->lunas())->toBeTrue();
+        ->and(Tagihan::first()->lunas())->toBeFalse(); // menunggu keputusan pimpinan
 });
-
-it('penutupan_kasus_keluarga_menampilkan_tunggakan_kk_tanpa_pilihan_keputusan', function () {
+it('penutupan_kasus_keluarga_menampilkan_tunggakan_kk_tanpa_pemutihan', function () {
     masukDetailSebagai(Peran::Staff);
     $a = Anggota::factory()->create(['tahun_gabung' => 2010]);
     $istri = Anggota::factory()->tanggungan($a, 'istri')->create(['nama' => 'Bu Siti']);
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025]);
-    $k = kasusDetailUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $istri->id, 'status_ekonomi' => 'tidak_mampu'], $a);
+    $k = kasusDetailUji(['almarhum_id' => $istri->id, 'status_ekonomi' => 'tidak_mampu'], $a);
 
     Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
         ->assertSee('2025: sisa Rp125.000')
-        ->assertDontSee('Keputusan tunggakan')
-        ->assertDontSee('Diputihkan (tidak mampu)')
-        ->assertSet('data.keputusan_tunggakan', 'tidak_ada')
+        ->assertDontSee('Ajukan pemutihan') // tunggakan milik kepala, bukan almarhum
         ->call('tutup');
     expect($k->fresh()->status)->toBe(StatusKasus::Ditutup)
         ->and(Tagihan::first()->sisa())->toBe(125000);

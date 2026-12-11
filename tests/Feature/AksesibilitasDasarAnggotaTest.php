@@ -75,7 +75,7 @@ test('halaman anggota memenuhi aksesibilitas dasar', function (string $url) {
     $ids = [
         'tagihan' => Tagihan::create(['anggota_id' => $a->id, 'tahun' => now()->year])->id,
         'keluarga' => Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak'])->id,
-        'kasus' => Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]))->id,
+        'kasus' => Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]))->id,
     ];
     $this->actingAs(AkunAnggota::create([
         'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
@@ -96,7 +96,7 @@ test('tingkat judul tidak melompat pada halaman kartu anggota', function (string
     ]);
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => now()->year]);
     Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
-    Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
+    Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]));
     $this->actingAs(AkunAnggota::create([
         'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
     ]), 'anggota');

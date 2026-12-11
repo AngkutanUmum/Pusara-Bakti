@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Enums\AkunKas;
-use App\Enums\JenisAlmarhum;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Filament\Concerns\MenuPengurus;
 use App\Filament\Concerns\TawarkanPersetujuan;
@@ -117,7 +116,7 @@ class KasTransaksiResource extends Resource
                 ->helperText('Uang duka kasus ini ditandai sudah dibayar, sama seperti tombol "Bayar uang duka" di halaman kasus.')
                 ->visible(fn (Get $get) => KasKategori::find($get('kas_kategori_id'))?->nama === 'Uang Duka')
                 ->hiddenOn('edit')
-                ->options(fn () => Kasus::where('jenis_almarhum', '!=', JenisAlmarhum::BukanAnggota->value)->where('uang_duka_nominal', '>', 0)
+                ->options(fn () => Kasus::whereNotNull('almarhum_id')->where('uang_duka_nominal', '>', 0)
                     ->uangDukaBelumDibayar()
                     ->orderByDesc('tanggal_lapor')->get()
                     ->mapWithKeys(fn (Kasus $k) => [$k->id => "{$k->nomor} — {$k->nama_almarhum} (".Rupiah::format((int) $k->uang_duka_nominal).')'])->all())

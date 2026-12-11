@@ -77,7 +77,7 @@ beforeEach(function () {
 
         return [
             '{anggota}' => $a->id,
-            '{kasus}' => Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]))->id,
+            '{kasus}' => Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]))->id,
             '{aset}' => Aset::create(['nama' => 'Tenda', 'jumlah' => 5])->id,
             '{bahan}' => Bahan::create(['nama' => 'Kain kafan', 'satuan' => 'lembar', 'stok_minimum' => 2])->id,
         ];

@@ -15,14 +15,12 @@ return new class extends Migration
             $t->string('status')->default('menunggu');
             $t->unsignedBigInteger('jumlah');
             $t->text('uraian');
-            $t->foreignId('kasus_id')->nullable()->constrained('kasus');
-            $t->nullableMorphs('subjek');
+            $t->nullableMorphs('subjek'); // mis. kasus, anggota (pemutihan), kas_transaksi
             $t->foreignId('diajukan_oleh')->constrained('users');
             $t->timestamp('diajukan_pada');
             $t->foreignId('diputuskan_oleh')->nullable()->constrained('users');
             $t->timestamp('diputuskan_pada')->nullable();
             $t->text('catatan_keputusan')->nullable();
-            $t->timestamp('terpakai_pada')->nullable();
             $t->timestamps();
 
             $t->index(['status', 'jenis']);
@@ -37,7 +35,7 @@ return new class extends Migration
         });
 
         // insertOrIgnore: tidak menimpa nilai yang sudah diubah admin.
-        foreach (['uang_duka', 'santunan', 'pengadaan', 'perbaikan', 'setoran_yayasan', 'koreksi_kas'] as $jenis) {
+        foreach (['uang_duka', 'santunan', 'pengadaan', 'perbaikan', 'setoran_yayasan', 'koreksi_kas', 'pemutihan'] as $jenis) {
             DB::table('pengaturan_persetujuan')->insertOrIgnore([
                 'jenis' => $jenis, 'wajib' => true, 'batas_nominal' => 0,
                 'created_at' => now(), 'updated_at' => now(),

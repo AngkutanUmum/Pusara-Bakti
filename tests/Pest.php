@@ -47,7 +47,6 @@ function kasusDasarFase3(array $o = []): array
 {
     return $o + [
         'nomor' => 'KS-2026-'.str_pad((string) (Kasus::withTrashed()->count() + 1), 3, '0', STR_PAD_LEFT),
-        'jenis_almarhum' => 'bukan_anggota',
         'nama_almarhum' => 'Almarhum Uji',
         'jenis_kelamin' => 'L',
         'tanggal_meninggal' => '2026-12-01',

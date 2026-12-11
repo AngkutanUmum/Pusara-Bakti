@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\AkunKas;
-use App\Enums\JenisAlmarhum;
 use App\Models\Anggota;
 use App\Models\KartuKeluarga;
 use App\Models\KasTransaksi;
@@ -68,10 +67,7 @@ class LaporanService
             ->whereDate('tanggal_lapor', '<=', $sampai->toDateString())
             ->get();
 
-        $perJenis = [];
-        foreach (JenisAlmarhum::cases() as $j) {
-            $perJenis[$j->value] = $kasus->where('jenis_almarhum', $j)->count();
-        }
+        $perJenis = ['anggota' => $kasus->whereNotNull('almarhum_id')->count(), 'bukan_anggota' => $kasus->whereNull('almarhum_id')->count()];
         $perWilayah = $kasus->countBy(fn (Kasus $k) => ($w = Anggota::formatWilayah($k->kawasan, $k->rw, $k->rt)) !== '-' ? $w : 'Tanpa wilayah')->all();
         ksort($perWilayah);
         // "Tanpa wilayah" selalu di akhir.

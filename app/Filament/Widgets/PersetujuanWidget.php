@@ -31,7 +31,7 @@ class PersetujuanWidget extends Widget implements HasActions, HasForms
 
     protected function getViewData(): array
     {
-        $q = Persetujuan::with(['subjek', 'kasus', 'pemohon']);
+        $q = Persetujuan::with(['subjek', 'pemohon']);
         $pimpinan = $this->pimpinan();
         $q = $pimpinan
             ? $q->where('status', StatusPersetujuan::Menunggu->value)->orderBy('diajukan_pada')

@@ -31,19 +31,19 @@ function kasusRekapUji(array $o = []): Kasus
 
 it('rekap_menghitung_kasus_per_jenis_almarhum', function () {
     $a = Anggota::factory()->create();
-    kasusRekapUji(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]);
-    kasusRekapUji(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => Anggota::factory()->create()->id]);
-    kasusRekapUji(['jenis_almarhum' => 'bukan_anggota']);
+    kasusRekapUji(['almarhum_id' => $a->id]);
+    kasusRekapUji(['almarhum_id' => Anggota::factory()->create()->id]);
+    kasusRekapUji([]);
     kasusRekapUji(['tanggal_lapor' => '2026-11-30']); // di luar periode
     kasusRekapUji()->delete(); // terhapus-lunak tidak dihitung
 
-    expect(rekapDesember()['jumlah_per_jenis'])->toBe(['anggota_utama' => 2, 'keluarga' => 0, 'bukan_anggota' => 1]);
+    expect(rekapDesember()['jumlah_per_jenis'])->toBe(['anggota' => 2, 'bukan_anggota' => 1]);
 });
 
 it('rekap_menjumlah_uang_duka_santunan_biaya_lapangan_dan_penerimaan', function () {
     $svc = app(KasusBiayaService::class);
     $a = Anggota::factory()->create();
-    $k = kasusRekapUji(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'uang_duka_nominal' => 1100000, 'status_ekonomi' => 'tidak_mampu', 'santunan_nominal' => 500000]);
+    $k = kasusRekapUji(['almarhum_id' => $a->id, 'uang_duka_nominal' => 1100000, 'status_ekonomi' => 'tidak_mampu', 'santunan_nominal' => 500000]);
     setujuiBayarKasusUji($k);
     $svc->bayarUangDuka($k, Carbon::parse('2026-12-02'), AkunKas::Bsi);
     $svc->bayarSantunan($k, Carbon::parse('2026-12-02'), AkunKas::Bsi);
@@ -51,15 +51,15 @@ it('rekap_menjumlah_uang_duka_santunan_biaya_lapangan_dan_penerimaan', function 
     $svc->catatBiayaLapangan($k, 'Bensin', 50000, Carbon::parse('2026-12-03'), AkunKas::Tunai);
     $svc->catatBiayaLapangan($k, 'TPU', 999, Carbon::parse('2026-11-30'), AkunKas::Tunai); // di luar periode
 
-    $b = kasusRekapUji(['jenis_almarhum' => 'bukan_anggota']);
+    $b = kasusRekapUji([]);
     $svc->terimaBiayaNonAnggota($b, 1500000, Carbon::parse('2026-12-04'), AkunKas::Bsi);
 
     // kas terhapus-lunak dan kasus terhapus-lunak tidak dihitung
-    $k2 = kasusRekapUji(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000]);
+    $k2 = kasusRekapUji(['almarhum_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000]);
     setujuiBayarKasusUji($k2);
     $svc->bayarUangDuka($k2, Carbon::parse('2026-12-05'), AkunKas::Bsi);
     $k2->kasTransaksi()->first()->delete();
-    $k3 = kasusRekapUji(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000]);
+    $k3 = kasusRekapUji(['almarhum_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000]);
     setujuiBayarKasusUji($k3);
     $svc->bayarUangDuka($k3, Carbon::parse('2026-12-05'), AkunKas::Bsi);
     $k3->delete();
@@ -83,7 +83,7 @@ it('rekap_per_wilayah', function () {
 
 it('rekap_periode_kosong_menghasilkan_nol_tanpa_error', function () {
     expect(rekapDesember())->toBe([
-        'jumlah_per_jenis' => ['anggota_utama' => 0, 'keluarga' => 0, 'bukan_anggota' => 0],
+        'jumlah_per_jenis' => ['anggota' => 0, 'bukan_anggota' => 0],
         'per_wilayah' => [],
         'uang_duka' => 0,
         'santunan' => 0,

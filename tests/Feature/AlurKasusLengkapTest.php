@@ -2,7 +2,6 @@
 
 use App\Enums\AkunKas;
 use App\Enums\JenisMutasi;
-use App\Enums\KeputusanTunggakan;
 use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
 use App\Enums\StatusPerbaikan;
@@ -44,7 +43,7 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
     $anak = Anggota::factory()->tanggungan($anggota, 'anak')->create(['nama' => 'Anak Sari']);
 
     $kasus = app(KasusService::class)->buat([
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $anggota->id, 'jenis_kelamin' => 'P',
+        'almarhum_id' => $anggota->id, 'jenis_kelamin' => 'P',
         'tanggal_meninggal' => '2026-12-03', 'tanggal_lapor' => '2026-12-03',
         'pelapor_nama' => 'Anak Sari', 'pelapor_kontak' => '0800', 'lokasi_wafat' => 'rumah',
         'lokasi_pemandian' => 'rumah_duka', 'makam_jenis' => 'tpu_rekanan', 'lokasi_makam' => 'TPU Rekanan',
@@ -83,7 +82,7 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
             $svc->catatBahanTerpakai($item, $terpakai[$item->bahan_id] ?? 0);
         }
     }
-    $svc->tutup($kasus, KeputusanTunggakan::TidakAda, null, $anak);
+    $svc->tutup($kasus, null, $anak);
 
     expect($kafan->stok())->toBe(30 - 4)
         ->and($sabun->stok())->toBe(10 - 1)
@@ -103,7 +102,7 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
     expect($r['pengeluaran'])->toMatchArray(['Uang Duka' => 1100000, 'Santunan Tidak Mampu' => 500000, 'TPU' => 300000, 'Bensin' => 75000]);
 
     $rekap = $laporan->rekapKasus(Carbon::parse('2026-12-01'), Carbon::parse('2026-12-31'));
-    expect($rekap['jumlah_per_jenis']['anggota_utama'])->toBe(1)
+    expect($rekap['jumlah_per_jenis']['anggota'])->toBe(1)
         ->and($rekap['uang_duka'])->toBe(1100000)
         ->and($rekap['santunan'])->toBe(500000)
         ->and($rekap['biaya_lapangan'])->toBe(375000);

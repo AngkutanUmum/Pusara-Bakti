@@ -39,7 +39,7 @@ function dataKasusAnggotaBiayaUji(Anggota $a, array $o = []): array
     $w = $a->wilayah_id;
 
     return $o + [
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
+        'almarhum_id' => $a->id,
         'jenis_kelamin' => 'L', 'tanggal_meninggal' => '2026-12-01', 'tanggal_lapor' => '2026-12-01',
         'pelapor_nama' => 'P', 'pelapor_kontak' => '0800', 'lokasi_wafat' => 'rumah',
         'lokasi_pemandian' => 'rumah_duka', 'makam_jenis' => 'tpu_rekanan', 'lokasi_makam' => 'TPU',
@@ -73,7 +73,7 @@ it('bayarUangDuka_bukan_anggota_ditolak', function () {
 });
 
 it('bayarUangDuka_nominal_nol_ditolak', function () {
-    $k = kasusBiayaUji(['jenis_almarhum' => 'anggota_utama', 'uang_duka_nominal' => 0]);
+    $k = kasusBiayaUji(['almarhum_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 0]);
     expect(fn () => svcBiaya()->bayarUangDuka($k, today(), AkunKas::Tunai))->toThrow(ValidationException::class);
 });
 

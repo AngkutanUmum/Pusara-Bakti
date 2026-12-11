@@ -63,7 +63,7 @@ test('beranda memakai istilah dari berkas bahasa', function () {
 
 test('ada tepat satu tombol utama pada beranda', function () {
     $a = ($this->kk)('081200000001');
-    Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
+    Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]));
     ($this->masuk)($a);
 
     $html = $this->get('/anggota')->assertOk()->assertSee('Ajukan perubahan data')->getContent();
@@ -82,7 +82,7 @@ test('anggota tanpa kasus tidak menampilkan kartu layanan', function () {
     ($this->masuk)($a);
     $this->get('/anggota')->assertOk()->assertDontSee('Layanan berjalan');
 
-    $k = Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
+    $k = Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]));
     $this->get('/anggota')->assertSee('Layanan berjalan')->assertSee($k->nomor);
 });
 
@@ -116,7 +116,7 @@ test('KeluargaSaya hanya memuat keluarga KK sendiri', function () {
 test('halaman tagihan dan layanan memakai kartu di layar kecil', function () {
     $a = ($this->kk)('081200000001');
     Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun]);
-    $k = Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
+    $k = Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]));
     ($this->masuk)($a);
 
     $this->get('/anggota/tagihan')->assertOk()->assertSee('data-kartu-tagihan', false)->assertSee('data-ikon-status="belum"', false);

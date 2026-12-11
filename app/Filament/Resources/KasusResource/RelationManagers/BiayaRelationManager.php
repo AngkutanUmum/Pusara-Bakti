@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\KasusResource\RelationManagers;
 
 use App\Enums\AkunKas;
-use App\Enums\JenisAlmarhum;
 use App\Enums\StatusEkonomi;
 use App\Filament\Resources\KasusResource;
 use App\Filament\Support\FormPengurus;
@@ -114,7 +113,7 @@ class BiayaRelationManager extends RelationManager
             ])
             ->headerActions(array_map(FormPengurus::labelLangkah(...), [
                 Action::make('bayarUangDuka')->label('Bayar uang duka')->icon('heroicon-o-banknotes')->color('primary')->size('lg')
-                    ->visible(fn () => $this->admin() && $this->kasus()->jenis_almarhum !== JenisAlmarhum::BukanAnggota
+                    ->visible(fn () => $this->admin() && ! $this->kasus()->bukanAnggota()
                         && (int) $this->kasus()->uang_duka_nominal > 0 && ! $this->kasus()->uangDukaDibayar())
                     ->modalHeading(fn () => 'Bayar uang duka '.Rupiah::format((int) $this->kasus()->uang_duka_nominal))
                     ->steps($this->langkah('bayarUangDuka', $this->bidangBayar()))
@@ -122,7 +121,7 @@ class BiayaRelationManager extends RelationManager
                         fn () => $svc()->bayarUangDuka($this->kasus(), Carbon::parse($data['tanggal']), AkunKas::from($data['akun']), bukti: $data['bukti'] ?? null))),
 
                 Action::make('ubahUangDuka')->label('Ubah nominal uang duka')->icon('heroicon-o-pencil-square')->color('gray')
-                    ->visible(fn () => $this->admin() && $this->kasus()->jenis_almarhum !== JenisAlmarhum::BukanAnggota && ! $this->kasus()->uangDukaDibayar())
+                    ->visible(fn () => $this->admin() && ! $this->kasus()->bukanAnggota() && ! $this->kasus()->uangDukaDibayar())
                     ->form([FormPengurus::rupiah('uang_duka_nominal')->label('Nominal uang duka')->required()])
                     ->fillForm(fn () => ['uang_duka_nominal' => $this->kasus()->uang_duka_nominal])
                     ->action(function (array $data) use ($svc) {
@@ -150,7 +149,7 @@ class BiayaRelationManager extends RelationManager
                         fn () => $svc()->bayarSantunan($this->kasus(), Carbon::parse($data['tanggal']), AkunKas::from($data['akun']), bukti: $data['bukti'] ?? null))),
 
                 Action::make('terimaPembayaran')->label('Terima pembayaran')->icon('heroicon-o-arrow-down-tray')->color('success')->size('lg')
-                    ->visible(fn () => $this->admin() && $this->kasus()->jenis_almarhum === JenisAlmarhum::BukanAnggota
+                    ->visible(fn () => $this->admin() && $this->kasus()->bukanAnggota()
                         && $this->kasus()->biayaNonAnggotaTerbayar() < (int) $this->kasus()->biaya_non_anggota_nominal)
                     ->modalHeading(fn () => 'Terima pembayaran (sisa '.Rupiah::format(max(0, (int) $this->kasus()->biaya_non_anggota_nominal - $this->kasus()->biayaNonAnggotaTerbayar())).')')
                     ->steps($this->langkah('terimaPembayaran', array_merge([FormPengurus::rupiah('jumlah')->label('Jumlah')->required()], $this->bidangBayar())))

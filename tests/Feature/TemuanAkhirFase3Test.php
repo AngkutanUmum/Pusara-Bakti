@@ -54,7 +54,7 @@ function fa3KasusAnggota(array $o = []): Kasus
     $a = Anggota::factory()->create();
 
     return Kasus::create(kasusDasarFase3($o + [
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
+        'almarhum_id' => $a->id,
         'uang_duka_nominal' => 1100000, 'biaya_non_anggota_nominal' => 0,
     ]));
 }
@@ -287,7 +287,7 @@ it('m2_gagal_tutup_setelah_item_tersimpan_memberi_tahu_item_sudah_tersimpan', fu
     fa3Masuk(Peran::Staff);
     $a = Anggota::factory()->create(['tahun_gabung' => 2010]);
     $k = Kasus::create(kasusDasarFase3([
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
+        'almarhum_id' => $a->id,
         'uang_duka_nominal' => 1100000, 'biaya_non_anggota_nominal' => 0,
     ]));
     Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']); // butuh penerus -> tutup gagal

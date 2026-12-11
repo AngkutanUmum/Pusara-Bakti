@@ -2,9 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\JenisAlmarhum;
 use App\Enums\JenisKelamin;
-use App\Enums\KeputusanTunggakan;
 use App\Enums\LokasiPemandian;
 use App\Enums\LokasiWafat;
 use App\Enums\MakamJenis;
@@ -15,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use OwenIt\Auditing\Auditable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
@@ -29,7 +28,6 @@ class Kasus extends Model implements AuditableContract
     protected function casts(): array
     {
         return [
-            'jenis_almarhum' => JenisAlmarhum::class,
             'jenis_kelamin' => JenisKelamin::class,
             'tanggal_meninggal' => 'date',
             'tanggal_lapor' => 'date',
@@ -42,16 +40,28 @@ class Kasus extends Model implements AuditableContract
             'makam_jenis' => MakamJenis::class,
             'jadwal_pemakaman' => 'datetime',
             'status' => StatusKasus::class,
-            'waktu_dimakamkan' => 'datetime',
-            'ditutup_pada' => 'datetime',
             'status_ekonomi' => StatusEkonomi::class,
-            'keputusan_tunggakan' => KeputusanTunggakan::class,
         ];
     }
 
-    public function anggota(): BelongsTo
+    public function almarhum(): BelongsTo
     {
-        return $this->belongsTo(Anggota::class);
+        return $this->belongsTo(Anggota::class, 'almarhum_id');
+    }
+
+    public function bukanAnggota(): bool
+    {
+        return $this->almarhum_id === null;
+    }
+
+    /** Waktu kasus masuk status itu; satu-satunya sumber waktu status adalah kasus_status_log. */
+    public function waktuStatus(StatusKasus $status): ?Carbon
+    {
+        $log = $this->relationLoaded('statusLog')
+            ? $this->statusLog->where('status', $status)->sortByDesc('waktu')->first()
+            : $this->statusLog()->where('status', $status->value)->latest('waktu')->first();
+
+        return $log?->waktu;
     }
 
     public function labelWilayah(): string
@@ -72,6 +82,23 @@ class Kasus extends Model implements AuditableContract
     public function kasTransaksi(): HasMany
     {
         return $this->hasMany(KasTransaksi::class);
+    }
+
+    /**
+     * Nominal yang DITETAPKAN di kasus dibanding yang TERJADI di kas (kas ber-kasus_id, terhapus tidak dihitung).
+     *
+     * @return array<string, array{ditetapkan:int, terjadi:int, selisih:int}>
+     */
+    public function nominalVsKas(): array
+    {
+        $baris = $this->bukanAnggota()
+            ? ['Biaya pemakaman bukan anggota' => [(int) $this->biaya_non_anggota_nominal, $this->biayaNonAnggotaTerbayar()]]
+            : [
+                'Uang duka' => [(int) $this->uang_duka_nominal, (int) $this->kasBerkategori('Uang Duka')->sum('keluar')],
+                'Santunan' => [(int) $this->santunan_nominal, (int) $this->kasBerkategori('Santunan Tidak Mampu')->sum('keluar')],
+            ];
+
+        return array_map(fn (array $b) => ['ditetapkan' => $b[0], 'terjadi' => $b[1], 'selisih' => $b[0] - $b[1]], $baris);
     }
 
     public function uangDukaDibayar(): bool

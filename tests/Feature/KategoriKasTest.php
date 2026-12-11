@@ -59,7 +59,7 @@ it('form_kas_bisa_membuat_kategori_baru', function () {
 it('uang_duka_dari_form_kas_membayar_kasus_yang_dipilih', function () {
     test()->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
     $k = Kasus::create(kasusDasarFase3([
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000,
+        'almarhum_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000,
     ]));
     setujuiBayarKasusUji($k);
 
@@ -112,7 +112,7 @@ it('form_kas_menolak_kategori_baru_yang_sudah_ada_dalam_ejaan_lain', function (s
 it('uang_keluar_terkunci_dan_tautan_sukses_ke_kasus_saat_bayar_uang_duka_dari_form_kas', function () {
     test()->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
     $k = Kasus::create(kasusDasarFase3([
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000,
+        'almarhum_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000,
     ]));
     setujuiBayarKasusUji($k);
 
@@ -160,8 +160,7 @@ it('saran_kategori_biaya_lapangan_tanpa_kategori_masuk_dan_jalur_khusus', functi
 });
 
 it('daftar_kasus_belum_dibayar_uang_dukanya_sama_dengan_status_kasus', function () {
-    $buat = fn () => Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama',
-        'anggota_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000]));
+    $buat = fn () => Kasus::create(kasusDasarFase3(['almarhum_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000]));
     $dibayar = $buat();
     $belum = $buat();
     setujuiBayarKasusUji($dibayar);

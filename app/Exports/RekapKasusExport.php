@@ -8,7 +8,7 @@ use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 
 class RekapKasusExport implements FromArray, ShouldAutoSize
 {
-    public const JENIS = ['anggota_utama' => 'Anggota utama', 'keluarga' => 'Keluarga anggota', 'bukan_anggota' => 'Bukan anggota'];
+    public const JENIS = ['anggota' => 'Anggota', 'bukan_anggota' => 'Bukan anggota'];
 
     /** @param array<string, mixed> $rekap hasil LaporanService::rekapKasus */
     public function __construct(

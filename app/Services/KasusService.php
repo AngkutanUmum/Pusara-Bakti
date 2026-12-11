@@ -2,15 +2,15 @@
 
 namespace App\Services;
 
-use App\Enums\JenisAlmarhum;
 use App\Enums\JenisKelamin;
 use App\Enums\JenisMutasi;
-use App\Enums\KeputusanTunggakan;
+use App\Enums\JenisPersetujuan;
 use App\Enums\LokasiPemandian;
 use App\Enums\MakamJenis;
 use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
 use App\Enums\StatusPerbaikan;
+use App\Enums\StatusPersetujuan;
 use App\Enums\SumberItem;
 use App\Enums\TahapItem;
 use App\Models\Anggota;
@@ -22,7 +22,9 @@ use App\Models\PaketItem;
 use App\Models\PemakaianAset;
 use App\Models\Pengaturan;
 use App\Models\Perbaikan;
+use App\Models\Persetujuan;
 use App\Models\Tagihan;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -37,46 +39,40 @@ class KasusService
     public function buat(array $data): Kasus
     {
         // Kolom yang dihitung sistem tidak boleh diisi dari luar.
-        unset($data['nomor'], $data['status'], $data['status_ekonomi'], $data['uang_duka_nominal'], $data['biaya_non_anggota_nominal']);
-
-        $jenis = JenisAlmarhum::tryFrom($data['jenis_almarhum'] ?? '')
-            ?? throw ValidationException::withMessages(['jenis_almarhum' => 'Jenis almarhum tidak valid.']);
+        unset($data['nomor'], $data['status'], $data['status_ekonomi'], $data['uang_duka_nominal'], $data['biaya_non_anggota_nominal'], $data['jenis_almarhum']);
         $data['tanggal_lapor'] = Carbon::parse($data['tanggal_lapor'] ?? today())->toDateString();
 
         $this->validasiDasar($data);
 
-        return DB::transaction(function () use ($data, $jenis) {
+        // Almarhum anggota = almarhum_id terisi; kosong = bukan anggota (nama diisi manual).
+        if (blank($data['almarhum_id'] ?? null) && blank($data['nama_almarhum'] ?? null)) {
+            throw ValidationException::withMessages(['nama_almarhum' => 'Nama almarhum wajib diisi untuk bukan anggota.']);
+        }
+
+        return DB::transaction(function () use ($data) {
             $anggota = null;
-            if ($jenis !== JenisAlmarhum::BukanAnggota) {
-                $anggota = Anggota::with('kartuKeluarga.kepala')->lockForUpdate()->find($data['anggota_id'] ?? null)
-                    ?? throw ValidationException::withMessages(['anggota_id' => 'Anggota wajib dipilih.']);
+            if (filled($data['almarhum_id'] ?? null)) {
+                $anggota = Anggota::with('kartuKeluarga.kepala')->lockForUpdate()->find($data['almarhum_id'])
+                    ?? throw ValidationException::withMessages(['almarhum_id' => 'Anggota tidak ditemukan.']);
                 if ($anggota->meninggal()) {
-                    throw ValidationException::withMessages(['anggota_id' => 'Anggota ini sudah tercatat meninggal.']);
+                    throw ValidationException::withMessages(['almarhum_id' => 'Anggota ini sudah tercatat meninggal.']);
                 }
-                if ($anggota->isKepala() !== ($jenis === JenisAlmarhum::AnggotaUtama)) {
-                    throw ValidationException::withMessages(['anggota_id' => $anggota->isKepala()
-                        ? 'Anggota ini kepala KK; pilih jenis "Anggota utama".'
-                        : 'Anggota ini bukan kepala KK; pilih jenis "Anggota keluarga".']);
+                if ($ada = Kasus::where('almarhum_id', $anggota->id)->first()) {
+                    throw ValidationException::withMessages(['almarhum_id' => "Almarhum ini sudah punya kasus {$ada->nomor}."]);
                 }
                 $data['nama_almarhum'] = filled($data['nama_almarhum'] ?? null) ? $data['nama_almarhum'] : $anggota->nama;
                 // Snapshot alamat saat wafat; kolom kosong milik tanggungan diambil dari kepala.
                 $data = array_merge($data, $anggota->lokasi());
-                $duplikat = Kasus::where('anggota_id', $anggota->id);
-                $kolom = 'anggota_id';
             } else {
-                $data['anggota_id'] = null;
-            }
-
-            if (isset($duplikat) && ($ada = $duplikat->first())) {
-                throw ValidationException::withMessages([$kolom => "Almarhum ini sudah punya kasus {$ada->nomor}."]);
+                $data['almarhum_id'] = null;
             }
 
             $data['nomor'] = $this->nomorBerikut((int) substr($data['tanggal_lapor'], 0, 4));
             $data['status'] = StatusKasus::Dilaporkan;
             // Status ekonomi yang berlaku = milik kepala KK saat ini.
             $data['status_ekonomi'] = $anggota?->kartuKeluarga->kepala->status_ekonomi ?? StatusEkonomi::Biasa;
-            $data['uang_duka_nominal'] = $jenis === JenisAlmarhum::BukanAnggota ? 0 : $this->nominalUangDuka($data['makam_jenis']);
-            $data['biaya_non_anggota_nominal'] = $jenis === JenisAlmarhum::BukanAnggota ? Pengaturan::nilai('biaya_non_anggota') : 0;
+            $data['uang_duka_nominal'] = $anggota === null ? 0 : $this->nominalUangDuka($data['makam_jenis']);
+            $data['biaya_non_anggota_nominal'] = $anggota === null ? Pengaturan::nilai('biaya_non_anggota') : 0;
 
             $kasus = Kasus::create($data);
             $kasus->statusLog()->create(['status' => StatusKasus::Dilaporkan, 'waktu' => now(), 'user_id' => Auth::id()]);
@@ -95,7 +91,7 @@ class KasusService
 
             // Kolom yang dikelola sistem tidak diubah lewat sini.
             unset($data['nomor'], $data['status'], $data['status_ekonomi'], $data['uang_duka_nominal'], $data['biaya_non_anggota_nominal'],
-                $data['jenis_almarhum'], $data['anggota_id']);
+                $data['jenis_almarhum'], $data['almarhum_id']);
 
             if (array_key_exists('jenis_kelamin', $data) && blank($data['jenis_kelamin'])) {
                 throw ValidationException::withMessages(['jenis_kelamin' => 'Jenis kelamin wajib diisi.']);
@@ -105,7 +101,7 @@ class KasusService
             }
 
             $kasus->fill($data);
-            if ($kasus->isDirty('makam_jenis') && $kasus->jenis_almarhum !== JenisAlmarhum::BukanAnggota && ! $kasus->uangDukaDibayar()) {
+            if ($kasus->isDirty('makam_jenis') && ! $kasus->bukanAnggota() && ! $kasus->uangDukaDibayar()) {
                 $kasus->uang_duka_nominal = $this->nominalUangDuka($kasus->makam_jenis->value);
             }
             $kasus->save();
@@ -158,9 +154,6 @@ class KasusService
             }
 
             $kasus->status = $baru;
-            if ($baru === StatusKasus::Dimakamkan && $kasus->waktu_dimakamkan === null) {
-                $kasus->waktu_dimakamkan = now();
-            }
             $kasus->save();
             $kasus->statusLog()->create(['status' => $baru, 'waktu' => now(), 'user_id' => Auth::id(), 'catatan' => $catatan]);
 
@@ -433,13 +426,56 @@ class KasusService
      */
     public function tunggakan(Kasus $k): array
     {
-        if ($k->jenis_almarhum === JenisAlmarhum::BukanAnggota || $k->anggota_id === null) {
+        if ($k->bukanAnggota()) {
             return ['tagihan' => collect(), 'berpotensi_hilang_hak' => false];
         }
 
         // Hak layanan bergantung pada iuran seluruh KK: tampilkan tunggakan semua orang di KK almarhum.
         return $this->hitungTunggakan($k, Tagihan::denganTerbayar()->with('anggota')
-            ->where('kartu_keluarga_id', $k->anggota?->kartu_keluarga_id)->orderBy('tahun')->get());
+            ->where('kartu_keluarga_id', $k->almarhum?->kartu_keluarga_id)->orderBy('tahun')->get());
+    }
+
+    /** Tagihan almarhum sendiri yang belum lunas (yang bisa diputihkan). */
+    public function tunggakanAlmarhum(Kasus $k): Collection
+    {
+        return $k->bukanAnggota() ? collect()
+            : Tagihan::denganTerbayar()->where('anggota_id', $k->almarhum_id)->orderBy('tahun')->get()->filter(fn (Tagihan $t) => $t->sisa() > 0)->values();
+    }
+
+    /** Pemutihan yang menunggu keputusan pimpinan untuk almarhum kasus ini, bila ada. */
+    public function pemutihanMenunggu(Kasus $k): ?Persetujuan
+    {
+        return $k->bukanAnggota() ? null : Persetujuan::where('jenis', JenisPersetujuan::Pemutihan->value)
+            ->where('status', StatusPersetujuan::Menunggu->value)
+            ->where('subjek_type', (new Anggota)->getMorphClass())->where('subjek_id', $k->almarhum_id)->first();
+    }
+
+    /**
+     * Ajukan pemutihan tunggakan almarhum (keputusan pengguna 2026-12-11): hanya almarhum anggota berstatus tidak mampu
+     * yang masih menunggak; jumlah = total sisa saat diajukan; subjek = anggota almarhum. Diterapkan otomatis saat
+     * pimpinan menyetujui (PersetujuanService::setujui).
+     */
+    public function ajukanPemutihan(Kasus $k, User $oleh): Persetujuan
+    {
+        return DB::transaction(function () use ($k, $oleh) {
+            $k = Kasus::lockForUpdate()->findOrFail($k->id);
+            if ($k->bukanAnggota()) {
+                throw ValidationException::withMessages(['pemutihan' => 'Pemutihan hanya untuk almarhum anggota.']);
+            }
+            if ($k->status_ekonomi !== StatusEkonomi::TidakMampu) {
+                throw ValidationException::withMessages(['pemutihan' => 'Pemutihan hanya untuk almarhum berstatus tidak mampu.']);
+            }
+            $sisa = (int) $this->tunggakanAlmarhum($k)->sum(fn (Tagihan $t) => $t->sisa());
+            if ($sisa === 0) {
+                throw ValidationException::withMessages(['pemutihan' => 'Almarhum tidak punya tunggakan.']);
+            }
+            if ($this->pemutihanMenunggu($k)) {
+                throw ValidationException::withMessages(['pemutihan' => 'Pemutihan untuk almarhum ini sudah diajukan dan menunggu keputusan pimpinan.']);
+            }
+
+            return app(PersetujuanService::class)->ajukan(JenisPersetujuan::Pemutihan, $sisa,
+                "Pemutihan tunggakan iuran almarhum {$k->nama_almarhum} (kasus {$k->nomor})", $oleh, $k->almarhum);
+        });
     }
 
     /**
@@ -447,23 +483,21 @@ class KasusService
      * dilaporkan sekaligus dalam satu ValidationException), lalu almarhum dicatat meninggal, kepala KK pindah ke penerus
      * bila ada, dan kasus ditandai ditutup. Kegagalan di mana pun membatalkan semuanya.
      */
-    public function tutup(Kasus $k, KeputusanTunggakan $keputusan, ?string $catatan = null, ?Anggota $penerus = null): Kasus
+    public function tutup(Kasus $k, ?string $catatan = null, ?Anggota $penerus = null): Kasus
     {
-        return DB::transaction(function () use ($k, $keputusan, $catatan, $penerus) {
+        return DB::transaction(function () use ($k, $catatan, $penerus) {
             // Aturan snapshot (MySQL REPEATABLE READ): kunci kasus lebih dulu, lalu semua baris yang ikut
-            // diputuskan (item, anggota satu KK, tagihan) dengan pembacaan mengunci, baru pembacaan biasa.
+            // diputuskan (item, anggota satu KK) dengan pembacaan mengunci, baru pembacaan biasa.
             $kasus = Kasus::lockForUpdate()->findOrFail($k->id);
             $this->pastikanTerbuka($kasus);
             $items = $kasus->items()->lockForUpdate()->get();
 
             $anggota = null;
             $satuKk = collect();
-            $tagihan = collect();
-            if ($kasus->jenis_almarhum !== JenisAlmarhum::BukanAnggota && $kasus->anggota_id !== null) {
-                $anggota = Anggota::lockForUpdate()->findOrFail($kasus->anggota_id);
+            if (! $kasus->bukanAnggota()) {
+                $anggota = Anggota::lockForUpdate()->findOrFail($kasus->almarhum_id);
                 $satuKk = Anggota::where('kartu_keluarga_id', $anggota->kartu_keluarga_id)->whereKeyNot($anggota->id)
                     ->orderBy('id')->lockForUpdate()->get();
-                $tagihan = Tagihan::where('anggota_id', $anggota->id)->orderBy('tahun')->lockForUpdate()->get();
             }
 
             $galat = [];
@@ -481,12 +515,12 @@ class KasusService
 
             // Anggota KK yang hidup dan tidak punya kasus terbuka (R9): yang punya kasus terbuka tidak bisa jadi
             // penerus dan tidak memaksa penerus.
-            $adaKasusTerbuka = Kasus::whereIn('anggota_id', $satuKk->pluck('id'))
+            $adaKasusTerbuka = Kasus::whereIn('almarhum_id', $satuKk->pluck('id'))
                 ->where('status', '!=', StatusKasus::Ditutup->value)
                 ->whereKeyNot($kasus->id)
-                ->pluck('anggota_id')->all();
+                ->pluck('almarhum_id')->all();
             $hidup = $satuKk->filter(fn (Anggota $a) => ! $a->meninggal() && ! in_array($a->id, $adaKasusTerbuka, true));
-            $butuhPenerus = $kasus->jenis_almarhum === JenisAlmarhum::AnggotaUtama && $anggota?->isKepala() && $hidup->isNotEmpty();
+            $butuhPenerus = (bool) $anggota?->isKepala() && $hidup->isNotEmpty();
             $barisPenerus = null;
             if ($butuhPenerus && $penerus === null) {
                 $galat['penerus'] = 'Almarhum adalah kepala KK dan keluarganya masih ada. Pilih penerus KK.';
@@ -499,19 +533,6 @@ class KasusService
                 $galat['penerus'] = 'Penerus KK hanya dipilih untuk almarhum kepala KK yang masih punya keluarga hidup.';
             }
 
-            $belumLunas = $this->hitungTunggakan($kasus, $tagihan)['tagihan'];
-            $opsi = $this->opsiKeputusan($kasus, $belumLunas->isNotEmpty(), $butuhPenerus);
-            if (! in_array($keputusan, $opsi, true)) {
-                $pilihan = implode(' atau ', array_map(fn (KeputusanTunggakan $o) => '"'.$o->label().'"', $opsi));
-                $galat['keputusan_tunggakan'] = match (true) {
-                    $keputusan === KeputusanTunggakan::Diputihkan && $kasus->status_ekonomi !== StatusEkonomi::TidakMampu => "Pemutihan hanya untuk almarhum berstatus tidak mampu. Pilih {$pilihan}.",
-                    $keputusan === KeputusanTunggakan::TidakAda => "Almarhum masih punya tunggakan; pilih {$pilihan}.",
-                    default => "Keputusan tunggakan \"{$keputusan->label()}\" tidak berlaku untuk kasus ini; pilih {$pilihan}.",
-                };
-            } elseif ($keputusan === KeputusanTunggakan::DicatatManual && trim((string) $catatan) === '') {
-                $galat['catatan_tunggakan'] = 'Tunggakan masih tercatat belum lunas. Tulis di catatan bagaimana tunggakan ini akan diselesaikan.';
-            }
-
             if ($galat !== []) {
                 throw ValidationException::withMessages($galat);
             }
@@ -521,25 +542,12 @@ class KasusService
                 $anggota->save();
             }
 
-            if ($kasus->jenis_almarhum === JenisAlmarhum::AnggotaUtama) {
-                if ($barisPenerus !== null) {
-                    $this->jadikanKepala($anggota, $barisPenerus);
-                }
-
-                // Dibebankan penerus: tagihan almarhum tetap tagihan KK, yang kini ditagihkan ke kepala baru (tidak dipindah).
-                // Pemutihan: tagihan almarhum dianggap lunas tanpa uang masuk. Persetujuan pimpinan menyusul (tahap 3).
-                if ($keputusan === KeputusanTunggakan::Diputihkan) {
-                    foreach ($belumLunas as $t) {
-                        $t->diputihkan_pada = now();
-                        $t->save();
-                    }
-                }
+            // Tunggakan almarhum tetap tagihan KK (ditagihkan ke kepala, baru bila ada penerus); pemutihan lewat persetujuan.
+            if ($barisPenerus !== null) {
+                $this->jadikanKepala($anggota, $barisPenerus);
             }
 
             $kasus->status = StatusKasus::Ditutup;
-            $kasus->ditutup_pada = now();
-            $kasus->keputusan_tunggakan = $keputusan;
-            $kasus->catatan_tunggakan = $catatan;
             $kasus->save();
             $kasus->statusLog()->create(['status' => StatusKasus::Ditutup, 'waktu' => now(), 'user_id' => Auth::id(), 'catatan' => $catatan]);
 
@@ -562,26 +570,6 @@ class KasusService
         $penerus->save();
 
         $lama->kartuKeluarga()->update(['kepala_id' => $penerus->id]);
-    }
-
-    /**
-     * Keputusan tunggakan yang boleh dipilih saat penutupan. Kasus keluarga dan bukan anggota: tidak perlu keputusan
-     * (tunggakan kasus keluarga milik KK yang masih hidup). Kepala KK menunggak: dibebankan ke penerus bila ada keluarga
-     * hidup, selain itu tetap tercatat (diselesaikan manual); pemutihan hanya bila kasus berstatus tidak mampu.
-     *
-     * @return list<KeputusanTunggakan>
-     */
-    public function opsiKeputusan(Kasus $k, bool $adaTunggakan, bool $butuhPenerus): array
-    {
-        if ($k->jenis_almarhum !== JenisAlmarhum::AnggotaUtama || ! $adaTunggakan) {
-            return [KeputusanTunggakan::TidakAda];
-        }
-        $opsi = [$butuhPenerus ? KeputusanTunggakan::DibebankanPenerus : KeputusanTunggakan::DicatatManual];
-        if ($k->status_ekonomi === StatusEkonomi::TidakMampu) {
-            $opsi[] = KeputusanTunggakan::Diputihkan;
-        }
-
-        return $opsi;
     }
 
     /** @return array{tagihan: Collection, berpotensi_hilang_hak: bool} */

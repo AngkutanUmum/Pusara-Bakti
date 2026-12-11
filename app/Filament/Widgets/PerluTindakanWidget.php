@@ -43,7 +43,7 @@ class PerluTindakanWidget extends Widget implements HasActions, HasForms
     protected function getViewData(): array
     {
         if ($this->pimpinan()) {
-            return ['pimpinan' => true, 'tugas' => [], 'antrean' => Persetujuan::with(['subjek', 'kasus', 'pemohon'])
+            return ['pimpinan' => true, 'tugas' => [], 'antrean' => Persetujuan::with(['subjek', 'pemohon'])
                 ->where('status', StatusPersetujuan::Menunggu->value)->orderBy('diajukan_pada')->get()
                 ->map(fn (Persetujuan $p) => ['p' => $p, 'untuk' => PersetujuanResource::subjekLabel($p)])];
         }

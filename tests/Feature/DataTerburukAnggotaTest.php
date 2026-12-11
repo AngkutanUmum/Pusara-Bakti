@@ -27,7 +27,7 @@ beforeEach(function () {
                     kasIuranUji(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'jumlah' => 250000]);
                 }
             }
-            Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
+            Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]));
         }
         $this->actingAs(AkunAnggota::create([
             'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,

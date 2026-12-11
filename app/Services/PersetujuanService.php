@@ -7,9 +7,9 @@ use App\Enums\Peran;
 use App\Enums\StatusPersetujuan;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Exceptions\PersetujuanException as Galat;
-use App\Models\Kasus;
 use App\Models\PengaturanPersetujuan;
 use App\Models\Persetujuan;
+use App\Models\Tagihan;
 use App\Models\User;
 use App\Support\Rupiah;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +36,7 @@ class PersetujuanService
         return $atur === null || ($atur->wajib && $jumlah > $atur->batas_nominal);
     }
 
-    public function ajukan(JenisPersetujuan $jenis, int $jumlah, string $uraian, User $oleh, ?Model $subjek = null, ?int $kasusId = null, ?string $tindakan = null): Persetujuan
+    public function ajukan(JenisPersetujuan $jenis, int $jumlah, string $uraian, User $oleh, ?Model $subjek = null, ?string $tindakan = null): Persetujuan
     {
         if ($jumlah <= 0) {
             throw new Galat('Jumlah harus lebih dari 0.');
@@ -50,7 +50,6 @@ class PersetujuanService
             'status' => StatusPersetujuan::Menunggu,
             'jumlah' => $jumlah,
             'uraian' => trim($uraian),
-            'kasus_id' => $kasusId ?? ($subjek instanceof Kasus ? $subjek->id : null),
             'subjek_type' => $subjek?->getMorphClass(),
             'subjek_id' => $subjek?->getKey(),
             'tindakan' => $jenis === JenisPersetujuan::KoreksiKas ? $tindakan : null,
@@ -64,13 +63,31 @@ class PersetujuanService
         $this->pastikanPimpinan($pimpinan);
 
         DB::transaction(function () use ($p, $pimpinan, $catatan) {
-            $this->kunci($p, StatusPersetujuan::Menunggu, 'Pengajuan ini sudah diputuskan atau dibatalkan.')->update([
+            $p = $this->kunci($p, StatusPersetujuan::Menunggu, 'Pengajuan ini sudah diputuskan atau dibatalkan.');
+            $p->update([
                 'status' => StatusPersetujuan::Disetujui,
                 'diputuskan_oleh' => $pimpinan->id,
                 'diputuskan_pada' => now(),
                 'catatan_keputusan' => filled($catatan) ? trim($catatan) : null,
             ]);
+            if ($p->jenis === JenisPersetujuan::Pemutihan) {
+                $this->terapkanPemutihan($p);
+            }
         });
+    }
+
+    /**
+     * Pemutihan diterapkan begitu disetujui (keputusan pengguna 2026-12-11): tagihan almarhum (subjek) yang masih bersisa
+     * saat ini dianggap lunas tanpa uang masuk; yang sudah dibayar setelah pengajuan tidak ikut. Persetujuan jadi terpakai.
+     */
+    private function terapkanPemutihan(Persetujuan $p): void
+    {
+        $tagihan = Tagihan::denganTerbayar()->where('anggota_id', $p->subjek_id)->lockForUpdate()->get()
+            ->filter(fn (Tagihan $t) => $t->sisa() > 0);
+        foreach ($tagihan as $t) {
+            $t->update(['diputihkan_pada' => now(), 'diputihkan_persetujuan_id' => $p->id]);
+        }
+        $p->update(['status' => StatusPersetujuan::Terpakai]);
     }
 
     public function tolak(Persetujuan $p, User $pimpinan, string $catatan): void
@@ -98,7 +115,7 @@ class PersetujuanService
 
             $boleh = match ($p->status) {
                 StatusPersetujuan::Menunggu => $p->diajukan_oleh === $oleh->id,
-                StatusPersetujuan::Disetujui => $oleh->bisaKelolaKas() && $p->terpakai_pada === null,
+                StatusPersetujuan::Disetujui => $oleh->bisaKelolaKas(),
                 default => throw new Galat('Pengajuan berstatus '.$p->status->label().' tidak dapat dibatalkan.'),
             };
             if (! $boleh) {
@@ -168,7 +185,7 @@ class PersetujuanService
                 ?? throw $gagal("Transaksi {$jenis->label()} sebesar {$rp($jumlah)} perlu persetujuan Pimpinan. Ajukan persetujuan dulu.");
         }
 
-        $p->update(['status' => StatusPersetujuan::Terpakai, 'terpakai_pada' => now()]);
+        $p->update(['status' => StatusPersetujuan::Terpakai]);
 
         return $p;
     }

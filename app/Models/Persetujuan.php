@@ -26,18 +26,12 @@ class Persetujuan extends Model implements AuditableContract
             'jumlah' => 'integer',
             'diajukan_pada' => 'datetime',
             'diputuskan_pada' => 'datetime',
-            'terpakai_pada' => 'datetime',
         ];
     }
 
     public function subjek(): MorphTo
     {
         return $this->morphTo();
-    }
-
-    public function kasus(): BelongsTo
-    {
-        return $this->belongsTo(Kasus::class);
     }
 
     public function pemohon(): BelongsTo

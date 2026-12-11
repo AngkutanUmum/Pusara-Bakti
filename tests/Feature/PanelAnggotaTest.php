@@ -44,7 +44,7 @@ function akunPanel(Anggota $a, array $attr = []): AkunAnggota
 function kasusPanel(Anggota $a, array $o = []): Kasus
 {
     return Kasus::create(kasusDasarFase3($o + [
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id, 'nama_almarhum' => $a->nama,
+        'almarhum_id' => $a->id, 'nama_almarhum' => $a->nama,
     ]));
 }
 
@@ -262,7 +262,7 @@ it('anggota bukan kepala melihat tagihan, kasus, dan isi KK sendiri, bukan KK la
     $lain = kkPanel('081200000002');
     $tKk = Tagihan::create(['anggota_id' => $kepala->id, 'tahun' => 2025]);
     $tLain = Tagihan::create(['anggota_id' => $lain->id, 'tahun' => 2025]);
-    $kKk = kasusPanel($anak, ['jenis_almarhum' => 'keluarga']);
+    $kKk = kasusPanel($anak);
     $kLain = kasusPanel($lain);
     $this->actingAs(akunPanel($istri), 'anggota');
 

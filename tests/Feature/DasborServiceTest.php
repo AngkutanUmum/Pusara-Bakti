@@ -193,7 +193,7 @@ it('asetPerbaikan merangkum rusak, dipinjam, dan perbaikan', function () {
 });
 
 it('duka merangkum kasus berjalan, 30 hari, dan uang yang belum dibayar', function () {
-    Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'uang_duka_nominal' => 1100000, 'tanggal_lapor' => now()->toDateString()]));
+    Kasus::create(kasusDasarFase3(['almarhum_id' => Anggota::factory()->create()->id, 'uang_duka_nominal' => 1100000, 'tanggal_lapor' => now()->toDateString()]));
     Kasus::create(kasusDasarFase3(['status' => 'ditutup', 'tanggal_lapor' => now()->subDays(60)->toDateString(), 'uang_duka_nominal' => 0]));
     Kasus::create(kasusDasarFase3(['status_ekonomi' => 'tidak_mampu', 'santunan_nominal' => 500000, 'tanggal_lapor' => now()->subDays(5)->toDateString()]));
 

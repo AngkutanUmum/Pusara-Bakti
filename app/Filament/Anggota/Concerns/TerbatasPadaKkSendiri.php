@@ -3,6 +3,7 @@
 namespace App\Filament\Anggota\Concerns;
 
 use App\Models\Anggota;
+use App\Models\Kasus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +24,10 @@ trait TerbatasPadaKkSendiri
             return parent::getEloquentQuery()->where($model->qualifyColumn('kartu_keluarga_id'), $kkId);
         }
 
-        return parent::getEloquentQuery()->whereIn($model->qualifyColumn('anggota_id'), Anggota::select('id')->where('kartu_keluarga_id', $kkId));
+        // Kasus menunjuk orangnya lewat almarhum_id; yang lain lewat anggota_id.
+        $kolom = $model instanceof Kasus ? 'almarhum_id' : 'anggota_id';
+
+        return parent::getEloquentQuery()->whereIn($model->qualifyColumn($kolom), Anggota::select('id')->where('kartu_keluarga_id', $kkId));
     }
 
     public static function can(string $action, ?Model $record = null): bool

@@ -3,7 +3,6 @@
 use App\Enums\AkunKas;
 use App\Enums\JenisMutasi;
 use App\Enums\JenisPersetujuan;
-use App\Enums\KeputusanTunggakan;
 use App\Enums\Peran;
 use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
@@ -53,7 +52,7 @@ function pnpKasus(StatusEkonomi $se = StatusEkonomi::Biasa): Kasus
 {
     $a = Anggota::factory()->create(['status_ekonomi' => $se, 'tahun_gabung' => 2010]);
     $k = app(KasusService::class)->buat([
-        'jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id,
+        'almarhum_id' => $a->id,
         'jenis_kelamin' => 'L', 'tanggal_meninggal' => '2026-12-01', 'tanggal_lapor' => '2026-12-01',
         'pelapor_nama' => 'P', 'pelapor_kontak' => '0800', 'lokasi_wafat' => 'rumah',
         'lokasi_pemandian' => 'rumah_duka', 'makam_jenis' => 'tpu_rekanan', 'lokasi_makam' => 'TPU',
@@ -138,8 +137,7 @@ it('bayar uang duka berhasil dengan persetujuan disetujui lalu persetujuan terpa
     $kas = app(KasusBiayaService::class)->bayarUangDuka($k, pnpTgl(), AkunKas::Bsi);
 
     expect($kas->keluar)->toBe(1100000)
-        ->and($p->fresh()->status)->toBe(StatusPersetujuan::Terpakai)
-        ->and($p->fresh()->terpakai_pada)->not->toBeNull();
+        ->and($p->fresh()->status)->toBe(StatusPersetujuan::Terpakai);
 });
 
 it('bayar uang duka dengan id persetujuan eksplisit dan jumlah tidak boleh melebihi yang disetujui', function () {
@@ -317,7 +315,7 @@ it('kas gagal ditulis maka persetujuan tetap disetujui', function () {
     expect($tertangkap?->getMessage())->toBe('penulisan kas gagal')
         ->and($tertangkap)->not->toBeInstanceOf(PersetujuanDiperlukanException::class)
         ->and($p->fresh()->status)->toBe(StatusPersetujuan::Disetujui)
-        ->and($p->fresh()->terpakai_pada)->toBeNull()
+        ->and($p->fresh()->status)->not->toBe(StatusPersetujuan::Terpakai)
         ->and(KasTransaksi::count())->toBe(0);
 });
 
@@ -412,7 +410,7 @@ it('status kasus, paket, dan tutup tetap jalan tanpa persetujuan', function () {
     $svc->ubahStatus($k, StatusKasus::Pengurusan);
     $svc->siapkanPaket($k);
     $svc->ubahStatus($k, StatusKasus::Dimakamkan);
-    $svc->tutup($k->fresh(), KeputusanTunggakan::TidakAda, 'Tanpa tunggakan');
+    $svc->tutup($k->fresh(), 'Tanpa tunggakan');
 
     expect($k->fresh()->status)->toBe(StatusKasus::Ditutup)
         ->and($k->fresh()->uangDukaDibayar())->toBeFalse()
@@ -458,7 +456,6 @@ it('komponen Ajukan persetujuan membuat pengajuan dengan subjek yang sama dan ti
     expect($p->status)->toBe(StatusPersetujuan::Menunggu)
         ->and($p->jenis)->toBe(JenisPersetujuan::UangDuka)
         ->and($p->jumlah)->toBe(1100000)
-        ->and($p->kasus_id)->toBe($k->id)
         ->and($p->subjek->is($k))->toBeTrue()
         ->and($p->diajukan_oleh)->toBe($staff->id);
 });

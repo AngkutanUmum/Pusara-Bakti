@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\AkunKas;
-use App\Enums\JenisAlmarhum;
 use App\Enums\JenisKas;
 use App\Enums\StatusEkonomi;
 use App\Models\KasKategori;
@@ -33,8 +32,8 @@ class KasusBiayaService
     {
         return DB::transaction(function () use ($k, $tanggal, $akun, $persetujuanId, $bukti) {
             $k = Kasus::lockForUpdate()->findOrFail($k->id);
-            if ($k->jenis_almarhum === JenisAlmarhum::BukanAnggota) {
-                throw ValidationException::withMessages(['jenis_almarhum' => 'Almarhum bukan anggota tidak mendapat uang duka.']);
+            if ($k->bukanAnggota()) {
+                throw ValidationException::withMessages(['almarhum_id' => 'Almarhum bukan anggota tidak mendapat uang duka.']);
             }
             if ((int) $k->uang_duka_nominal <= 0) {
                 throw ValidationException::withMessages(['uang_duka_nominal' => 'Nominal uang duka harus lebih dari 0.']);
@@ -52,8 +51,8 @@ class KasusBiayaService
     {
         return DB::transaction(function () use ($k, $nominal) {
             $k = Kasus::lockForUpdate()->findOrFail($k->id);
-            if ($k->jenis_almarhum === JenisAlmarhum::BukanAnggota) {
-                throw ValidationException::withMessages(['jenis_almarhum' => 'Almarhum bukan anggota tidak mendapat uang duka.']);
+            if ($k->bukanAnggota()) {
+                throw ValidationException::withMessages(['almarhum_id' => 'Almarhum bukan anggota tidak mendapat uang duka.']);
             }
             if ($nominal <= 0) {
                 throw ValidationException::withMessages(['uang_duka_nominal' => 'Nominal uang duka harus lebih dari 0.']);
@@ -114,8 +113,8 @@ class KasusBiayaService
     {
         return DB::transaction(function () use ($k, $jumlah, $tanggal, $akun, $bukti) {
             $k = Kasus::lockForUpdate()->findOrFail($k->id);
-            if ($k->jenis_almarhum !== JenisAlmarhum::BukanAnggota) {
-                throw ValidationException::withMessages(['jenis_almarhum' => 'Biaya pemakaman hanya untuk almarhum bukan anggota.']);
+            if (! $k->bukanAnggota()) {
+                throw ValidationException::withMessages(['almarhum_id' => 'Biaya pemakaman hanya untuk almarhum bukan anggota.']);
             }
             if ($jumlah <= 0) {
                 throw ValidationException::withMessages(['jumlah' => 'Jumlah harus lebih dari 0.']);

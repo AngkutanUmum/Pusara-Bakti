@@ -2,14 +2,14 @@
 
 namespace App\Filament\Resources\KasusResource\Pages;
 
-use App\Enums\JenisAlmarhum;
-use App\Enums\KeputusanTunggakan;
+use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
 use App\Filament\Resources\KasusResource;
 use App\Models\Anggota;
 use App\Models\Bahan;
 use App\Models\Kasus;
 use App\Services\KasusService;
+use App\Support\Rupiah;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
@@ -26,7 +26,7 @@ class PenutupanKasus extends Page
 
     protected static ?string $title = 'Penutupan kasus';
 
-    /** @var array{aset: array, bahan: array, keputusan_tunggakan: string, catatan: ?string, penerus_id: ?int} */
+    /** @var array{aset: array, bahan: array, catatan: ?string, penerus_id: ?int} */
     public array $data = [];
 
     /** @var array<int, string> */
@@ -42,7 +42,7 @@ class PenutupanKasus extends Page
         $this->record = $this->resolveRecord($record);
         abort_unless(auth()->user()?->bisaUbah(), 403);
 
-        $this->data = ['aset' => [], 'bahan' => [], 'keputusan_tunggakan' => array_key_first($this->opsiKeputusan()), 'catatan' => null, 'penerus_id' => null];
+        $this->data = ['aset' => [], 'bahan' => [], 'catatan' => null, 'penerus_id' => null];
         foreach ($this->record->items()->where('jumlah_dibawa', '>', 0)->get() as $i) {
             if ($i->jenis === 'aset' && $i->jumlah_baik === null) {
                 $this->data['aset'][$i->id] = ['baik' => $i->jumlah_dibawa, 'rusak' => 0, 'hilang' => 0];
@@ -73,22 +73,40 @@ class PenutupanKasus extends Page
         return app(KasusService::class)->tunggakan($this->record);
     }
 
-    /** Keputusan tunggakan yang berlaku untuk kasus ini (nilai => label), aturan dari service. */
-    public function opsiKeputusan(): array
+    /** Tombol "Ajukan pemutihan": almarhum tidak mampu yang masih menunggak dan belum ada pengajuan menunggu. */
+    public function bisaAjukanPemutihan(): bool
     {
-        $opsi = app(KasusService::class)->opsiKeputusan($this->record, $this->tunggakan()['tagihan']->isNotEmpty(), $this->calonPenerus() !== []);
+        $svc = app(KasusService::class);
 
-        return collect($opsi)->mapWithKeys(fn (KeputusanTunggakan $o) => [$o->value => $o->label()])->all();
+        return $this->record->status_ekonomi === StatusEkonomi::TidakMampu
+            && $svc->tunggakanAlmarhum($this->record)->isNotEmpty() && $svc->pemutihanMenunggu($this->record) === null;
+    }
+
+    public function pemutihanMenunggu(): bool
+    {
+        return app(KasusService::class)->pemutihanMenunggu($this->record) !== null;
+    }
+
+    public function ajukanPemutihan(): void
+    {
+        abort_unless(auth()->user()?->bisaUbah(), 403);
+        try {
+            $p = app(KasusService::class)->ajukanPemutihan($this->record, auth()->user());
+            Notification::make()->success()->title('Pemutihan diajukan ke pimpinan')
+                ->body('Sebesar '.Rupiah::format($p->jumlah).'. Diterapkan otomatis begitu disetujui. Penutupan kasus tidak perlu menunggu.')->send();
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title('Pemutihan tidak diajukan')->body(collect($e->errors())->flatten()->implode("\n"))->send();
+        }
     }
 
     /** Aturan sama dengan service: hanya kepala KK; anggota KK lain yang hidup tanpa kasus terbuka. */
     public function calonPenerus(): array
     {
-        if ($this->record->jenis_almarhum !== JenisAlmarhum::AnggotaUtama || $this->record->anggota_id === null) {
+        $almarhum = $this->record->almarhum;
+        if ($almarhum === null || ! $almarhum->isKepala()) {
             return [];
         }
-        $terbuka = Kasus::whereNotNull('anggota_id')->where('status', '!=', StatusKasus::Ditutup->value)->whereKeyNot($this->record->id)->pluck('anggota_id');
-        $almarhum = $this->record->anggota;
+        $terbuka = Kasus::whereNotNull('almarhum_id')->where('status', '!=', StatusKasus::Ditutup->value)->whereKeyNot($this->record->id)->pluck('almarhum_id');
 
         return Anggota::where('kartu_keluarga_id', $almarhum->kartu_keluarga_id)->whereKeyNot($almarhum->id)
             ->whereNull('tanggal_meninggal')
@@ -121,7 +139,7 @@ class PenutupanKasus extends Page
         }
         try {
             $penerus = filled($this->data['penerus_id'] ?? null) ? Anggota::find($this->data['penerus_id']) : null;
-            $svc->tutup($this->record, KeputusanTunggakan::tryFrom((string) ($this->data['keputusan_tunggakan'] ?? '')) ?? KeputusanTunggakan::TidakAda, $this->data['catatan'] ?: null, $penerus);
+            $svc->tutup($this->record, $this->data['catatan'] ?: null, $penerus);
         } catch (ValidationException $e) {
             $this->galat = array_values(array_unique(array_merge($this->galat, collect($e->errors())->flatten()->all())));
         } catch (LogicException $e) {

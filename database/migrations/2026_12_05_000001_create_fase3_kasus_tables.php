@@ -18,8 +18,7 @@ return new class extends Migration
         Schema::create('kasus', function (Blueprint $t) {
             $t->id();
             $t->string('nomor')->unique();
-            $t->string('jenis_almarhum');
-            $t->foreignId('anggota_id')->nullable()->constrained('anggota');
+            $t->foreignId('almarhum_id')->nullable()->constrained('anggota'); // kosong = bukan anggota
             $t->string('nama_almarhum');
             $t->string('jenis_kelamin');
             $t->date('tanggal_meninggal');
@@ -39,18 +38,16 @@ return new class extends Migration
             $t->string('makam_jenis');
             $t->string('lokasi_makam');
             $t->dateTime('jadwal_pemakaman')->nullable();
-            $t->string('status');
-            $t->dateTime('waktu_dimakamkan')->nullable();
-            $t->dateTime('ditutup_pada')->nullable();
+            $t->string('status'); // waktu tiap status hanya di kasus_status_log
             $t->string('status_ekonomi');
             $t->unsignedBigInteger('uang_duka_nominal')->default(0);
             $t->unsignedBigInteger('biaya_non_anggota_nominal')->default(0);
             $t->unsignedBigInteger('santunan_nominal')->nullable();
-            $t->string('keputusan_tunggakan')->nullable();
-            $t->text('catatan_tunggakan')->nullable();
             $t->text('catatan')->nullable();
             $t->timestamps();
             $t->softDeletes();
+
+            $t->index('almarhum_id'); // SQLite tidak membuat indeks FK sendiri
         });
 
         Schema::create('kasus_status_log', function (Blueprint $t) {
