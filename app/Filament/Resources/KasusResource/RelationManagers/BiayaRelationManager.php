@@ -58,7 +58,7 @@ class BiayaRelationManager extends RelationManager
     /** Akun untuk kas baru: BSI atau Tunai saja (Lama hanya untuk data impor). */
     private function opsiAkun(): array
     {
-        return collect(AkunKas::cases())->reject(fn (AkunKas $a) => $a === AkunKas::Lama)
+        return collect(AkunKas::cases())
             ->mapWithKeys(fn (AkunKas $a) => [$a->value => $a === AkunKas::Bsi ? 'BSI' : 'Tunai'])->all();
     }
 

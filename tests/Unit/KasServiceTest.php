@@ -8,8 +8,6 @@ use App\Filament\Resources\KasTransaksiResource\Pages\CreateKasTransaksi;
 use App\Filament\Resources\KasTransaksiResource\Pages\ListKasTransaksi;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
-use App\Models\Pembayaran;
-use App\Models\SaldoAwal;
 use App\Models\User;
 use App\Services\KasService;
 use Database\Seeders\KasKategoriSeeder;
@@ -18,7 +16,7 @@ use Livewire\Livewire;
 
 function seedSaldoAwal(AkunKas $akun, int $jumlah, string $tanggal = '2023-12-31'): void
 {
-    SaldoAwal::create(['akun' => $akun, 'tanggal' => $tanggal, 'jumlah' => $jumlah]);
+    KasTransaksi::factory()->create(['tanggal' => $tanggal, 'masuk' => $jumlah, 'akun' => $akun, 'uraian' => 'Modal awal uji']);
 }
 
 it('saldo_menjumlah_saldo_awal_masuk_dan_keluar', function () {
@@ -38,8 +36,7 @@ it('saldo_per_akun_terpisah', function () {
     $kas = app(KasService::class);
     expect($kas->saldo(AkunKas::Bsi))->toBe(1500)
         ->and($kas->saldo(AkunKas::Tunai))->toBe(30)
-        ->and($kas->saldo(AkunKas::Tunai, Carbon::parse('2024-12-31')))->toBe(50)
-        ->and($kas->saldo(AkunKas::Lama))->toBe(0);
+        ->and($kas->saldo(AkunKas::Tunai, Carbon::parse('2024-12-31')))->toBe(50);
 });
 
 it('baris_soft_delete_tidak_dihitung', function () {
@@ -47,27 +44,6 @@ it('baris_soft_delete_tidak_dihitung', function () {
     $baris->delete();
 
     expect(app(KasService::class)->saldo())->toBe(0);
-});
-
-it('pindahkanSaldoLama_membagi_205400000_menjadi_160000000_dan_45400000', function () {
-    seedSaldoAwal(AkunKas::Lama, 205400000);
-    $kas = app(KasService::class);
-
-    $kas->pindahkanSaldoLama(Carbon::parse('2024-01-01'), 160000000, 45400000);
-
-    expect($kas->saldo())->toBe(205400000)
-        ->and($kas->saldo(AkunKas::Lama))->toBe(0)
-        ->and($kas->saldo(AkunKas::Bsi))->toBe(160000000)
-        ->and($kas->saldo(AkunKas::Tunai))->toBe(45400000)
-        ->and(KasTransaksi::count())->toBe(3);
-});
-
-it('pindahkanSaldoLama_menolak_jumlah_tidak_cocok', function () {
-    seedSaldoAwal(AkunKas::Lama, 1000);
-
-    expect(fn () => app(KasService::class)->pindahkanSaldoLama(Carbon::parse('2024-01-01'), 600, 300))
-        ->toThrow(InvalidArgumentException::class);
-    expect(KasTransaksi::count())->toBe(0);
 });
 
 it('staff_hanya_bisa_lihat_kas', function () {
@@ -101,18 +77,17 @@ it('admin_bisa_tambah_kas_dan_validasi_arah', function () {
     expect(KasTransaksi::count())->toBe(1);
 });
 
-it('baris_kas_dari_pembayaran_tidak_bisa_diubah', function () {
+it('baris_kas_dari_pembayaran_tidak_bisa_diubah_tetapi_bisa_dihapus_utuh', function () {
     $this->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
     $baris = KasTransaksi::factory()->create(['masuk' => 10]);
-    $turunan = KasTransaksi::factory()->create(['masuk' => 10, 'pembayaran_id' => Pembayaran::factory()->create()->id]);
+    $turunan = kasIuranUji();
 
     expect(KasTransaksiResource::canEdit($baris))->toBeTrue()
         ->and(KasTransaksiResource::canEdit($turunan))->toBeFalse()
-        ->and(KasTransaksiResource::canDelete($turunan))->toBeFalse();
+        ->and(KasTransaksiResource::canDelete($turunan))->toBeTrue();
     Livewire::test(ListKasTransaksi::class)->assertSuccessful();
 });
-
-it('akun_lama_ditolak_untuk_kas_baru_dari_form_dan_koreksi_tetapi_baris_lama_tetap_bisa_dikoreksi', function () {
+it('akun_wajib_untuk_kas_baru_dan_koreksi_tidak_boleh_mengosongkannya', function () {
     $this->seed(KasKategoriSeeder::class);
     nonaktifkanPersetujuanUji(JenisPersetujuan::KoreksiKas);
     $kas = app(KasService::class);
@@ -120,16 +95,10 @@ it('akun_lama_ditolak_untuk_kas_baru_dari_form_dan_koreksi_tetapi_baris_lama_tet
     $honor = KasKategori::create(['nama' => 'Honor', 'jenis' => 'keluar'])->id; // kategori buatan pengguna
     $data = ['tanggal' => '2026-12-06', 'kas_kategori_id' => $honor, 'uraian' => 'x', 'masuk' => 0, 'keluar' => 500000];
 
-    expect(fn () => $kas->catat($data + ['akun' => 'lama']))->toThrow(InvalidArgumentException::class)
+    expect(fn () => $kas->catat($data + ['akun' => null]))->toThrow(InvalidArgumentException::class)
         ->and(KasTransaksi::count())->toBe(0);
 
     $baru = $kas->catat($data + ['akun' => AkunKas::Tunai]);
-    expect(fn () => $kas->koreksi($baru, ['akun' => 'lama'], $admin))->toThrow(InvalidArgumentException::class)
+    expect(fn () => $kas->koreksi($baru, ['akun' => null], $admin))->toThrow(InvalidArgumentException::class)
         ->and($baru->fresh()->akun)->toBe(AkunKas::Tunai);
-
-    $impor = KasTransaksi::factory()->create(['akun' => AkunKas::Lama, 'keluar' => 1000, 'masuk' => 0, 'kas_kategori_id' => $honor]);
-    expect($kas->koreksi($impor, ['uraian' => 'dikoreksi', 'akun' => 'lama'], $admin)->uraian)->toBe('dikoreksi');
-
-    $this->actingAs($admin);
-    Livewire::test(CreateKasTransaksi::class)->assertFormFieldExists('akun', fn ($f) => ! array_key_exists('lama', $f->getOptions()));
 });

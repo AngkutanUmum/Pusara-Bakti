@@ -4,7 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\AkunKas;
 use App\Filament\Concerns\MenuPengurus;
-use App\Filament\Resources\PembayaranResource;
+use App\Filament\Resources\TagihanResource;
 use App\Import\ImporIuran as Impor;
 use App\Support\Rupiah;
 use Filament\Forms\Components\FileUpload;
@@ -155,7 +155,7 @@ class ImporIuran extends Page implements HasForms
 
         Notification::make()->success()
             ->title('Impor iuran: '.count($h->baris).' pembayaran, total '.Rupiah::format($h->total()).' dicatat')
-            ->actions([AksiNotifikasi::make('lihat')->label('Lihat pembayaran')->url(PembayaranResource::getUrl('index'))->button()])
+            ->actions([AksiNotifikasi::make('lihat')->label('Lihat tagihan')->url(TagihanResource::getUrl('index'))->button()])
             ->send();
         $berkas->delete();
         $this->hasil = $this->hashDiperiksa = $this->namaBerkas = null;

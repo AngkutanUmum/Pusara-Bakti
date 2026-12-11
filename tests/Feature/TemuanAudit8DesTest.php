@@ -7,7 +7,6 @@ use App\Exceptions\PersetujuanDiperlukanException;
 use App\Filament\Concerns\TawarkanPersetujuan;
 use App\Filament\Resources\KasTransaksiResource\Pages\CreateKasTransaksi;
 use App\Filament\Resources\KasTransaksiResource\Pages\ListKasTransaksi;
-use App\Filament\Resources\PembayaranResource\Pages\ListPembayaran;
 use App\Filament\Resources\PersetujuanResource;
 use App\Livewire\AjukanPersetujuan;
 use App\Models\KasKategori;
@@ -112,9 +111,10 @@ it('bukti dibuka lewat rute yang mewajibkan login pengurus', function () {
 });
 
 // Temuan 5: daftar pembayaran iuran menautkan bukti baris kasnya.
-it('daftar pembayaran menampilkan tautan bukti dari baris kasnya', function () {
-    $p = app(PembayaranService::class)->catat(Tagihan::factory()->create(['tahun' => 2025, 'jumlah' => 125000]), now(),
-        ['iuran' => 115000, 'infaq_yayasan' => 6000, 'infaq_pb' => 4000], AkunKas::Tunai, bukti: 'bukti-kas/iuran.jpg');
+it('daftar kas menampilkan tautan bukti pada baris pembayaran iuran', function () {
+    $t = Tagihan::factory()->create(['tahun' => 2025]);
+    $kode = app(PembayaranService::class)->bayar($t->kartuKeluarga, now(), 125000, AkunKas::Tunai, bukti: 'bukti-kas/iuran.jpg', tagihan: collect([$t]));
 
-    Livewire::test(ListPembayaran::class)->assertTableColumnFormattedStateSet('bukti', 'Lihat bukti', $p);
+    Livewire::test(ListKasTransaksi::class)
+        ->assertTableColumnFormattedStateSet('bukti', 'Lihat bukti', KasTransaksi::where('kode_pembayaran', $kode)->sole());
 });

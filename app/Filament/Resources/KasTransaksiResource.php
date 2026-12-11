@@ -26,6 +26,7 @@ use Filament\Forms\Set;
 use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
@@ -79,7 +80,7 @@ class KasTransaksiResource extends Resource
                 FormPengurus::angka($get('masuk')),
                 FormPengurus::angka($get('keluar')),
                 KasKategori::find($get('kas_kategori_id')),
-                $record?->pembayaran_id,
+                $record?->kode_pembayaran,
                 $barisIuranImpor($record),
                 $get('kasus_id') ?? $record?->kasus_id,
                 $barisImpor($record),
@@ -101,7 +102,7 @@ class KasTransaksiResource extends Resource
                     // Uang duka hanya saat mencatat baru (lewat kasus); koreksi tidak bisa menjadikannya uang duka.
                     ->when($record !== null && ! $barisImpor($record), fn ($q) => $q->where('nama', '!=', 'Uang Duka'))
                     ->pluck('nama', 'id')->all())
-                ->helperText('Tidak ada yang cocok? Tambahkan kategori baru dengan tombol +. Iuran dicatat lewat menu Pembayaran; santunan dan biaya bukan anggota dari halaman kasus.')
+                ->helperText('Tidak ada yang cocok? Tambahkan kategori baru dengan tombol +. Iuran dicatat lewat Catat pembayaran di menu Iuran dan tagihan; santunan dan biaya bukan anggota dari halaman kasus.')
                 ->createOptionForm([
                     TextInput::make('nama')->label('Nama kategori')->required()->maxLength(100)
                         ->rule(fn () => function (string $attribute, $value, Closure $fail) {
@@ -129,9 +130,7 @@ class KasTransaksiResource extends Resource
                     }
                 }),
             Select::make('akun')->label('Akun kas')
-                // Lama hanya untuk baris buku kas lama yang sudah ada; transaksi baru selalu BSI/Tunai.
-                ->options(fn (?KasTransaksi $record) => ['bsi' => 'BSI', 'tunai' => 'Tunai']
-                    + ($record?->akun === AkunKas::Lama ? ['lama' => 'Lama (buku kas lama)'] : []))->required(),
+                ->options(['bsi' => 'BSI', 'tunai' => 'Tunai'])->required(),
             TextInput::make('uraian')->label('Uraian')->required()->maxLength(255),
             FormPengurus::rupiah('masuk', 0)->label('Uang masuk')->default(0)->required()
                 ->helperText('Boleh ditulis 1250000 atau 1.250.000. Isi 0 bila ini uang keluar.')
@@ -145,7 +144,7 @@ class KasTransaksiResource extends Resource
         ]);
     }
 
-    /** @return array<string,int> saldo per akun yang ditampilkan (Lama hanya bila masih bersaldo) */
+    /** @return array<string,int> saldo per akun yang ditampilkan (+ baris impor yang akunnya belum diisi) */
     private static function akunTampil(): array
     {
         return app(LaporanService::class)->saldoPerAkun(now());
@@ -170,8 +169,9 @@ class KasTransaksiResource extends Resource
                 TabelPengurus::nama('uraian')->label('Uraian')->searchable(),
                 TabelPengurus::rupiah('masuk')->label('Masuk'),
                 TabelPengurus::rupiah('keluar')->label('Keluar'),
-                TextColumn::make('akun')->label('Akun')->badge()
+                TextColumn::make('akun')->label('Akun')->badge()->placeholder('Belum diisi')
                     ->formatStateUsing(fn ($state) => strtoupper($state instanceof AkunKas ? $state->value : $state)),
+                TabelPengurus::sekunder(TextColumn::make('kode_pembayaran')->label('Kode bayar')->placeholder('-')->searchable()),
                 TabelPengurus::bukti(),
             ])
             ->filters([
@@ -183,8 +183,8 @@ class KasTransaksiResource extends Resource
                         default => $query,
                     }),
                 TabelPengurus::filterTahun('tahun', 'tanggal', KasTransaksi::class, tanggal: true),
-                SelectFilter::make('akun')->label('Akun')
-                    ->options(fn () => collect(self::akunTampil())->mapWithKeys(fn (int $saldo, string $akun) => [$akun => self::labelAkun($akun)])->all()),
+                SelectFilter::make('akun')->label('Akun')->options(['bsi' => 'BSI', 'tunai' => 'Tunai']),
+                Filter::make('akun_kosong')->label('Akun belum diisi')->query(fn ($query) => $query->whereNull('akun')),
                 SelectFilter::make('kas_kategori_id')->label('Kategori')
                     ->options(fn () => KasKategori::orderBy('nama')->pluck('nama', 'id')->all()),
                 Filter::make('rentang_tanggal')
@@ -196,7 +196,14 @@ class KasTransaksiResource extends Resource
                         ->when($data['dari'] ?? null, fn ($q, $d) => $q->whereDate('tanggal', '>=', $d))
                         ->when($data['sampai'] ?? null, fn ($q, $d) => $q->whereDate('tanggal', '<=', $d))),
             ])
-            ->actions([EditAction::make(), DeleteAction::make()->using(fn (KasTransaksi $record) => self::hapusLewatService($record))])
+            ->actions([
+                Action::make('lengkapiAkun')->label('Lengkapi akun')->icon('heroicon-o-pencil-square')
+                    ->visible(fn (KasTransaksi $record) => $record->akun === null && auth()->user()?->bisaKelolaKas())
+                    ->form([Select::make('akun')->label('Akun kas')->options(['bsi' => 'BSI', 'tunai' => 'Tunai'])->required()])
+                    ->action(fn (KasTransaksi $record, array $data) => app(KasService::class)->lengkapiAkun($record, AkunKas::from($data['akun']), auth()->user())),
+                EditAction::make(),
+                DeleteAction::make()->using(fn (KasTransaksi $record) => self::hapusLewatService($record)),
+            ])
             ->defaultSort('tanggal', 'desc');
     }
 

@@ -1,11 +1,8 @@
 <?php
 
-use App\Enums\AkunKas;
 use App\Import\LedgerImporter;
 use App\Models\ImportIssue;
 use App\Models\KasTransaksi;
-use App\Models\Pembayaran;
-use App\Models\SaldoAwal;
 use Database\Seeders\KasKategoriSeeder;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -34,11 +31,9 @@ it('baris_honor_jadi_kas_keluar_dengan_tanggal_teks', function () {
         ->and($k->uraian)->toStartWith('Honor Darto');
 });
 
-it('baris_tanpa_tanggal_mewarisi_tanggal_di_atasnya_dan_terima_iuran_jadi_masuk', function () {
-    $k = kasBaris(7);
-
-    expect([$k->tanggal->toDateString(), $k->masuk, $k->keluar, $k->kategori->nama, $k->uraian])
-        ->toBe(['2023-07-03', 875000, 0, 'Iuran', 'Terima Iuran 2023 RT13 RW 15 tahap 2']);
+it('baris_iuran_di_buku_kas_dilewati_dengan_satu_isu_karena_iuran_dari_sheet_iuran', function () {
+    expect(KasTransaksi::where('sumber', '2023!7')->exists())->toBeFalse()
+        ->and(isuJenis('iuran_dilewati')->sole()->pesan)->toStartWith('1 baris iuran');
 });
 
 it('infaq_ke_yauasan_salah_ketik_jadi_setoran_yayasan', function () {
@@ -119,14 +114,13 @@ it('kata_kunci_kategori_paling_spesifik_dulu', function (string $uraian, ?string
 ]);
 
 it('baris_judul_sub_total_total_dan_saldo_tidak_membuat_kas', function () {
-    expect(KasTransaksi::count())->toBe(9)
+    expect(KasTransaksi::count())->toBe(8)
         ->and(KasTransaksi::whereIn('sumber', ['2023!4', '2023!5', '2023!12', '2023!18'])->exists())->toBeFalse()
         ->and(KasTransaksi::where('uraian', 'like', '%Total%')->exists())->toBeFalse()
-        ->and(SaldoAwal::count())->toBe(0)
         // Judul (5) dan saldo bawaan di kolom Saldo saja (4) tanpa isu; Sub Total/Total bernominal tercatat sebagai ringkasan_dilewati.
         ->and(ImportIssue::whereIn('baris', [4, 5])->exists())->toBeFalse()
         ->and(ImportIssue::whereIn('baris', [12, 18])->pluck('jenis')->unique()->all())->toBe(['ringkasan_dilewati'])
-        ->and([$this->hasil->kas, $this->hasil->pembayaran, $this->hasil->anggota])->toBe([9, 0, 0]);
+        ->and([$this->hasil->kas, $this->hasil->pembayaran, $this->hasil->anggota])->toBe([8, 0, 0]);
 });
 
 it('ringkasan_setelah_total_penutup_tidak_jadi_kas', function () {
@@ -179,7 +173,7 @@ it('nominal_tanpa_uraian_jadi_isu_tanpa_kas', function () {
 it('kolom_tak_dikenal_ditempel_ke_uraian_dengan_satu_isu', function () {
     expect(kasBaris(6)->uraian)->toBe('Honor Darto; No. Bukti: BK-01')
         ->and(kasBaris(17)->uraian)->toBe('Bayar THR petugas; Kolom H: lihat nota')
-        ->and(kasBaris(7)->uraian)->not->toContain('1375000'); // kolom Saldo diabaikan
+        ->and(KasTransaksi::where('uraian', 'like', '%1375000%')->exists())->toBeFalse(); // kolom Saldo diabaikan
 
     $isu = isuJenis('kolom_tidak_dikenali');
     expect($isu)->toHaveCount(1)
@@ -187,11 +181,11 @@ it('kolom_tak_dikenal_ditempel_ke_uraian_dengan_satu_isu', function () {
         ->and($isu[0]->pesan)->toContain('G "No. Bukti"')->toContain('H "Kolom H"')->not->toContain('Saldo');
 });
 
-it('jumlah_isu_sesuai_dan_semua_kas_akun_lama_tanpa_pembayaran', function () {
-    expect($this->hasil->isu)->toBe(10) // 7 + 3 ringkasan_dilewati (Sub Total, Total, Saldo Akhir)
-        ->and(ImportIssue::count())->toBe(10)
-        ->and(KasTransaksi::where('akun', AkunKas::Lama->value)->whereNull('pembayaran_id')->count())->toBe(9)
-        ->and(Pembayaran::count())->toBe(0);
+it('jumlah_isu_sesuai_dan_kas_tanpa_kolom_akun_berakun_kosong_dengan_satu_isu', function () {
+    expect($this->hasil->isu)->toBe(12) // 7 + 3 ringkasan_dilewati + iuran_dilewati + akun_kosong
+        ->and(ImportIssue::count())->toBe(12)
+        ->and(KasTransaksi::whereNull('akun')->where('dari_impor', true)->count())->toBe(8)
+        ->and(isuJenis('akun_kosong')->sole()->pesan)->toStartWith('8 baris kas');
 });
 
 it('impor_dua_kali_tidak_menggandakan_dan_baris_yang_dihapus_tidak_kembali', function () {
@@ -199,45 +193,39 @@ it('impor_dua_kali_tidak_menggandakan_dan_baris_yang_dihapus_tidak_kembali', fun
 
     $kedua = (new LedgerImporter)->impor($this->path, '2023');
 
-    expect(KasTransaksi::withTrashed()->count())->toBe(9)
-        ->and(KasTransaksi::count())->toBe(8)
-        ->and(ImportIssue::count())->toBe(10)
+    expect(KasTransaksi::withTrashed()->count())->toBe(8)
+        ->and(KasTransaksi::count())->toBe(7)
+        ->and(ImportIssue::count())->toBe(12)
         ->and([$kedua->kas, $kedua->isu])->toBe([0, 0]);
 });
 
-it('sheet_pertama_berkepala_dua_baris_dengan_saldo_awal_per_31_des_tahun_sebelumnya', function () {
+it('sheet_pertama_berkepala_dua_baris_tanpa_saldo_awal_dan_tanpa_baris_iuran', function () {
     $sheet = 'PB 2017 updated';
     $hasil = (new LedgerImporter)->impor($this->path, $sheet);
     $kedua = (new LedgerImporter)->impor($this->path, $sheet);
 
-    // Hanya saldo sebelum tanggal pertama yang jadi saldo awal; "Saldo Kas per 31 Des 2017" di bawah diabaikan.
-    // Bertanggal 31 Des tahun sebelum tanggal pertama sheet (sumber: "per 31 Des 2016"), agar laporan 2017 berimbang.
-    $saldo = SaldoAwal::sole();
-    expect([$saldo->akun, $saldo->tanggal->toDateString(), $saldo->jumlah])->toBe([AkunKas::Lama, '2016-12-31', 5000001])
-        ->and([$hasil->kas, $kedua->kas, $kedua->isu])->toBe([2, 0, 0]);
-
-    $iuran = kasBaris(8, $sheet);
-    expect([$iuran->tanggal->toDateString(), $iuran->masuk, $iuran->kategori->nama, $iuran->uraian])
-        ->toBe(['2017-01-10', 1000000, 'Iuran', 'Terima Iuran 2017 RT 1; Infaq Yayasan: 60000']);
+    // Kas aplikasi mulai dari nol: "Saldo Kas + BSM per 31 Des 2016" hanya dicatat sebagai ringkasan yang dilewati.
+    expect([$hasil->kas, $kedua->kas, $kedua->isu])->toBe([1, 0, 0])
+        ->and(KasTransaksi::where('sumber', "{$sheet}!8")->exists())->toBeFalse(); // Terima Iuran: dari sheet iuran
 
     $tpu = kasBaris(9, $sheet);
     expect([$tpu->tanggal->toDateString(), $tpu->keluar, $tpu->kategori->nama])->toBe(['2017-01-10', 200000, 'TPU'])
         ->and(KasTransaksi::where('sumber', "{$sheet}!7")->exists())->toBeFalse();
 
-    $isu = ImportIssue::where('sheet', $sheet)->orderBy('baris')->get();
+    $isu = ImportIssue::where('sheet', $sheet)->whereNotNull('baris')->orderBy('baris')->get();
     expect($isu->map(fn ($i) => [$i->baris, $i->jenis])->all())->toBe([
         [5, 'kolom_tidak_dikenali'],
-        [6, 'nominal_pecahan'],
+        [6, 'ringkasan_dilewati'], // saldo pembuka
         [7, 'tanggal_kosong'],
         [9, 'nominal_pecahan'],
         [10, 'nominal_kolom_lain'],
         [11, 'ringkasan_dilewati'], // Total penutup
-        [12, 'ringkasan_dilewati'], // "Saldo Kas per 31 Des 2017" di bawah Total; saldo awal (baris 6) tidak
+        [12, 'ringkasan_dilewati'], // "Saldo Kas per 31 Des 2017" di bawah Total
         [13, 'setelah_total'],
     ])
         ->and($isu[0]->pesan)->toContain('E "Infaq Yayasan"')
-        ->and($isu[1]->pesan)->toContain('5000000.83')->toContain('5000001')
-        ->and($isu[3]->pesan)->toContain('200000.4')->toContain('200000');
+        ->and($isu[3]->pesan)->toContain('200000.4')->toContain('200000')
+        ->and(ImportIssue::where('sheet', $sheet)->whereNull('baris')->pluck('jenis')->sort()->values()->all())->toBe(['akun_kosong', 'iuran_dilewati']);
 });
 
 it('nominal_bukan_angka_dan_sheet_tanpa_kepala_jadi_isu', function () {
@@ -261,17 +249,6 @@ it('nominal_bukan_angka_dan_sheet_tanpa_kepala_jadi_isu', function () {
         ->and($isu[0]->pesan)->toContain('lima ratus')
         ->and([$kosong->kas, $kosong->isu])->toBe([0, 1])
         ->and(isuJenis('kepala_tidak_ditemukan', 'kosong'))->toHaveCount(1);
-});
-
-it('saldo_awal_dari_impor_lama_dipindah_ke_31_des_bukan_digandakan', function () {
-    $sheet = 'PB 2017 updated';
-    SaldoAwal::create(['akun' => AkunKas::Lama, 'tanggal' => '2017-01-09', 'jumlah' => 5000001]); // tanggal impor versi lama
-
-    (new LedgerImporter)->impor($this->path, $sheet);
-
-    $saldo = SaldoAwal::sole();
-    expect([$saldo->tanggal->toDateString(), $saldo->jumlah])->toBe(['2016-12-31', 5000001])
-        ->and(ImportIssue::where('jenis', 'saldo_awal_berbeda')->exists())->toBeFalse();
 });
 
 it('baris_ringkasan_bernominal_dicatat_dengan_teks_dan_nominal_lengkap', function () {

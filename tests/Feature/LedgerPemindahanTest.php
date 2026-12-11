@@ -1,10 +1,8 @@
 <?php
 
-use App\Enums\AkunKas;
 use App\Import\LedgerImporter;
 use App\Models\ImportIssue;
 use App\Models\KasTransaksi;
-use App\Models\SaldoAwal;
 use App\Services\KasService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\KasKategoriSeeder;
@@ -41,11 +39,11 @@ it('pemindahan_internal_diimbangi_sehingga_saldo_tidak_berubah', function () {
     expect([$asli->keluar, $asli->masuk, $asli->kategori->nama, $asli->tanggal->toDateString()])
         ->toBe([1300000, 0, 'Pemindahan Antar Akun', '2017-01-07'])
         ->and([$imbang->masuk, $imbang->keluar, $imbang->kategori->nama, $imbang->tanggal->toDateString(), $imbang->akun])
-        ->toBe([1300000, 0, 'Pemindahan Antar Akun', '2017-01-07', AkunKas::Lama])
+        ->toBe([1300000, 0, 'Pemindahan Antar Akun', '2017-01-07', null])
         ->and($imbang->uraian)->toContain('Setor BSM + Bagi Hasil')
-        // 1.000.000 + 500.000 − 200.000; setoran ke bank tidak mengurangi saldo akun lama.
-        ->and((new KasService)->saldo(null, CarbonImmutable::parse('2017-12-31')))->toBe(1300000)
-        ->and($this->hasil->kas)->toBe(4);
+        // Tanpa saldo pembuka dan tanpa baris iuran (dari sheet iuran): hanya −200.000 honor; setoran ke bank netral.
+        ->and((new KasService)->saldo(null, CarbonImmutable::parse('2017-12-31')))->toBe(-200000)
+        ->and($this->hasil->kas)->toBe(3);
 });
 
 it('pemindahan_internal_membuat_satu_isu_konfirmasi_dengan_catatan_bagi_hasil', function () {
@@ -60,6 +58,6 @@ it('pemindahan_internal_membuat_satu_isu_konfirmasi_dengan_catatan_bagi_hasil', 
 it('pemindahan_internal_idempoten', function () {
     $ulang = (new LedgerImporter)->impor($this->path, 'PB 2017 updated');
 
-    expect([$ulang->kas, $ulang->isu, KasTransaksi::count(), ImportIssue::where('jenis', 'pemindahan_internal')->count(), SaldoAwal::count()])
-        ->toBe([0, 0, 4, 1, 1]);
+    expect([$ulang->kas, $ulang->isu, KasTransaksi::count(), ImportIssue::where('jenis', 'pemindahan_internal')->count()])
+        ->toBe([0, 0, 3, 1]);
 });

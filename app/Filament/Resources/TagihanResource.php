@@ -36,16 +36,18 @@ class TagihanResource extends Resource
 
     public static function table(Table $table): Table
     {
-        $terbayarSql = '(select coalesce(sum(p.jumlah), 0) from pembayaran p where p.tagihan_id = tagihan.id and p.deleted_at is null)';
+        $terbayarSql = '(select coalesce(sum(k.masuk), 0) from kas_transaksi k where k.tagihan_id = tagihan.id and k.deleted_at is null)';
+        $nominalSql = '(select tr.nominal from tarif_iuran tr where tr.tahun = tagihan.tahun)';
 
         return TabelPengurus::bawaan($table)
             ->modifyQueryUsing(fn (Builder $query) => $query->with('anggota.kartuKeluarga.kepala')->denganTerbayar())
             ->columns([
                 TabelPengurus::nama('anggota.nama')->label('Anggota')->searchable()->sortable(),
+                TabelPengurus::sekunder(TextColumn::make('kepala')->label('Kepala KK')->state(fn (Tagihan $r) => $r->anggota->kartuKeluarga?->kepala?->nama)),
                 TabelPengurus::sekunder(TextColumn::make('wilayah')->label('Wilayah')
                     ->state(fn (Tagihan $record) => $record->anggota->labelWilayah())),
                 TextColumn::make('tahun')->label('Tahun')->sortable(),
-                TabelPengurus::rupiah('jumlah')->label('Tagihan'),
+                TabelPengurus::rupiah('nominal')->label('Tagihan')->state(fn (Tagihan $r) => $r->nominal()),
                 TabelPengurus::rupiah('terbayar')->label('Terbayar')->state(fn (Tagihan $r) => $r->terbayar()),
                 TabelPengurus::rupiah('sisa')->label('Sisa')->state(fn (Tagihan $r) => $r->sisa()),
                 TabelPengurus::status('status_bayar', ['lunas' => ['Lunas', 'success'], 'sebagian' => ['Sebagian', 'warning'], 'belum' => ['Belum lunas', 'danger']])
@@ -57,9 +59,9 @@ class TagihanResource extends Resource
                 SelectFilter::make('tahun')->label('Tahun')
                     ->options(fn () => Tagihan::query()->distinct()->orderByDesc('tahun')->pluck('tahun', 'tahun')->all()),
                 Filter::make('lunas')->label('Sudah lunas')->toggle()
-                    ->query(fn (Builder $query) => $query->whereRaw("(tagihan.diputihkan_pada is not null or {$terbayarSql} >= tagihan.jumlah)")),
+                    ->query(fn (Builder $query) => $query->whereRaw("(tagihan.diputihkan_pada is not null or {$terbayarSql} >= {$nominalSql})")),
                 Filter::make('belum_lunas')->label('Belum lunas')->toggle()
-                    ->query(fn (Builder $query) => $query->whereRaw("(tagihan.diputihkan_pada is null and {$terbayarSql} < tagihan.jumlah)")),
+                    ->query(fn (Builder $query) => $query->whereRaw("(tagihan.diputihkan_pada is null and {$terbayarSql} < {$nominalSql})")),
                 SelectFilter::make('kawasan')->label('Kawasan')
                     ->options(fn () => Anggota::daftarKawasan())
                     ->query(fn (Builder $query, array $data) => $data['value']

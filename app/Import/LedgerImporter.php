@@ -7,8 +7,6 @@ use App\Enums\JenisKas;
 use App\Models\ImportIssue;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
-use App\Models\SaldoAwal;
-use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -30,6 +28,7 @@ class LedgerImporter
         'keluar' => '/\b(keluar|kredit|pengeluaran)\b/u',
         'saldo' => '/^saldo\b/u', // saldo berjalan: hasil hitung, tidak diimpor (dibentuk ulang oleh KasService::saldo)
         'no' => '/^(no\.?|nomor|#)$/u', // nomor urut baris
+        'akun' => '/^akun\b/u', // opsional: bsi / tunai; kosong = akun dilengkapi pengguna setelah impor
     ];
 
     private const PEMINDAHAN = 'Pemindahan Antar Akun';
@@ -40,10 +39,14 @@ class LedgerImporter
 
     private int $isu;
 
+    private int $tanpaAkun;
+
+    private int $iuranDilewati;
+
     public function impor(string $path, string $sheet): ImportHasil
     {
         $this->sheet = $sheet;
-        $this->kas = $this->isu = 0;
+        $this->kas = $this->isu = $this->tanpaAkun = $this->iuranDilewati = 0;
         $semua = iterator_to_array(SheetReader::baris($path, $sheet), true);
 
         DB::transaction(function () use ($semua) {
@@ -68,6 +71,14 @@ class LedgerImporter
             ksort($kolomLain);
 
             $this->imporBaris($semua, $barisKepala, $kolom, $kolomLain);
+            if ($this->iuranDilewati > 0) {
+                $this->isu(null, 'iuran_dilewati', "{$this->iuranDilewati} baris iuran di buku kas tidak diimpor: iuran masuk dari sheet iuran "
+                    .'(per anggota), agar tidak tercatat dua kali.');
+            }
+            if ($this->tanpaAkun > 0) {
+                $this->isu(null, 'akun_kosong', "{$this->tanpaAkun} baris kas dari sheet ini tidak punya kolom/isi Akun. "
+                    ."Lengkapi lewat Kas → filter 'Akun belum diisi'.");
+            }
 
             if ($kolomLain) {
                 $daftar = implode(', ', array_map(fn ($kol, $label) => Coordinate::stringFromColumnIndex($kol + 1).' "'.$label.'"',
@@ -154,11 +165,7 @@ class LedgerImporter
     /** @param array<int, string> $kolomLain indeks => label kolom yang tidak dikenali */
     private function imporBaris(array $semua, int $barisKepala, array $kolom, array $kolomLain): void
     {
-        $sheetPertama = $this->sheet === (config('import.sheet_kas')[0] ?? null);
         $terakhir = null;       // tanggal terbaca terakhir, diwarisi baris tanpa tanggal
-        $tanggalPertama = null; // untuk saldo awal
-        $saldoAwal = null;      // [baris, nilai mentah]
-        $adaTransaksi = false;  // saldo awal hanya dicari sebelum baris transaksi pertama
         $penutup = $this->barisPenutup($semua, $barisKepala, $kolom);
 
         foreach ($semua as $no => $sel) {
@@ -183,18 +190,11 @@ class LedgerImporter
             $tanggal = $tanggalMentah === null ? null : IndoDate::parse($tanggalMentah);
             if ($tanggal !== null) {
                 $terakhir = $tanggal;
-                $tanggalPertama ??= $tanggal;
             }
 
-            // Baris total/saldo dilewati walau bernominal. Hanya baris "Saldo…" pertama di sheet pertama, sebelum transaksi
-            // pertama, yang jadi saldo_awal (workbook asli: "Saldo Kas + BSM per 31 Des 2016"). Di sheet lain itu saldo
-            // bawaan tahun sebelumnya (mis. "Saldo awal tahun 2022" di sheet 2023); di bawah transaksi itu saldo akhir.
+            // Baris total/saldo dilewati walau bernominal, termasuk saldo pembuka: kas aplikasi mulai dari nol.
             if (preg_match('/^(sub ?total|total|jumlah|saldo)\b/iu', $uraian)) {
-                if ($sheetPertama && $saldoAwal === null && ! $adaTransaksi && preg_match('/^saldo\b/iu', $uraian)) {
-                    $saldoAwal = [$no, $sel[$kolom['saldo'] ?? -1] ?? $sel[$kolom['masuk']] ?? null];
-                } else {
-                    $this->isuRingkasan($no, $sel, $kolom);
-                }
+                $this->isuRingkasan($no, $sel, $kolom);
 
                 continue;
             }
@@ -224,7 +224,6 @@ class LedgerImporter
 
                 continue;
             }
-            $adaTransaksi = true;
             if ($masuk > 0 && $keluar > 0) {
                 $this->isu($no, 'masuk_dan_keluar', 'Masuk dan Keluar sama-sama terisi; baris tidak diimpor: '.$this->ringkas($sel));
 
@@ -259,6 +258,15 @@ class LedgerImporter
             $arah = $masuk > 0 ? JenisKas::Masuk : JenisKas::Keluar;
             $this->periksaPecahan($no, $sel[$kolom[$arah->value]], ucfirst($arah->value));
             $kategori = $this->kategoriBaris($no, $uraian, $arah, $sel);
+            if ($kategori->nama === 'Iuran') {
+                $this->iuranDilewati++;
+
+                continue;
+            }
+            $akun = isset($kolom['akun']) ? self::akun($this->teks($sel[$kolom['akun']] ?? null)) : null;
+            if ($akun === null) {
+                $this->tanpaAkun++;
+            }
 
             $tambahan = [];
             foreach ($kolomLain as $kol => $label) {
@@ -273,18 +281,27 @@ class LedgerImporter
                 'uraian' => implode('; ', [$uraian, ...$tambahan]),
                 'masuk' => $masuk,
                 'keluar' => $keluar,
-                'akun' => AkunKas::Lama,
+                'akun' => $akun,
                 'sumber' => $sumber,
+                'dari_impor' => true,
             ]);
             $this->kas++;
             if ($kategori->nama === self::PEMINDAHAN) {
                 $this->imbangi($no, $kas);
             }
         }
+    }
 
-        if ($saldoAwal !== null) {
-            $this->simpanSaldoAwal($saldoAwal[0], $saldoAwal[1], $tanggalPertama);
-        }
+    /** "BSI", "bank", "BSM" -> BSI; "tunai", "kas" -> tunai; lainnya null (dilengkapi pengguna). */
+    private static function akun(?string $teks): ?AkunKas
+    {
+        $t = mb_strtolower(trim((string) $teks));
+
+        return match (true) {
+            (bool) preg_match('/\b(bsi|bsm|bank)\b/u', $t) => AkunKas::Bsi,
+            (bool) preg_match('/\b(tunai|kas)\b/u', $t) => AkunKas::Tunai,
+            default => null,
+        };
     }
 
     /**
@@ -352,8 +369,8 @@ class LedgerImporter
     }
 
     /**
-     * Pemindahan antar akun di buku lama (mis. kas tunai disetor ke BSM) terjadi di dalam satu akun gabungan `lama`,
-     * jadi bukan pemasukan/pengeluaran: dibuat baris penyeimbang berarah kebalikan (sumber "<sheet>!<baris>#imbang")
+     * Pemindahan antar akun di buku kas tanpa kolom akun (mis. kas tunai disetor ke BSM) bukan pemasukan/pengeluaran:
+     * dibuat baris penyeimbang berarah kebalikan (sumber "<sheet>!<baris>#imbang")
      * agar bersih nol, plus satu isu agar pengguna mengonfirmasi. Komponen bagi hasil tidak dipisah otomatis.
      */
     private function imbangi(int $no, KasTransaksi $kas): void
@@ -363,49 +380,21 @@ class LedgerImporter
             KasTransaksi::create([
                 'tanggal' => $kas->tanggal->toDateString(),
                 'kas_kategori_id' => $kas->kas_kategori_id,
-                'uraian' => "Penyeimbang pemindahan internal akun lama: {$kas->uraian}",
+                'uraian' => "Penyeimbang pemindahan internal: {$kas->uraian}",
                 'masuk' => $kas->keluar,
                 'keluar' => $kas->masuk,
-                'akun' => AkunKas::Lama,
+                'akun' => $kas->akun,
                 'sumber' => $sumber,
+                'dari_impor' => true,
             ]);
             $this->kas++;
         }
         $nominal = max($kas->masuk, $kas->keluar);
-        $this->isu($no, 'pemindahan_internal', "'{$kas->uraian}' ({$nominal}) dianggap pemindahan di dalam akun lama (mis. kas ke bank), "
+        $this->isu($no, 'pemindahan_internal', "'{$kas->uraian}' ({$nominal}) dianggap pemindahan antar akun (mis. kas ke bank), "
             .'bukan pengeluaran/pemasukan; diberi baris penyeimbang sehingga saldo tidak berubah. Mohon konfirmasi.'
             .(preg_match('/bagi\s*hasil/iu', $kas->uraian)
                 ? ' Uraian menyebut bagi hasil: bila sebagian nominal adalah bagi hasil bank (pendapatan), bagian itu perlu dicatat terpisah.'
                 : ''));
-    }
-
-    /**
-     * Saldo awal akun lama = saldo baris "Saldo awal" sheet pertama, bertanggal 31 Des tahun sebelum tanggal pertama sheet
-     * (workbook asli: "Saldo Kas + BSM per 31 Des 2016", transaksi pertama Jan 2017), sehingga laporan tahun pertama
-     * menampilkannya sebagai saldo awal. Saldo awal akun lama yang sudah ada dengan nominal sama tetapi tanggal lain
-     * (impor versi lama: sehari sebelum tanggal pertama) dipindah tanggalnya, tidak digandakan.
-     */
-    private function simpanSaldoAwal(int $no, mixed $mentah, ?CarbonImmutable $tanggalPertama): void
-    {
-        $jumlah = $this->angka($mentah);
-        if ($jumlah === null || $jumlah < 0 || $tanggalPertama === null) {
-            $this->isu($no, 'saldo_awal_tidak_terbaca', ($jumlah === null || $jumlah < 0 ? 'Nominal saldo awal tidak terbaca' : 'Sheet tidak punya tanggal')
-                .'; saldo awal tidak disimpan.');
-
-            return;
-        }
-        $tanggal = CarbonImmutable::create($tanggalPertama->year - 1, 12, 31)->toDateString();
-
-        $ada = SaldoAwal::where('akun', AkunKas::Lama->value)->first();
-        if ($ada === null) {
-            $this->periksaPecahan($no, $mentah, 'Saldo awal');
-            SaldoAwal::create(['akun' => AkunKas::Lama, 'tanggal' => $tanggal, 'jumlah' => $jumlah]);
-        } elseif ($ada->jumlah !== $jumlah) {
-            $this->isu($no, 'saldo_awal_berbeda', "Saldo awal akun lama sudah ada ({$ada->jumlah} per {$ada->tanggal->toDateString()}); "
-                ."nilai sheet ({$jumlah} per {$tanggal}) tidak disimpan.");
-        } elseif ($ada->tanggal->toDateString() !== $tanggal) {
-            $ada->update(['tanggal' => $tanggal]);
-        }
     }
 
     /** Angka rupiah: numerik, atau teks "150000" / "150.000" / "Rp 150.000". Kosong → null; teks lain → null. */

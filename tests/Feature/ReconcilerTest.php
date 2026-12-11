@@ -6,9 +6,8 @@ use App\Models\Anggota;
 use App\Models\ImportIssue;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
-use App\Models\Pembayaran;
-use App\Models\SaldoAwal;
 use App\Models\Tagihan;
+use App\Services\KasService;
 use Database\Seeders\KasKategoriSeeder;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -47,14 +46,13 @@ function wilayahUji(string $kawasan, ?int $rw, ?int $rt, string $nama): array
     return ['kawasan' => $kawasan, 'rw' => $rw, 'rt' => $rt, 'nama' => $nama];
 }
 
-/** Anggota dengan tagihan tahun itu yang lunas (pembayaran ≥ jumlah). */
+/** Anggota dengan tagihan tahun itu yang lunas. */
 function anggotaLunas(array $w, array $tahun = []): Anggota
 {
     $a = Anggota::factory()->create(array_diff_key($w, ['nama' => true]));
     foreach ($tahun as $t) {
-        $tagihan = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $t, 'jumlah' => 100000]);
-        Pembayaran::create(['tagihan_id' => $tagihan->id, 'tanggal' => "{$t}-06-01", 'iuran' => 90000,
-            'infaq_yayasan' => 6000, 'infaq_pb' => 4000, 'dari_impor' => true]);
+        // Diputihkan = dihitung lunas tanpa baris kas, agar uji saldo tidak ikut berubah.
+        Tagihan::create(['anggota_id' => $a->id, 'tahun' => $t, 'diputihkan_pada' => now()]);
     }
 
     return $a;
@@ -63,10 +61,10 @@ function anggotaLunas(array $w, array $tahun = []): Anggota
 function saldoKas(int $awal, int $masuk2023, int $masuk2024 = 0): void
 {
     $kategori = KasKategori::where('nama', 'Lainnya')->firstOrFail();
-    SaldoAwal::create(['akun' => AkunKas::Lama, 'tanggal' => '2017-01-06', 'jumlah' => $awal]);
-    KasTransaksi::create(['tanggal' => '2023-12-31', 'kas_kategori_id' => $kategori->id, 'uraian' => 'x', 'masuk' => $masuk2023, 'keluar' => 0, 'akun' => AkunKas::Lama]);
+    KasTransaksi::factory()->create(['tanggal' => '2017-01-06', 'masuk' => $awal, 'akun' => AkunKas::Tunai, 'uraian' => 'Modal awal uji']);
+    KasTransaksi::create(['tanggal' => '2023-12-31', 'kas_kategori_id' => $kategori->id, 'uraian' => 'x', 'masuk' => $masuk2023, 'keluar' => 0, 'akun' => AkunKas::Tunai]);
     if ($masuk2024) {
-        KasTransaksi::create(['tanggal' => '2024-01-01', 'kas_kategori_id' => $kategori->id, 'uraian' => 'y', 'masuk' => $masuk2024, 'keluar' => 0, 'akun' => AkunKas::Lama]);
+        KasTransaksi::create(['tanggal' => '2024-01-01', 'kas_kategori_id' => $kategori->id, 'uraian' => 'y', 'masuk' => $masuk2024, 'keluar' => 0, 'akun' => AkunKas::Tunai]);
     }
 }
 
@@ -162,7 +160,7 @@ it('saldo_beda_membuat_isu_dengan_angka_kedua_sisi', function () {
     expect($selisih)->toBe(4)
         ->and($isu)->toHaveCount(1)
         ->and($isu[0]->pesan)->toContain('205.400.000')->toContain('205.000.000')->toContain('-400.000')->toContain('2023-12-31')
-        ->and(SaldoAwal::sum('jumlah'))->toBe(205000000); // tidak diperbaiki otomatis
+        ->and(app(KasService::class)->saldo())->toBe(205000000); // tidak diperbaiki otomatis
 });
 
 it('lunas_tahun_setelah_2018_ikut_dibandingkan_bila_ada_di_resume', function () {

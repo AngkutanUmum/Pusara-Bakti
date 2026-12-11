@@ -120,7 +120,7 @@ it('i1_baris_uang_duka_hasil_impor_tetap_bisa_diubah', function () {
     fa3Masuk(Peran::AdminBendahara);
     $ud = fa3Kategori('Uang Duka');
     $baris = KasTransaksi::create(['tanggal' => '2020-05-01', 'kas_kategori_id' => $ud->id, 'uraian' => 'Santunan Bp X',
-        'masuk' => 0, 'keluar' => 1000000, 'akun' => AkunKas::Lama, 'sumber' => '2020!12']);
+        'masuk' => 0, 'keluar' => 1000000, 'akun' => AkunKas::Tunai, 'sumber' => '2020!12']);
     // Koreksi menaikkan nilai ke 1.100.000 → persetujuan harus senilai hasil koreksi.
     persetujuanDisetujuiUji(JenisPersetujuan::KoreksiKas, 1100000, $baris, 'ubah');
 

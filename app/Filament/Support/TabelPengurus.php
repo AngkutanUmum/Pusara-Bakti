@@ -20,7 +20,7 @@ class TabelPengurus
     /** `Rp 1.250.000`, rata kanan (angka tabular dari tema). */
     /**
      * Tautan "Lihat bukti" lewat rute yang mewajibkan login pengurus; kosong bila tanpa bukti.
-     * $kas: baris kas pemilik bukti untuk record lain (mis. Pembayaran); bawaan record itu sendiri.
+     * $kas: baris kas pemilik bukti untuk record lain (mis. baris kas lain); bawaan record itu sendiri.
      */
     public static function bukti(?Closure $kas = null): TextColumn
     {

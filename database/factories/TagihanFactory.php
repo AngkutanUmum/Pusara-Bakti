@@ -14,7 +14,6 @@ class TagihanFactory extends Factory
         return [
             'anggota_id' => Anggota::factory(),
             'tahun' => 2024,
-            'jumlah' => 125000,
         ];
     }
 }

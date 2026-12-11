@@ -27,6 +27,11 @@ class KartuKeluarga extends Model
         return $this->hasMany(Anggota::class);
     }
 
+    public function tagihan(): HasMany
+    {
+        return $this->hasMany(Tagihan::class);
+    }
+
     /** KK baru dengan orang ini sebagai kepala, dalam satu transaksi agar kepala_id tidak pernah kosong. */
     public static function buatDengan(array $kepala): Anggota
     {

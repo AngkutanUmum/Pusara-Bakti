@@ -38,7 +38,6 @@ class AuditResource extends Resource
     private const MODEL = [
         'App\Models\Anggota' => 'Anggota',
         'App\Models\Tagihan' => 'Tagihan',
-        'App\Models\Pembayaran' => 'Pembayaran',
         'App\Models\KasTransaksi' => 'KasTransaksi',
     ];
 

@@ -4,8 +4,8 @@ use App\Enums\AkunKas;
 use App\Enums\Peran;
 use App\Filament\Pages\RekapKasus;
 use App\Models\Anggota;
+use App\Models\KasTransaksi;
 use App\Models\Kasus;
-use App\Models\SaldoAwal;
 use App\Models\User;
 use App\Services\KasusBiayaService;
 use App\Services\LaporanService;
@@ -16,7 +16,7 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     $this->seed([PengaturanSeeder::class, KasKategoriSeeder::class]);
-    SaldoAwal::create(['akun' => AkunKas::Bsi, 'tanggal' => '2026-01-01', 'jumlah' => 50000000]);
+    KasTransaksi::factory()->create(['tanggal' => '2026-01-01', 'masuk' => 50000000, 'akun' => AkunKas::Bsi, 'uraian' => 'Modal awal uji']);
 });
 
 function rekapDesember(): array

@@ -4,7 +4,6 @@ use App\Enums\Peran;
 use App\Filament\Pages\ImporIuran as HalamanImporIuran;
 use App\Import\ImporIuran;
 use App\Models\Anggota;
-use App\Models\Pembayaran;
 use App\Models\User;
 use Database\Seeders\TarifIuranSeeder;
 use Filament\Facades\Filament;
@@ -63,7 +62,7 @@ it('halaman_menyebut_semua_kata_kunci', function () {
 it('kalimat_pembagian_infaq_sesuai_aturan', function () {
     masuk();
     $this->get('/admin/impor-iuran')->assertOk()
-        ->assertSee('Kalau kolom Infaq Yayasan dan Infaq PB kosong, pembagiannya dihitung otomatis dari tarif terbaru. Kalau hanya satu yang diisi, kolom yang kosong dihitung 0.')
+        ->assertSee('Pembagian Infaq Yayasan dan Infaq PB dihitung otomatis dari tarif tahun itu (bagian yayasan dulu).')
         ->assertDontSee('tarif 2025');
 });
 
@@ -83,13 +82,13 @@ it('periksa_lalu_impor_mencatat', function () {
     halamanUji(BARIS_SAH)->assertSee('125.000')->call('impor')
         ->assertNotified()->assertSet('data.berkas', [])->assertSet('hasil', null);
 
-    expect(Pembayaran::count())->toBe(1);
+    expect(jumlahPembayaran())->toBe(1);
 });
 
 it('impor_tanpa_periksa_ditolak', function () {
     halamanUji(BARIS_SAH, false)->call('impor')->assertNotified('Periksa dulu sebelum mengimpor');
 
-    expect(Pembayaran::count())->toBe(0);
+    expect(jumlahPembayaran())->toBe(0);
 });
 
 it('ganti_berkas_setelah_periksa_mewajibkan_periksa_ulang', function () {
@@ -97,14 +96,14 @@ it('ganti_berkas_setelah_periksa_mewajibkan_periksa_ulang', function () {
         ->set('data.berkas', [berkasUji([['Budi Uji', '15', '01', 2025, '2025-03-02', 125000]])])
         ->call('impor')->assertNotified('Periksa dulu sebelum mengimpor');
 
-    expect(Pembayaran::count())->toBe(0);
+    expect(jumlahPembayaran())->toBe(0);
 });
 
 it('berkas_bermasalah_menampilkan_galat_dan_tombol_impor_mati', function () {
     halamanUji([['Orang Tak Ada', '15', '01', 2025, '2025-03-01', 125000]])
         ->assertSee('Baris 2:')->call('impor');
 
-    expect(Pembayaran::count())->toBe(0);
+    expect(jumlahPembayaran())->toBe(0);
 });
 
 it('berkas_baru_menghapus_berkas_lama_dan_hasil_periksa', function () {
@@ -117,7 +116,7 @@ it('berkas_baru_menghapus_berkas_lama_dan_hasil_periksa', function () {
         ->assertSet('hasil', null)->assertSet('hashDiperiksa', null)
         ->call('impor')->assertNotified('Periksa dulu sebelum mengimpor');
 
-    expect(file_exists($lama))->toBeFalse()->and(Pembayaran::count())->toBe(0);
+    expect(file_exists($lama))->toBeFalse()->and(jumlahPembayaran())->toBe(0);
 });
 
 it('impor_berhasil_menyebut_jumlah_dan_total', function () {

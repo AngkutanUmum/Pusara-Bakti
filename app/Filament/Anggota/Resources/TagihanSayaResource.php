@@ -54,11 +54,12 @@ class TagihanSayaResource extends Resource
     {
         return $table
             ->paginated(false) // data satu KK kecil; kartu layar kecil memuat semua baris yang sama
-            ->modifyQueryUsing(fn ($query) => $query->denganTerbayar())
+            ->modifyQueryUsing(fn ($query) => $query->denganTerbayar()->with('anggota'))
             ->defaultSort('tahun', 'desc')
             ->columns([
                 TextColumn::make('tahun')->label('Tahun'),
-                TextColumn::make('jumlah')->label('Tagihan')->formatStateUsing(fn ($state) => Rupiah::format((int) $state)),
+                TextColumn::make('anggota.nama')->label('Atas nama'),
+                TextColumn::make('nominal')->label('Tagihan')->state(fn (Tagihan $record) => Rupiah::format($record->nominal())),
                 TextColumn::make('sisa')->label('Sisa')->state(fn (Tagihan $record) => Rupiah::format($record->sisa())),
                 TextColumn::make('status')->label('Status')->badge()
                     ->state(fn (Tagihan $record) => self::status($record))
@@ -72,15 +73,16 @@ class TagihanSayaResource extends Resource
         return $infolist->schema([
             Section::make('Tagihan')->schema([
                 TextEntry::make('tahun')->label('Tahun'),
-                TextEntry::make('jumlah')->label('Tagihan')->formatStateUsing(fn ($state) => Rupiah::format((int) $state)),
+                TextEntry::make('anggota.nama')->label('Atas nama'),
+                TextEntry::make('nominal')->label('Tagihan')->state(fn (Tagihan $record) => Rupiah::format($record->nominal())),
                 TextEntry::make('sisa')->label('Sisa')->state(fn (Tagihan $record) => Rupiah::format($record->sisa())),
                 TextEntry::make('status')->label('Status')->state(fn (Tagihan $record) => self::status($record)),
             ])->columns(['default' => 2, 'md' => 4]),
             Section::make('Riwayat pembayaran')->schema([
-                RepeatableEntry::make('pembayaran')->label('')->schema([
+                RepeatableEntry::make('kas')->label('')->schema([
                     TextEntry::make('tanggal')->label('Tanggal')->date('d M Y'),
-                    TextEntry::make('jumlah')->label('Jumlah')->formatStateUsing(fn ($state) => Rupiah::format((int) $state)),
-                    TextEntry::make('tahap')->label('Tahap')->placeholder('-'),
+                    TextEntry::make('masuk')->label('Jumlah')->formatStateUsing(fn ($state) => Rupiah::format((int) $state)),
+                    TextEntry::make('kode_pembayaran')->label('Kode')->placeholder('-'),
                 ])->columns(3)->placeholder('Belum ada pembayaran.'),
             ]),
         ]);

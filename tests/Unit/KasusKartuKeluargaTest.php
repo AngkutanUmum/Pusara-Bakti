@@ -44,10 +44,10 @@ it('kasus tanggungan menyalin alamat kepala dan menolak kepala sebagai jenis kel
     expect(fn () => app(KasusService::class)->buat(dataKasusKk($istri, 'keluarga')))->toThrow(ValidationException::class); // duplikat
 });
 
-it('kepala wafat dengan istri hidup: penerus wajib, kepala_id pindah, tunggakan dibebankan ke penerus', function () {
+it('kepala wafat dengan istri hidup: penerus wajib, kepala_id pindah, tunggakan tetap milik KK', function () {
     $kepala = Anggota::factory()->create();
     $istri = Anggota::factory()->tanggungan($kepala)->create();
-    $t = Tagihan::create(['anggota_id' => $kepala->id, 'tahun' => 2025, 'jumlah' => 125000]);
+    $t = Tagihan::create(['anggota_id' => $kepala->id, 'tahun' => 2025]);
     $k = kasusSiapTutup($kepala, 'anggota_utama');
 
     expect(fn () => app(KasusService::class)->tutup($k, KeputusanTunggakan::DibebankanPenerus))
@@ -59,7 +59,7 @@ it('kepala wafat dengan istri hidup: penerus wajib, kepala_id pindah, tunggakan 
         ->and($kepala->kartuKeluarga->fresh()->kepala_id)->toBe($istri->id)
         ->and($istri->fresh()->hubungan)->toBe('kepala')
         ->and($istri->fresh()->labelWilayah())->toBe($kepala->labelWilayah())
-        ->and($t->fresh()->anggota_id)->toBe($istri->id);
+        ->and($t->fresh()->kartu_keluarga_id)->toBe($istri->kartu_keluarga_id)->and($t->fresh()->lunas())->toBeFalse();
 });
 
 it('penerus harus anggota hidup dari KK yang sama', function () {

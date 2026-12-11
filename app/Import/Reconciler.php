@@ -153,20 +153,21 @@ class Reconciler
         }
 
         $sheet = collect(config('import.sheet_kas'))->last() ?? 'kas';
-        $this->isu($sheet, null, 'rekonsiliasi', "Saldo buku kas lama per {$tanggal->toDateString()}: seharusnya {$this->rupiah($harus)}, "
+        // Tanpa saldo awal dan dengan iuran dari sheet iuran, selisih dengan buku kas lama memang bisa terjadi.
+        $this->isu($sheet, null, 'rekonsiliasi', "Saldo buku kas per {$tanggal->toDateString()}: seharusnya {$this->rupiah($harus)}, "
             ."hasil impor {$this->rupiah($saldo)}, selisih {$this->rupiah($saldo - $harus)}. Tidak diperbaiki otomatis.");
 
         return 1;
     }
 
-    /** Tagihan tahun itu di wilayah itu yang sudah lunas (Σ pembayaran ≥ jumlah, atau diputihkan). */
+    /** Tagihan tahun itu di wilayah itu yang sudah lunas (Σ kas iuran ≥ nominal tarif, atau diputihkan). */
     private function jumlahLunas(array $lokasi, int $tahun): int
     {
         return Tagihan::where('tahun', $tahun)
             ->whereHas('anggota', fn ($q) => $q->diLokasi($lokasi))
-            ->withSum('pembayaran', 'jumlah')
+            ->denganTerbayar()
             ->get()
-            ->filter(fn (Tagihan $t) => $t->diputihkan() || (int) $t->pembayaran_sum_jumlah >= (int) $t->jumlah)
+            ->filter(fn (Tagihan $t) => $t->lunas())
             ->count();
     }
 

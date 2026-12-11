@@ -3,7 +3,6 @@
 use App\Import\RtSheetImporter;
 use App\Models\Anggota;
 use App\Models\ImportIssue;
-use App\Models\Pembayaran;
 use Database\Seeders\TarifIuranSeeder;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -54,9 +53,9 @@ function buatRtAsli(): string
     return $path;
 }
 
-function bayarTahun(string $nama, int $tahun): Pembayaran
+function bayarTahun(string $nama, int $tahun): object
 {
-    return Pembayaran::whereHas('tagihan', fn ($q) => $q->where('tahun', $tahun)
+    return pembayaranUntuk(fn ($q) => $q->where('tahun', $tahun)
         ->whereHas('anggota', fn ($a) => $a->where('nama', $nama)))->firstOrFail();
 }
 
@@ -72,12 +71,13 @@ afterEach(fn () => @unlink($this->path));
 it('kelompok_kolom_tahun_mengikuti_kolom_nominal_bukan_label_status', function () {
     $p = fn (int $t) => [bayarTahun('Anggota Satu', $t)->jumlah, bayarTahun('Anggota Satu', $t)->infaq_yayasan, bayarTahun('Anggota Satu', $t)->infaq_pb];
 
-    expect($p(2017))->toBe([100000, 6000, 4000])  // "Infaq ke yysn" / "nfaq ke PB"
-        ->and($p(2018))->toBe([100000, 6000, 4000])  // kepala "2018" + "Status byr 2017" salah label
+    // Rincian infaq dihitung ulang dari tarif (yayasan dulu); yang diuji di sini nominal dan kolom tahunnya.
+    expect($p(2017))->toBe([100000, 6000, 94000])  // "Infaq ke yysn" / "nfaq ke PB"
+        ->and($p(2018))->toBe([100000, 6000, 94000])  // kepala "2018" + "Status byr 2017" salah label
         ->and(bayarTahun('Anggota Satu', 2018)->tanggal->toDateString())->toBe('2018-07-03')
-        ->and($p(2019))->toBe([125000, 6000, 4000])  // "Bayar 2019" + "Lunas 2019" (= status)
-        ->and($p(2020))->toBe([125000, 6000, 4000])  // "Lunas 2020" eksplisit menang atas kolom "2020" polos
-        ->and([bayarTahun('Anggota Dua', 2019)->jumlah, bayarTahun('Anggota Dua', 2019)->infaq_pb])->toBe([150000, 29000]);
+        ->and($p(2019))->toBe([125000, 6000, 119000])  // "Bayar 2019" + "Lunas 2019" (= status)
+        ->and($p(2020))->toBe([125000, 6000, 119000])  // "Lunas 2020" eksplisit menang atas kolom "2020" polos
+        ->and([bayarTahun('Anggota Dua', 2019)->jumlah, bayarTahun('Anggota Dua', 2019)->infaq_pb])->toBe([150000, 144000]);
 });
 
 it('status_angka_satu_berarti_lunas_tidak_masuk_keterangan', function () {
@@ -117,8 +117,8 @@ it('baris_sisa_pembukuan_bukan_anggota_tetapi_jadi_isu', function () {
 it('sel_berisi_spasi_dianggap_kosong', function () {
     // Satu-satunya isu baris 6 adalah kelebihan_tarif untuk Bayar 2019 = 150000 (> tarif 125000), bukan dari sel spasi.
     expect(ImportIssue::where('baris', 6)->pluck('jenis')->all())->toBe(['kelebihan_tarif'])
-        ->and(Pembayaran::whereHas('tagihan', fn ($q) => $q->where('tahun', 2017)
-            ->whereHas('anggota', fn ($a) => $a->where('nama', 'Anggota Dua')))->exists())->toBeFalse();
+        ->and(pembayaranUntuk(fn ($q) => $q->where('tahun', 2017)
+            ->whereHas('anggota', fn ($a) => $a->where('nama', 'Anggota Dua')))->isEmpty())->toBeTrue();
 });
 
 it('blok_kedua_dengan_kepala_sendiri_tetap_diimpor', function () {

@@ -22,19 +22,21 @@ return new class extends Migration
             $t->string('uraian');
             $t->unsignedBigInteger('masuk')->default(0);
             $t->unsignedBigInteger('keluar')->default(0);
-            $t->string('akun');
-            $t->foreignId('pembayaran_id')->nullable()->constrained('pembayaran');
-            $t->foreignId('anggota_id')->nullable()->constrained('anggota');
+            $t->string('akun')->nullable(); // kosong hanya untuk hasil impor tanpa kolom Akun; form mewajibkan
+            $t->string('kode_pembayaran')->nullable()->index(); // grup baris dari satu pembayaran iuran, mis. P-0412
+            $t->foreignId('tagihan_id')->nullable()->constrained('tagihan');
+            $t->unsignedBigInteger('infaq_yayasan')->nullable(); // rincian baris iuran: masuk = infaq_yayasan + infaq_pb
+            $t->unsignedBigInteger('infaq_pb')->nullable();
+            $t->foreignId('anggota_id')->nullable()->constrained('anggota'); // pembayar (kepala) atau penerima
+            $t->boolean('dari_impor')->default(false);
             $t->timestamps();
             $t->softDeletes();
-        });
 
-        Schema::create('saldo_awal', function (Blueprint $t) {
-            $t->id();
-            $t->string('akun');
-            $t->date('tanggal');
-            $t->unsignedBigInteger('jumlah');
-            $t->timestamps();
+            $t->index('tanggal');
+            $t->index(['akun', 'tanggal']);
+            $t->index('tagihan_id');
+            $t->index('anggota_id');
+            $t->index('kas_kategori_id');
         });
 
         Schema::create('import_issue', function (Blueprint $t) {
@@ -51,7 +53,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('import_issue');
-        Schema::dropIfExists('saldo_awal');
         Schema::dropIfExists('kas_transaksi');
         Schema::dropIfExists('kas_kategori');
     }

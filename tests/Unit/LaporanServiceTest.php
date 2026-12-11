@@ -7,8 +7,6 @@ use App\Filament\Pages\LaporanKeuangan;
 use App\Models\Anggota;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
-use App\Models\Pembayaran;
-use App\Models\SaldoAwal;
 use App\Models\Tagihan;
 use App\Models\User;
 use App\Services\KasService;
@@ -46,7 +44,7 @@ it('ringkasan_mengelompokkan_per_kategori', function () {
 it('pemindahan_antar_akun_tidak_masuk_laporan', function () {
     kas('Iuran', 100, 0);
     kas('Pemindahan Antar Akun', 500, 0, '2024-03-05', AkunKas::Bsi);
-    kas('Pemindahan Antar Akun', 0, 500, '2024-03-05', AkunKas::Lama);
+    kas('Pemindahan Antar Akun', 0, 500, '2024-03-05', AkunKas::Tunai);
 
     $r = app(LaporanService::class)->ringkasan(...periode());
 
@@ -57,12 +55,12 @@ it('pemindahan_antar_akun_tidak_masuk_laporan', function () {
 });
 
 it('saldo_akhir_sama_dengan_KasService_saldo', function () {
-    SaldoAwal::create(['akun' => AkunKas::Tunai, 'tanggal' => '2023-12-31', 'jumlah' => 1000]);
+    KasTransaksi::factory()->create(['tanggal' => '2023-12-31', 'masuk' => 1000, 'akun' => AkunKas::Tunai, 'uraian' => 'Modal awal uji']);
     kas('Iuran', 400, 0, '2024-02-10');
     kas('Iuran', 100, 0);
     kas('Honor', 0, 30);
     kas('Pemindahan Antar Akun', 500, 0, '2024-03-05', AkunKas::Bsi);
-    kas('Pemindahan Antar Akun', 0, 500, '2024-03-05', AkunKas::Lama);
+    kas('Pemindahan Antar Akun', 0, 500, '2024-03-05', AkunKas::Tunai);
 
     [$dari, $sampai] = periode();
     $r = app(LaporanService::class)->ringkasan($dari, $sampai);
@@ -73,11 +71,11 @@ it('saldo_akhir_sama_dengan_KasService_saldo', function () {
 });
 
 it('titipan_sisa_adalah_diterima_dikurangi_setoran', function () {
-    SaldoAwal::create(['akun' => AkunKas::Tunai, 'tanggal' => '2023-12-31', 'jumlah' => 100000]);
-    Pembayaran::factory()->create(['tanggal' => '2024-01-10', 'infaq_yayasan' => 6000])->delete();
-    Pembayaran::factory()->create(['tanggal' => '2024-01-10', 'infaq_yayasan' => 6000]);
-    Pembayaran::factory()->create(['tanggal' => '2024-03-10', 'infaq_yayasan' => 6000]);
-    Pembayaran::factory()->create(['tanggal' => '2024-05-10', 'infaq_yayasan' => 6000]); // setelah periode
+    KasTransaksi::factory()->create(['tanggal' => '2023-12-31', 'masuk' => 100000, 'akun' => AkunKas::Tunai, 'uraian' => 'Modal awal uji']);
+    kasIuranUji(['tanggal' => '2024-01-10', 'infaq_yayasan' => 6000])->delete();
+    kasIuranUji(['tanggal' => '2024-01-10', 'infaq_yayasan' => 6000]);
+    kasIuranUji(['tanggal' => '2024-03-10', 'infaq_yayasan' => 6000]);
+    kasIuranUji(['tanggal' => '2024-05-10', 'infaq_yayasan' => 6000]); // setelah periode
     kas('Setoran Yayasan', 0, 5000, '2024-02-01');
 
     $r = app(LaporanService::class)->ringkasan(...periode());
@@ -93,12 +91,12 @@ it('kepatuhan_tanpa_anggota_kosong_tanpa_error', function () {
 it('kepatuhan_menghitung_lunas_dari_tagihan_lunas', function () {
     // lunas
     $a1 = Anggota::factory()->create([]);
-    $t1 = Tagihan::factory()->create(['anggota_id' => $a1->id, 'tahun' => 2024, 'jumlah' => 125000]);
-    Pembayaran::factory()->create(['tagihan_id' => $t1->id, 'iuran' => 115000, 'infaq_yayasan' => 6000, 'infaq_pb' => 4000]);
+    $t1 = Tagihan::factory()->create(['anggota_id' => $a1->id, 'tahun' => 2024]);
+    kasIuranUji(['tagihan_id' => $t1->id, 'iuran' => 115000, 'infaq_yayasan' => 6000, 'infaq_pb' => 4000]);
     // bertahap, belum lunas
     $a2 = Anggota::factory()->create([]);
-    $t2 = Tagihan::factory()->create(['anggota_id' => $a2->id, 'tahun' => 2024, 'jumlah' => 125000]);
-    Pembayaran::factory()->create(['tagihan_id' => $t2->id, 'iuran' => 50000, 'infaq_yayasan' => 0, 'infaq_pb' => 0]);
+    $t2 = Tagihan::factory()->create(['anggota_id' => $a2->id, 'tahun' => 2024]);
+    kasIuranUji(['tagihan_id' => $t2->id, 'iuran' => 50000, 'infaq_yayasan' => 0, 'infaq_pb' => 0]);
     // aktif tanpa tagihan: tetap terdaftar
     Anggota::factory()->create([]);
     // aktif tapi bergabung setelah tahun: tidak terdaftar
@@ -106,10 +104,10 @@ it('kepatuhan_menghitung_lunas_dari_tagihan_lunas', function () {
     // nonaktif tanpa tagihan: tidak terdaftar
     Anggota::factory()->create(['status_keanggotaan' => 'tidak_aktif']);
     // pembayaran terhapus tidak dihitung
-    Pembayaran::factory()->create(['tagihan_id' => $t2->id, 'iuran' => 75000, 'infaq_yayasan' => 777, 'infaq_pb' => 0])->delete();
+    kasIuranUji(['tagihan_id' => $t2->id, 'iuran' => 75000, 'infaq_yayasan' => 777, 'infaq_pb' => 0])->delete();
     // tagihan tahun lain tidak dihitung
-    $t3 = Tagihan::factory()->create(['anggota_id' => $a1->id, 'tahun' => 2023, 'jumlah' => 100000]);
-    Pembayaran::factory()->create(['tagihan_id' => $t3->id, 'infaq_yayasan' => 5000]);
+    $t3 = Tagihan::factory()->create(['anggota_id' => $a1->id, 'tahun' => 2023]);
+    kasIuranUji(['tagihan_id' => $t3->id, 'infaq_yayasan' => 5000]);
 
     $baris = app(LaporanService::class)->kepatuhan(2024)->first();
 
@@ -148,14 +146,14 @@ it('ekspor_excel_dan_pdf_bisa_diunduh_admin', function () {
 
 it('ringkasan_selalu_berimbang_untuk_periode_apa_pun', function (string $dari, string $sampai) {
     // Saldo awal akun lama per 31 Des 2016 seperti hasil impor, saldo awal manual di tengah periode, dan pemindahan antar akun.
-    SaldoAwal::create(['akun' => AkunKas::Lama, 'tanggal' => '2016-12-31', 'jumlah' => 180000000]);
-    SaldoAwal::create(['akun' => AkunKas::Tunai, 'tanggal' => '2024-03-15', 'jumlah' => 5000]);
-    kas('Iuran', 1000000, 0, '2017-01-07', AkunKas::Lama);
-    kas('Honor', 0, 200000, '2017-06-01', AkunKas::Lama);
-    kas('Pemindahan Antar Akun', 0, 1300000, '2017-07-01', AkunKas::Lama);
-    kas('Pemindahan Antar Akun', 1300000, 0, '2017-07-01', AkunKas::Lama);
+    KasTransaksi::factory()->create(['tanggal' => '2016-12-31', 'masuk' => 180000000, 'akun' => AkunKas::Tunai, 'uraian' => 'Modal awal uji']);
+    KasTransaksi::factory()->create(['tanggal' => '2024-03-15', 'masuk' => 5000, 'akun' => AkunKas::Tunai, 'uraian' => 'Modal awal uji']);
+    kas('Iuran', 1000000, 0, '2017-01-07', AkunKas::Tunai);
+    kas('Honor', 0, 200000, '2017-06-01', AkunKas::Tunai);
+    kas('Pemindahan Antar Akun', 0, 1300000, '2017-07-01', AkunKas::Tunai);
+    kas('Pemindahan Antar Akun', 1300000, 0, '2017-07-01', AkunKas::Tunai);
     kas('Infaq', 300, 0, '2024-03-20');
-    kas('Pemindahan Antar Akun', 0, 500, '2024-03-05', AkunKas::Lama);
+    kas('Pemindahan Antar Akun', 0, 500, '2024-03-05', AkunKas::Tunai);
     kas('Pemindahan Antar Akun', 500, 0, '2024-03-05', AkunKas::Bsi);
 
     $r = app(LaporanService::class)->ringkasan(Carbon::parse($dari), Carbon::parse($sampai));
@@ -170,7 +168,7 @@ it('ringkasan_selalu_berimbang_untuk_periode_apa_pun', function (string $dari, s
 ]);
 
 it('ringkasan_2017_memuat_saldo_awal_akun_lama', function () {
-    SaldoAwal::create(['akun' => AkunKas::Lama, 'tanggal' => '2016-12-31', 'jumlah' => 180000000]);
+    KasTransaksi::factory()->create(['tanggal' => '2016-12-31', 'masuk' => 180000000, 'akun' => AkunKas::Tunai, 'uraian' => 'Modal awal uji']);
 
     $r = app(LaporanService::class)->ringkasan(Carbon::parse('2017-01-01'), Carbon::parse('2017-12-31'));
 

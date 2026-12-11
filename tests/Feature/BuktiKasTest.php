@@ -8,8 +8,8 @@ use App\Filament\Resources\KasTransaksiResource\Pages\CreateKasTransaksi;
 use App\Filament\Resources\KasTransaksiResource\Pages\ListKasTransaksi;
 use App\Filament\Resources\KasusResource\Pages\ViewKasus;
 use App\Filament\Resources\KasusResource\RelationManagers\BiayaRelationManager;
-use App\Filament\Resources\PembayaranResource\Pages\CreatePembayaran;
 use App\Filament\Resources\PerbaikanResource\Pages\ListPerbaikan;
+use App\Filament\Resources\TagihanResource\Pages\ListTagihan;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
@@ -63,14 +63,14 @@ it('bukti boleh gambar atau pdf, berkas lain ditolak', function () {
 });
 
 it('pembayaran iuran wajib bukti dan buktinya ada di baris kas iuran', function () {
-    $t = Tagihan::factory()->create(['tahun' => 2025, 'jumlah' => 125000]);
-    $isi = ['tagihan_id' => $t->id, 'iuran' => 115000, 'infaq_yayasan' => 6000, 'infaq_pb' => 4000, 'tanggal' => '2025-03-01', 'akun' => 'tunai'];
+    $a = Anggota::factory()->create();
+    Tagihan::factory()->create(['anggota_id' => $a->id, 'tahun' => 2025]);
+    $isi = ['kartu_keluarga_id' => $a->kartu_keluarga_id, 'jumlah' => 125000, 'tanggal' => '2025-03-01', 'akun' => 'tunai'];
 
-    Livewire::test(CreatePembayaran::class)->fillForm($isi)->call('create')->assertHasFormErrors(['bukti' => 'required']);
-    Livewire::test(CreatePembayaran::class)->fillForm($isi + ['bukti' => buktiUji()])->call('create')->assertHasNoFormErrors();
+    Livewire::test(ListTagihan::class)->callAction('catatPembayaran', $isi)->assertHasActionErrors(['bukti' => 'required']);
+    Livewire::test(ListTagihan::class)->callAction('catatPembayaran', $isi + ['bukti' => buktiUji()])->assertHasNoActionErrors();
     buktiKasDisimpan(KasTransaksi::sole());
 });
-
 it('biaya di halaman kasus wajib bukti', function () {
     $a = Anggota::factory()->create(['tahun_gabung' => 2010]);
     $k = app(KasusService::class)->buat([

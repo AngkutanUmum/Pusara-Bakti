@@ -106,7 +106,7 @@ test('halaman Admin/Bendahara memenuhi aksesibilitas dasar', function (string $u
     expect(($this->periksa)(strtr($url, array_map('strval', $ids))))->toBe([]);
 })->with([
     '/admin', '/admin/anggotas', '/admin/anggotas/create', '/admin/anggotas/{anggota}/edit', '/admin/akun-anggota',
-    '/admin/permintaan-perubahan', '/admin/tagihans', '/admin/pembayarans', '/admin/pembayarans/create',
+    '/admin/permintaan-perubahan', '/admin/tagihans',
     '/admin/kas-transaksis', '/admin/kas-transaksis/create', '/admin/laporan-keuangan', '/admin/kepatuhan-iuran',
     '/admin/kasuses', '/admin/kasuses/create', '/admin/kasuses/{kasus}', '/admin/kasuses/{kasus}/edit', '/admin/rekap-kasus',
     '/admin/asets', '/admin/asets/{aset}/edit', '/admin/pemakaian-asets', '/admin/bahans', '/admin/bahans/{bahan}/edit',

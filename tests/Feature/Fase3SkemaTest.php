@@ -73,7 +73,7 @@ it('kasus_uangDukaDibayar_dan_santunanDibayar_melihat_kas_berkategori_dan_ber_ka
     $svc->catatKeluar(now(), 'Uang Duka', 'x', 1100000, AkunKas::Tunai, $lain->id);
     // Baris Uang Duka tanpa kasus kini hanya ada dari impor buku kas lama (catat manual ditolak).
     KasTransaksi::create(['tanggal' => now()->toDateString(), 'kas_kategori_id' => KasKategori::where('nama', 'Uang Duka')->value('id'),
-        'uraian' => 'tanpa kasus', 'masuk' => 0, 'keluar' => 1100000, 'akun' => AkunKas::Lama, 'sumber' => '2020!1']);
+        'uraian' => 'tanpa kasus', 'masuk' => 0, 'keluar' => 1100000, 'akun' => AkunKas::Tunai, 'sumber' => '2020!1']);
     expect($kasus->uangDukaDibayar())->toBeFalse();
     $svc->catatKeluar(now(), 'Uang Duka', 'x', 1100000, AkunKas::Tunai, $kasus->id);
     expect($kasus->uangDukaDibayar())->toBeTrue()->and($kasus->santunanDibayar())->toBeFalse();

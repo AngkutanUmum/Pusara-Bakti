@@ -5,13 +5,12 @@ namespace App\Services;
 use App\Enums\AkunKas;
 use App\Enums\JenisAlmarhum;
 use App\Models\Anggota;
+use App\Models\KartuKeluarga;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
-use App\Models\Pembayaran;
-use App\Models\SaldoAwal;
+use App\Models\Tagihan;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class LaporanService
 {
@@ -35,19 +34,14 @@ class LaporanService
         $pemasukan = $baris->filter(fn ($b) => $b->masuk > 0)->pluck('masuk', 'nama')->map(fn ($v) => (int) $v)->all();
         $pengeluaran = $baris->filter(fn ($b) => $b->keluar > 0)->pluck('keluar', 'nama')->map(fn ($v) => (int) $v)->all();
 
-        $diterima = (int) Pembayaran::query()->whereDate('tanggal', '<=', $sampai->toDateString())->sum('infaq_yayasan');
+        $diterima = (int) KasTransaksi::query()->whereDate('tanggal', '<=', $sampai->toDateString())->sum('infaq_yayasan');
         $disetor = (int) KasTransaksi::query()
             ->whereHas('kategori', fn ($q) => $q->where('nama', 'Setoran Yayasan'))
             ->whereDate('tanggal', '<=', $sampai->toDateString())
             ->sum('keluar');
         $sisa = $diterima - $disetor;
         $saldoAkhir = $this->kas->saldo(null, $sampai);
-        // Saldo awal yang tanggalnya di dalam periode (mis. saldo awal akun baru yang diisi manual) dihitung sebagai
-        // bagian saldo awal periode, bukan pemasukan, agar saldo awal + masuk − keluar selalu = saldo akhir.
-        $saldoAwal = $this->kas->saldo(null, $dari->copy()->subDay()) + (int) SaldoAwal::query()
-            ->whereDate('tanggal', '>=', $dari->toDateString())
-            ->whereDate('tanggal', '<=', $sampai->toDateString())
-            ->sum('jumlah');
+        $saldoAwal = $this->kas->saldo(null, $dari->copy()->subDay());
 
         return [
             'pemasukan' => $pemasukan,
@@ -110,7 +104,9 @@ class LaporanService
         ];
     }
 
-    /** @return array<string,int> saldo per akun pada tanggal $sampai, kunci = nilai AkunKas */
+    public const AKUN_KOSONG = 'Belum ada akun';
+
+    /** @return array<string,int> saldo per akun pada tanggal $sampai, kunci = nilai AkunKas (+ AKUN_KOSONG bila ada baris impor tanpa akun) */
     public function saldoPerAkun(CarbonInterface $sampai): array
     {
         $hasil = [];
@@ -118,53 +114,56 @@ class LaporanService
             $hasil[$akun->value] = $this->kas->saldo($akun, $sampai);
         }
 
-        // Akun Lama (buku kas lama) hanya ditampilkan selama masih ada saldonya, agar uang tidak pernah tersembunyi.
-        return $hasil[AkunKas::Lama->value] === 0 ? array_diff_key($hasil, [AkunKas::Lama->value => 0]) : $hasil;
+        // Baris impor yang akunnya belum dilengkapi tetap tampil agar jumlah per akun selalu = saldo total.
+        $kosong = $this->kas->saldo(null, $sampai) - array_sum($hasil);
+
+        return $kosong !== 0 ? $hasil + [self::AKUN_KOSONG => $kosong] : $hasil;
     }
 
-    /** @return Collection<int, array{wilayah:string, terdaftar:int, lunas:int, persen:float, infaq_yayasan:int}> */
+    /**
+     * Kepatuhan per wilayah (lokasi kepala KK): terdaftar = orang yang ditagih tahun ini (punya tagihan atau
+     * semestinya ditagih), lunas = tagihannya lunas/diputihkan.
+     *
+     * @return Collection<int, array{wilayah:string, terdaftar:int, lunas:int, persen:float, infaq_yayasan:int}>
+     */
     public function kepatuhan(int $tahun): Collection
     {
-        $kunci = fn ($x) => json_encode([$x->kawasan, $x->rw === null ? null : (int) $x->rw, $x->rt === null ? null : (int) $x->rt]);
+        // Lokasi KK = kolom milik kepala (kepala selalu memakai alamatnya sendiri).
+        $lokasi = fn (?KartuKeluarga $kk): array => [$kk?->kepala?->kawasan, $kk?->kepala?->rw, $kk?->kepala?->rt];
 
-        // Satu query: tagihan tahun ini beserta total terbayar dan infaq Yayasan (pembayaran terhapus tidak ikut).
-        $tagihan = DB::table('tagihan')
-            ->join('anggota', 'anggota.id', '=', 'tagihan.anggota_id')
-            ->leftJoin('pembayaran', function ($j) {
-                $j->on('pembayaran.tagihan_id', '=', 'tagihan.id')->whereNull('pembayaran.deleted_at');
-            })
-            ->where('tagihan.tahun', $tahun)
-            ->groupBy('tagihan.id', 'tagihan.anggota_id', 'tagihan.jumlah', 'tagihan.diputihkan_pada', 'anggota.kawasan', 'anggota.rw', 'anggota.rt')
-            ->selectRaw('tagihan.anggota_id, tagihan.jumlah, tagihan.diputihkan_pada, anggota.kawasan, anggota.rw, anggota.rt, COALESCE(SUM(pembayaran.jumlah), 0) as terbayar, COALESCE(SUM(pembayaran.infaq_yayasan), 0) as yayasan')
-            ->get()
-            ->groupBy($kunci);
-
-        // Yang semestinya ditagih tahun ini, walau belum punya tagihan. Kepala KK selalu punya wilayah sendiri.
+        $tagihan = Tagihan::where('tahun', $tahun)->denganTerbayar()->withSum('kas as yayasan', 'infaq_yayasan')
+            ->with('kartuKeluarga.kepala')->get();
         $aktif = Anggota::ditagih()
             ->where(fn ($q) => $q->whereNull('tahun_gabung')->orWhere('tahun_gabung', '<=', $tahun))
-            ->get(['id', 'kawasan', 'rw', 'rt'])
-            ->groupBy($kunci);
+            ->with('kartuKeluarga.kepala')->get(['id', 'kartu_keluarga_id']);
 
-        return $tagihan->keys()->merge($aktif->keys())->unique()
-            ->map(fn ($k) => json_decode($k, true))
-            ->sortBy([[0, 'asc'], [1, 'asc'], [2, 'asc']])
-            ->map(function (array $w) use ($tagihan, $aktif) {
-                $k = json_encode($w);
-                $t = $tagihan->get($k, collect());
-                $terdaftar = $t->pluck('anggota_id')
-                    ->merge($aktif->get($k, collect())->pluck('id'))
-                    ->unique()
-                    ->count();
-                // Tagihan yang diputihkan (penutupan kasus tidak mampu) dihitung lunas.
-                $lunas = $t->filter(fn ($x) => $x->diputihkan_pada !== null || (int) $x->terbayar >= (int) $x->jumlah)->count();
+        $baris = [];
+        foreach ($tagihan as $t) {
+            $k = json_encode($lokasi($t->kartuKeluarga));
+            $baris[$k]['orang'][$t->anggota_id] = true;
+            $baris[$k]['lunas'] = ($baris[$k]['lunas'] ?? 0) + ($t->lunas() ? 1 : 0);
+            $baris[$k]['yayasan'] = ($baris[$k]['yayasan'] ?? 0) + (int) $t->yayasan;
+        }
+        foreach ($aktif as $a) {
+            $baris[json_encode($lokasi($a->kartuKeluarga))]['orang'][$a->id] = true;
+        }
+
+        return collect($baris)
+            ->map(function (array $b, string $k) {
+                $terdaftar = count($b['orang']);
+                $lunas = $b['lunas'] ?? 0;
 
                 return [
-                    'wilayah' => Anggota::formatWilayah(...$w),
+                    'kunci' => json_decode($k, true),
+                    'wilayah' => Anggota::formatWilayah(...json_decode($k, true)),
                     'terdaftar' => $terdaftar,
                     'lunas' => $lunas,
                     'persen' => $terdaftar > 0 ? round($lunas / $terdaftar * 100, 1) : 0.0,
-                    'infaq_yayasan' => (int) $t->sum('yayasan'),
+                    'infaq_yayasan' => $b['yayasan'] ?? 0,
                 ];
-            })->values();
+            })
+            ->sortBy([fn ($x, $y) => $x['kunci'] <=> $y['kunci']])
+            ->map(fn (array $r) => array_diff_key($r, ['kunci' => true]))
+            ->values();
     }
 }

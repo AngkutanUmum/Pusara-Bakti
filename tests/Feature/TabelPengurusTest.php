@@ -4,13 +4,11 @@ use App\Enums\Peran;
 use App\Enums\StatusAnggota;
 use App\Filament\Resources\AnggotaResource\Pages\ListAnggotas;
 use App\Filament\Resources\KasTransaksiResource\Pages\ListKasTransaksi;
-use App\Filament\Resources\PembayaranResource\Pages\ListPembayaran;
 use App\Filament\Resources\TagihanResource\Pages\ListTagihan;
 use App\Filament\Support\TabelPengurus;
 use App\Models\Anggota;
 use App\Models\KartuKeluarga;
 use App\Models\KasKategori;
-use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
 use Filament\Support\Enums\Alignment;
@@ -72,11 +70,11 @@ it('tanggal memakai format 5 Des 2026', function () {
 
 it('status tagihan di daftar tertulis Lunas Sebagian Belum lunas', function () {
     masukTabel();
-    $lunas = Tagihan::factory()->create(['jumlah' => 100000]);
-    Pembayaran::factory()->create(['tagihan_id' => $lunas->id, 'iuran' => 100000, 'jumlah' => 100000]);
-    $sebagian = Tagihan::factory()->create(['jumlah' => 100000]);
-    Pembayaran::factory()->create(['tagihan_id' => $sebagian->id, 'iuran' => 40000, 'jumlah' => 40000]);
-    $belum = Tagihan::factory()->create(['jumlah' => 100000]);
+    $lunas = Tagihan::factory()->create();
+    kasIuranUji(['tagihan_id' => $lunas->id, 'jumlah' => 125000]);
+    $sebagian = Tagihan::factory()->create();
+    kasIuranUji(['tagihan_id' => $sebagian->id, 'jumlah' => 40000]);
+    $belum = Tagihan::factory()->create();
 
     Livewire::test(ListTagihan::class)
         ->assertTableColumnFormattedStateSet('status_bayar', 'Lunas', $lunas)
@@ -173,11 +171,12 @@ function isiTagihanPembayaran(int $dari, int $n): void
     $ids = range($dari, $dari + $n - 1);
     isiKepalaMassal($dari, $n, fn ($i) => ['nama' => "Warga {$i}", 'kawasan' => 'Duta Indah', 'rw' => 15, 'rt' => 1]);
     DB::table('tagihan')->insert(collect($ids)->map(fn ($i) => [
-        'id' => $i, 'anggota_id' => $i, 'tahun' => 2024, 'jumlah' => 125000, 'created_at' => now(), 'updated_at' => now(),
+        'id' => $i, 'anggota_id' => $i, 'kartu_keluarga_id' => $i, 'tahun' => 2024, 'created_at' => now(), 'updated_at' => now(),
     ])->all());
-    DB::table('pembayaran')->insert(collect($ids)->map(fn ($i) => [
-        'tagihan_id' => $i, 'tanggal' => '2026-03-01', 'iuran' => 50000, 'infaq_yayasan' => 0, 'infaq_pb' => 0, 'jumlah' => 50000,
-        'dari_impor' => false, 'created_at' => now(), 'updated_at' => now(),
+    $iuran = KasKategori::firstOrCreate(['nama' => 'Iuran'])->id;
+    DB::table('kas_transaksi')->insert(collect($ids)->map(fn ($i) => [
+        'tagihan_id' => $i, 'tanggal' => '2026-03-01', 'kas_kategori_id' => $iuran, 'uraian' => 'Iuran', 'masuk' => 50000, 'keluar' => 0,
+        'akun' => 'tunai', 'infaq_yayasan' => 6000, 'infaq_pb' => 44000, 'kode_pembayaran' => "P-{$i}", 'created_at' => now(), 'updated_at' => now(),
     ])->all());
 }
 
@@ -186,12 +185,12 @@ it('tabel tagihan dan pembayaran dengan 1000 baris memakai jumlah query yang sam
     masukTabel();
     isiTagihanPembayaran(1, 5);
     $tagihanKecil = hitungQuery(ListTagihan::class);
-    $pembayaranKecil = hitungQuery(ListPembayaran::class);
+    $kasKecil = hitungQuery(ListKasTransaksi::class);
     isiTagihanPembayaran(6, 995);
     $tagihanBesar = hitungQuery(ListTagihan::class);
-    $pembayaranBesar = hitungQuery(ListPembayaran::class);
+    $kasBesar = hitungQuery(ListKasTransaksi::class);
 
     expect(Tagihan::count())->toBe(1000)
         ->and($tagihanBesar)->toBe($tagihanKecil)
-        ->and($pembayaranBesar)->toBe($pembayaranKecil);
+        ->and($kasBesar)->toBe($kasKecil);
 });

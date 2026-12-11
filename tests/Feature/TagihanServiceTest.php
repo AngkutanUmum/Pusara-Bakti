@@ -2,11 +2,9 @@
 
 use App\Enums\Peran;
 use App\Enums\StatusAnggota;
-use App\Filament\Resources\PembayaranResource\Pages\CreatePembayaran;
 use App\Filament\Resources\TagihanResource\Pages\ListTagihan;
 use App\Models\Anggota;
 use App\Models\KasTransaksi;
-use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
 use App\Services\TagihanService;
@@ -15,19 +13,20 @@ use Livewire\Livewire;
 
 beforeEach(fn () => $this->seed(TarifIuranSeeder::class));
 
-it('buatUntukTahun_melewati_anggota_tidak_aktif_meninggal_dan_tanggungan', function () {
+it('buatUntukTahun_menagih_setiap_orang_hidup_dan_aktif_termasuk_tanggungan', function () {
     $aktif = Anggota::factory()->create(['tahun_gabung' => 2017]);
-    $tanpaTahun = Anggota::factory()->create(['tahun_gabung' => null]);
+    $istri = Anggota::factory()->tanggungan($aktif)->create(['tahun_gabung' => 2017]);
+    $anak = Anggota::factory()->tanggungan($aktif, 'anak')->create(['tahun_gabung' => null]);
+    Anggota::factory()->tanggungan($aktif, 'anak')->create(['tanggal_meninggal' => '2024-05-01']);
     Anggota::factory()->create(['tahun_gabung' => 2030]);
     Anggota::factory()->create(['status_keanggotaan' => StatusAnggota::TidakAktif, 'tahun_gabung' => 2017]);
-    Anggota::factory()->create(['tanggal_meninggal' => '2024-05-01', 'tahun_gabung' => 2017]);
-    Anggota::factory()->tanggungan($aktif)->create(['tahun_gabung' => 2017]); // tahap 1: hanya kepala KK ditagih
 
     $dibuat = (new TagihanService)->buatUntukTahun(2025);
 
-    expect($dibuat)->toBe(2)->and(Tagihan::count())->toBe(2);
-    expect(Tagihan::where('anggota_id', $aktif->id)->first()->jumlah)->toBe(125000);
-    expect(Tagihan::where('anggota_id', $tanpaTahun->id)->exists())->toBeTrue();
+    expect($dibuat)->toBe(3)
+        ->and(Tagihan::pluck('anggota_id')->sort()->values()->all())->toBe([$aktif->id, $istri->id, $anak->id])
+        ->and(Tagihan::pluck('kartu_keluarga_id')->unique()->all())->toBe([$aktif->kartu_keluarga_id])
+        ->and(Tagihan::first()->nominal())->toBe(125000);
 });
 
 it('buatUntukTahun_dua_kali_tidak_membuat_ganda', function () {
@@ -52,23 +51,6 @@ it('buatUntukTahun_tanpa_tarif_melempar_error_dan_tidak_membuat_tagihan', functi
     expect(Tagihan::count())->toBe(0);
 });
 
-it('form_pembayaran_mengisi_pecahan_dan_membuat_kas', function () {
-    $user = User::factory()->create(['peran' => Peran::Staff]);
-    test()->actingAs($user);
-    $tagihan = Tagihan::factory()->create(['tahun' => 2019, 'jumlah' => 125000]);
-
-    Livewire::test(CreatePembayaran::class)
-        ->fillForm(['bukti' => buktiUji(), 'tagihan_id' => $tagihan->id])
-        ->set('data.jumlah_input', 150000)
-        ->assertFormSet(['iuran' => 115000, 'infaq_yayasan' => 6000, 'infaq_pb' => 29000])
-        ->fillForm(['tanggal' => '2024-03-01', 'akun' => 'bsi'])
-        ->call('create')
-        ->assertHasNoFormErrors();
-
-    expect(Pembayaran::count())->toBe(1);
-    expect(KasTransaksi::first()->masuk)->toBe(150000);
-});
-
 it('hanya_bisaUbah_melihat_aksi_buat_tagihan', function () {
     test()->actingAs(User::factory()->create(['peran' => Peran::Pimpinan]));
     Livewire::test(ListTagihan::class)
@@ -86,7 +68,7 @@ it('filter_lunas_dan_belum_lunas_di_daftar_tagihan', function () {
     test()->actingAs(User::factory()->create(['peran' => Peran::Pimpinan]));
     $lunas = Tagihan::factory()->create();
     $belum = Tagihan::factory()->create();
-    Pembayaran::factory()->create(['tagihan_id' => $lunas->id]);
+    bayarTagihanUji($lunas);
 
     Livewire::test(ListTagihan::class)
         ->filterTable('lunas')
@@ -94,4 +76,24 @@ it('filter_lunas_dan_belum_lunas_di_daftar_tagihan', function () {
         ->resetTableFilters()
         ->filterTable('belum_lunas')
         ->assertCanSeeTableRecords([$belum])->assertCanNotSeeTableRecords([$lunas]);
+});
+
+it('catat_pembayaran_per_kk_dari_daftar_tagihan_membuat_baris_kas_berkode', function () {
+    test()->actingAs(User::factory()->create(['peran' => Peran::Staff]));
+    $kepala = Anggota::factory()->create(['nama' => 'Pak Budi']);
+    $t = Tagihan::create(['anggota_id' => $kepala->id, 'tahun' => 2024]);
+
+    Livewire::test(ListTagihan::class)
+        ->callAction('catatPembayaran', [
+            'kartu_keluarga_id' => $kepala->kartu_keluarga_id, 'jumlah' => '125.000', 'tanggal' => '2024-03-01',
+            'akun' => 'bsi', 'bukti' => buktiUji(),
+        ])
+        ->assertHasNoActionErrors()
+        ->assertNotified();
+
+    expect($t->fresh()->lunas())->toBeTrue()
+        ->and(KasTransaksi::where('tagihan_id', $t->id)->sole()->kode_pembayaran)->toBe('P-0001');
+
+    test()->actingAs(User::factory()->create(['peran' => Peran::Pimpinan]));
+    Livewire::test(ListTagihan::class)->assertActionHidden('catatPembayaran');
 });

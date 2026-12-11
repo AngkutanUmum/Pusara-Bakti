@@ -1,63 +1,90 @@
 <?php
 
 use App\Enums\AkunKas;
+use App\Enums\JenisPersetujuan;
+use App\Exceptions\PersetujuanDiperlukanException;
+use App\Models\Anggota;
 use App\Models\KasTransaksi;
 use App\Models\Tagihan;
 use App\Models\TarifIuran;
 use App\Services\PembayaranService;
-use Database\Seeders\TarifIuranSeeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
-beforeEach(fn () => $this->seed(TarifIuranSeeder::class));
-
-it('pecah_memisahkan_komponen_sesuai_tarif', function (int $tahun, int $jumlah, array $harapan) {
-    $hasil = (new PembayaranService)->pecah(TarifIuran::untukTahun($tahun), $jumlah);
-
-    expect([$hasil['iuran'], $hasil['infaq_yayasan'], $hasil['infaq_pb']])->toBe($harapan);
-})->with([
-    'standar 2019' => [2019, 125000, [115000, 6000, 4000]],
-    'lebih bayar jadi infaq pb' => [2019, 150000, [115000, 6000, 29000]],
-    'kurang bayar' => [2019, 50000, [40000, 6000, 4000]],
-    'tarif 2018' => [2018, 100000, [90000, 6000, 4000]],
-    'lebih kecil dari infaq' => [2019, 8000, [0, 6000, 2000]],
-    'nol' => [2019, 0, [0, 0, 0]],
-]);
-
-it('catat_biasa_membuat_satu_kas_masuk_senilai_jumlah', function () {
-    $tagihan = Tagihan::factory()->create(['tahun' => 2019, 'jumlah' => 125000]);
-    $service = new PembayaranService;
-    $pecahan = $service->pecah(TarifIuran::untukTahun(2019), 125000);
-
-    $p = $service->catat($tagihan, now()->parse('2024-03-01'), $pecahan, AkunKas::Bsi, 2, 'cicil');
-
-    expect($p->jumlah)->toBe(125000)->and($p->dari_impor)->toBeFalse();
-    $kas = KasTransaksi::all();
-    expect($kas)->toHaveCount(1);
-    $k = $kas->first();
-    expect($k->masuk)->toBe(125000)->and($k->keluar)->toBe(0)
-        ->and($k->akun)->toBe(AkunKas::Bsi)
-        ->and($k->pembayaran_id)->toBe($p->id)
-        ->and($k->anggota_id)->toBe($tagihan->anggota_id)
-        ->and($k->kategori->nama)->toBe('Iuran')
-        ->and($k->uraian)->toContain('2019')->toContain($tagihan->anggota->nama);
+beforeEach(function () {
+    foreach ([2024, 2025] as $th) {
+        TarifIuran::updateOrCreate(['tahun' => $th], ['nominal' => 125000, 'infaq_yayasan' => 6000]);
+    }
+    $this->kepala = Anggota::factory()->create();
+    $this->istri = Anggota::factory()->tanggungan($this->kepala)->create();
+    $this->kk = $this->kepala->kartuKeluarga;
+    // Dibuat acak urutannya: alokasi harus mengurutkan sendiri.
+    $this->t = [];
+    foreach ([[2025, 'istri'], [2024, 'istri'], [2025, 'kepala'], [2024, 'kepala']] as [$th, $siapa]) {
+        $this->t["{$siapa}{$th}"] = Tagihan::create(['anggota_id' => $this->{$siapa}->id, 'tahun' => $th]);
+    }
 });
 
-it('catat_dari_impor_tidak_membuat_kas', function () {
-    $tagihan = Tagihan::factory()->create(['tahun' => 2019, 'jumlah' => 125000]);
-    $service = new PembayaranService;
+function bayarUji(int $jumlah, ...$opsi): string
+{
+    return app(PembayaranService::class)->bayar(test()->kk, Carbon::parse('2026-03-01'), $jumlah, AkunKas::Bsi, ...$opsi);
+}
 
-    $p = $service->catat($tagihan, now(), $service->pecah(TarifIuran::untukTahun(2019), 125000), AkunKas::Lama, dariImpor: true);
+it('melunasi tahun tertua dulu, kepala dulu, dan bagian yayasan dulu dalam satu tagihan', function () {
+    $kode = bayarUji(300000);
 
-    expect($p->dari_impor)->toBeTrue()->and(KasTransaksi::count())->toBe(0);
+    expect($kode)->toBe('P-0001')
+        ->and($this->t['kepala2024']->fresh()->lunas())->toBeTrue()
+        ->and($this->t['istri2024']->fresh()->lunas())->toBeTrue()
+        ->and($this->t['kepala2025']->fresh()->terbayar())->toBe(50000)
+        ->and($this->t['istri2025']->fresh()->terbayar())->toBe(0);
+
+    $baris = KasTransaksi::where('kode_pembayaran', $kode)->orderBy('id')->get();
+    expect($baris)->toHaveCount(3)
+        ->and($baris->pluck('tagihan_id')->all())->toBe([$this->t['kepala2024']->id, $this->t['istri2024']->id, $this->t['kepala2025']->id])
+        ->and($baris->map(fn ($b) => [$b->infaq_yayasan, $b->infaq_pb, $b->masuk])->all())
+        ->toBe([[6000, 119000, 125000], [6000, 119000, 125000], [6000, 44000, 50000]])
+        ->and($baris->pluck('anggota_id')->unique()->all())->toBe([$this->kepala->id])
+        ->and($baris->first()->kategori->nama)->toBe('Iuran');
+
+    // Pembayaran berikutnya melanjutkan sisa: yayasan tagihan itu sudah lunas, jadi semuanya bagian PB.
+    $kode2 = bayarUji(10000);
+    expect($kode2)->toBe('P-0002')
+        ->and(KasTransaksi::where('kode_pembayaran', $kode2)->sole()->only(['infaq_yayasan', 'infaq_pb']))->toBe(['infaq_yayasan' => 0, 'infaq_pb' => 10000]);
 });
 
-it('cicilan_dua_tahap_baru_lunas_setelah_total_125000', function () {
-    $tagihan = Tagihan::factory()->create(['tahun' => 2019, 'jumlah' => 125000]);
-    $service = new PembayaranService;
-    $tarif = TarifIuran::untukTahun(2019);
+it('kelebihan bayar menjadi satu baris Infaq berkode sama tanpa tagihan', function () {
+    $kode = bayarUji(520000);
 
-    $service->catat($tagihan, now(), $service->pecah($tarif, 50000), AkunKas::Tunai, 1);
-    expect($tagihan->terbayar())->toBe(50000)->and($tagihan->sisa())->toBe(75000)->and($tagihan->lunas())->toBeFalse();
+    $infaq = KasTransaksi::where('kode_pembayaran', $kode)->whereNull('tagihan_id')->sole();
+    expect($infaq->masuk)->toBe(20000)->and($infaq->kategori->nama)->toBe('Infaq')
+        ->and(Tagihan::all()->every->lunas())->toBeTrue();
+});
 
-    $service->catat($tagihan, now(), $service->pecah($tarif, 75000), AkunKas::Tunai, 2);
-    expect($tagihan->terbayar())->toBe(125000)->and($tagihan->sisa())->toBe(0)->and($tagihan->lunas())->toBeTrue();
+it('tagihan yang dipilih (impor) dibayar langsung, bukan yang tertua', function () {
+    bayarUji(125000, tagihan: collect([$this->t['istri2025']]));
+
+    expect($this->t['istri2025']->fresh()->lunas())->toBeTrue()
+        ->and($this->t['kepala2024']->fresh()->terbayar())->toBe(0);
+});
+
+it('tagihan diputihkan dilewati dan jumlah tidak positif ditolak', function () {
+    $this->t['kepala2024']->update(['diputihkan_pada' => now()]);
+    bayarUji(125000);
+
+    expect($this->t['kepala2024']->kas()->count())->toBe(0)->and($this->t['istri2024']->fresh()->lunas())->toBeTrue();
+    expect(fn () => bayarUji(0))->toThrow(ValidationException::class);
+});
+
+it('hapus pembayaran menghapus semua baris berkode sama dengan satu persetujuan koreksi kas', function () {
+    $kode = bayarUji(300000);
+    $pertama = KasTransaksi::where('kode_pembayaran', $kode)->orderBy('id')->first();
+
+    expect(fn () => app(PembayaranService::class)->hapus($kode))->toThrow(PersetujuanDiperlukanException::class);
+
+    $p = persetujuanDisetujuiUji(JenisPersetujuan::KoreksiKas, 300000, $pertama, 'hapus');
+    app(PembayaranService::class)->hapus($kode, $p->id);
+
+    expect(KasTransaksi::where('kode_pembayaran', $kode)->count())->toBe(0)
+        ->and($this->t['kepala2024']->fresh()->terbayar())->toBe(0);
 });

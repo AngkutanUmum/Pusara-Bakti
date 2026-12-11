@@ -6,7 +6,6 @@ use App\Models\AkunAnggota;
 use App\Models\Anggota;
 use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\Pembayaran;
 use App\Models\Tagihan;
 
 // Fokus Review 2: data terburuk tidak boleh membuat halaman anggota galat.
@@ -23,9 +22,9 @@ beforeEach(function () {
                 Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => "Anak ke-{$i} ".str_repeat('Wijayakusuma', 9)]);
             }
             foreach (range(now()->year - 29, now()->year) as $tahun) {
-                $t = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $tahun, 'jumlah' => 1250000]);
+                $t = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $tahun]);
                 if ($tahun % 3 === 0) {
-                    Pembayaran::create(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'iuran' => 250000]);
+                    kasIuranUji(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'jumlah' => 250000]);
                 }
             }
             Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));

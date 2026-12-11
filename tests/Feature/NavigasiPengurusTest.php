@@ -38,7 +38,7 @@ test('menu dikelompokkan dan berurutan sesuai kelompok', function () {
     expect(navigasiUntuk(Peran::AdminBendahara))->toBe([
         '' => ['Beranda'],
         'Anggota' => ['Anggota', 'Akun anggota', 'Permintaan perubahan'],
-        'Keuangan' => ['Iuran dan tagihan', 'Pembayaran iuran', 'Impor iuran', 'Uang masuk', 'Uang keluar', 'Laporan keuangan', 'Kepatuhan iuran'],
+        'Keuangan' => ['Iuran dan tagihan', 'Impor iuran', 'Uang masuk', 'Uang keluar', 'Laporan keuangan', 'Kepatuhan iuran'],
         'Layanan duka' => ['Kasus', 'Rekap kasus'],
         'Inventaris' => ['Aset', 'Pemakaian aset', 'Bahan', 'Mutasi stok', 'Perbaikan'],
         'Persetujuan' => ['Persetujuan'],
@@ -66,7 +66,6 @@ test('URL input yang disembunyikan dari Pimpinan tetap 403', function () {
     $this->actingAs(User::factory()->create(['peran' => Peran::Pimpinan]));
 
     $this->get('/admin/kas-transaksis/create')->assertForbidden();
-    $this->get('/admin/pembayarans/create')->assertForbidden();
     $this->get('/admin/pengaturan-persetujuan')->assertForbidden();
 });
 
@@ -159,7 +158,7 @@ test('semua halaman ubah kecuali kasus kembali ke daftar', function () {
     $halaman = collect(glob(app_path('Filament/Resources/*/Pages/Edit*.php')))
         ->map(fn (string $f) => 'App\\'.str_replace(['/', '.php'], ['\\', ''], Str::after($f, app_path().'/')));
 
-    expect($halaman)->toHaveCount(8);
+    expect($halaman)->toHaveCount(7);
     foreach ($halaman as $kelas) {
         $pakai = in_array(KembaliKeDaftar::class, class_uses_recursive($kelas), true);
         expect($pakai)->toBe($kelas !== EditKasus::class, $kelas);
@@ -195,7 +194,7 @@ test('semua halaman buat kecuali kasus kembali ke daftar', function () {
     $halaman = collect(glob(app_path('Filament/Resources/*/Pages/Create*.php')))
         ->map(fn (string $f) => 'App\\'.str_replace(['/', '.php'], ['\\', ''], Str::after($f, app_path().'/')));
 
-    expect($halaman)->toHaveCount(8);
+    expect($halaman)->toHaveCount(7);
     foreach ($halaman as $kelas) {
         $pakai = in_array(KembaliKeDaftar::class, class_uses_recursive($kelas), true);
         expect($pakai)->toBe($kelas !== CreateKasus::class, $kelas);

@@ -10,15 +10,15 @@ return new class extends Migration
     {
         Schema::table('tagihan', function (Blueprint $t) {
             $t->timestamp('diputihkan_pada')->nullable();
-            $t->foreignId('diputihkan_kasus_id')->nullable()->constrained('kasus');
+            $t->foreignId('diputihkan_persetujuan_id')->nullable()->constrained('persetujuan'); // persetujuan pimpinan jenis pemutihan
         });
     }
 
     public function down(): void
     {
         Schema::table('tagihan', function (Blueprint $t) {
-            $t->dropForeign(['diputihkan_kasus_id']);
-            $t->dropColumn(['diputihkan_pada', 'diputihkan_kasus_id']);
+            $t->dropConstrainedForeignId('diputihkan_persetujuan_id');
+            $t->dropColumn('diputihkan_pada');
         });
     }
 };

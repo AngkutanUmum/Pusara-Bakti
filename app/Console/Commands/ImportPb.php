@@ -10,7 +10,6 @@ use App\Models\Anggota;
 use App\Models\ImportIssue;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
-use App\Models\Pembayaran;
 use App\Models\TarifIuran;
 use Database\Seeders\KasKategoriSeeder;
 use Database\Seeders\TarifIuranSeeder;
@@ -82,7 +81,7 @@ class ImportPb extends Command
         $this->newLine();
         $this->info('Ringkasan impor ('.round(microtime(true) - $mulai, 1).' detik, memori puncak '.round(memory_get_peak_usage(true) / 1048576).' MB)');
         $this->line('  Anggota: '.Anggota::count()." (baru {$total->anggota})");
-        $this->line('  Pembayaran: '.Pembayaran::count()." (baru {$total->pembayaran})");
+        $this->line('  Pembayaran: '.KasTransaksi::whereNotNull('kode_pembayaran')->distinct()->count('kode_pembayaran')." (baru {$total->pembayaran})");
         $this->line('  Baris kas: '.KasTransaksi::count()." (baru {$total->kas})");
         $this->line("  Rekonsiliasi: {$selisih} selisih");
         foreach ($reconciler->catatan as $c) {

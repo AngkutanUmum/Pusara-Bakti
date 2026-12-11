@@ -89,7 +89,7 @@ it('staff tidak bisa memutuskan lewat widget', function () {
 
 it('ekspor penunggak berisi kolom nama, wilayah, jumlah tahun, total sisa', function () {
     $a = Anggota::factory()->create(['nama' => 'Budi', 'kawasan' => 'Duta Indah', 'rw' => 1, 'rt' => 2]);
-    Tagihan::factory()->create(['anggota_id' => $a->id, 'tahun' => now()->year - 1, 'jumlah' => 125000]);
+    Tagihan::factory()->create(['anggota_id' => $a->id, 'tahun' => now()->year - 1]);
 
     $baris = (new PenunggakExport(app(DasborService::class)->penunggak()))->array();
 

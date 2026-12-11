@@ -437,10 +437,9 @@ class KasusService
             return ['tagihan' => collect(), 'berpotensi_hilang_hak' => false];
         }
 
-        // Kasus keluarga: tagihan KK ada pada kepalanya (tahap ini hanya kepala yang ditagih).
-        $penagih = $k->jenis_almarhum === JenisAlmarhum::Keluarga ? $k->anggota?->kartuKeluarga?->kepala_id : $k->anggota_id;
-
-        return $this->hitungTunggakan($k, Tagihan::where('anggota_id', $penagih)->orderBy('tahun')->get());
+        // Hak layanan bergantung pada iuran seluruh KK: tampilkan tunggakan semua orang di KK almarhum.
+        return $this->hitungTunggakan($k, Tagihan::denganTerbayar()->with('anggota')
+            ->where('kartu_keluarga_id', $k->anggota?->kartu_keluarga_id)->orderBy('tahun')->get());
     }
 
     /**
@@ -527,18 +526,11 @@ class KasusService
                     $this->jadikanKepala($anggota, $barisPenerus);
                 }
 
-                // Tagihan belum lunas (semua tahun) pindah ke penerus beserta pembayarannya; yang lunas tetap riwayat.
-                if ($keputusan === KeputusanTunggakan::DibebankanPenerus) {
-                    foreach ($belumLunas as $t) {
-                        $t->anggota_id = $barisPenerus->id;
-                        $t->save();
-                    }
-                }
-                // Pemutihan: tagihan dianggap lunas tanpa uang masuk, tetap pada anggota lama (penerus mulai bersih).
+                // Dibebankan penerus: tagihan almarhum tetap tagihan KK, yang kini ditagihkan ke kepala baru (tidak dipindah).
+                // Pemutihan: tagihan almarhum dianggap lunas tanpa uang masuk. Persetujuan pimpinan menyusul (tahap 3).
                 if ($keputusan === KeputusanTunggakan::Diputihkan) {
                     foreach ($belumLunas as $t) {
                         $t->diputihkan_pada = now();
-                        $t->diputihkan_kasus_id = $kasus->id;
                         $t->save();
                     }
                 }

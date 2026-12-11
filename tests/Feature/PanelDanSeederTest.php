@@ -35,7 +35,7 @@ it('tarif_2027_tersedia_setelah_seeder', function () {
     $this->seed(TarifIuranSeeder::class);
 
     $t = TarifIuran::untukTahun(2027);
-    expect([$t?->total, $t?->iuran, $t?->infaq_yayasan, $t?->infaq_pb])->toBe([125000, 115000, 6000, 4000]);
+    expect([$t?->nominal, $t?->infaq_yayasan])->toBe([125000, 6000]);
 });
 
 it('seeder_ulang_tidak_mereset_sandi_admin_yang_sudah_ada', function () {

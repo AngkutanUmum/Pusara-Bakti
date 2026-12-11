@@ -5,7 +5,7 @@
             <li>Wajib: {{ implode(', ', \App\Import\ImporIuran::KATA_KUNCI_WAJIB) }}</li>
             <li>Boleh ada: {{ implode(', ', \App\Import\ImporIuran::KATA_KUNCI_OPSIONAL) }}</li>
         </ul>
-        <p class="mt-3 text-base">Kalau kolom Infaq Yayasan dan Infaq PB kosong, pembagiannya dihitung otomatis dari tarif terbaru. Kalau hanya satu yang diisi, kolom yang kosong dihitung 0.</p>
+        <p class="mt-3 text-base">Pembagian Infaq Yayasan dan Infaq PB dihitung otomatis dari tarif tahun itu (bagian yayasan dulu). Kelebihan di atas tagihan dicatat sebagai Infaq.</p>
         <div class="mt-4">
             <x-filament::button type="button" color="gray" wire:click="unduhTemplate">Unduh contoh berkas</x-filament::button>
         </div>

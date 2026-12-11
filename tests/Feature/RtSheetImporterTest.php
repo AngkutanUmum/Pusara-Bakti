@@ -5,7 +5,6 @@ use App\Import\RtSheetImporter;
 use App\Models\Anggota;
 use App\Models\ImportIssue;
 use App\Models\KasTransaksi;
-use App\Models\Pembayaran;
 use Database\Seeders\TarifIuranSeeder;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -25,7 +24,7 @@ function anggotaBernama(string $nama): Anggota
 
 function pembayaranTahun(Anggota $a, int $tahun): Collection
 {
-    return Pembayaran::whereHas('tagihan', fn ($q) => $q->where('anggota_id', $a->id)->where('tahun', $tahun))->get();
+    return pembayaranUntuk(fn ($q) => $q->where('anggota_id', $a->id)->where('tahun', $tahun));
 }
 
 it('setiap_baris_menjadi_kepala_kk_sendiri_di_lokasi_sheet_dengan_jenis_kelamin_kosong_tercatat', function () {
@@ -66,9 +65,10 @@ it('lebih_bayar_dari_kolom_infaq_jadi_pembayaran_tunggal', function () {
     $p = pembayaranTahun(anggotaBernama('Dadang Syarifudin Manalu'), 2019);
 
     expect($p)->toHaveCount(1);
-    expect([$p[0]->iuran, $p[0]->infaq_yayasan, $p[0]->infaq_pb, $p[0]->jumlah])->toBe([115000, 6000, 29000, 150000])
+    expect([$p[0]->infaq_yayasan, $p[0]->infaq_pb, $p[0]->jumlah])->toBe([6000, 144000, 150000])
         ->and($p[0]->dari_impor)->toBeTrue()
-        ->and($p[0]->tagihan->jumlah)->toBe(125000)
+        ->and($p[0]->tagihan->nominal())->toBe(125000)
+        ->and($p[0]->tagihan->lunas())->toBeTrue()
         ->and($p[0]->tanggal->toDateString())->toBe('2019-12-31');
 
     // Lunas 150000 > tarif 125000: tetap dicatat dengan isu kelebihan_tarif (bisa jadi gabungan anggota).
@@ -96,8 +96,8 @@ it('kelebihan_di_atas_tarif_menjadi_infaq_pb_bukan_iuran', function () {
     $ahmad = pembayaranTahun(anggotaBernama('Ahmad'), 2019);
     $budi = pembayaranTahun(anggotaBernama('Budi'), 2019);
     $isu = ImportIssue::where('sheet', 'lebih')->where('jenis', 'kelebihan_tarif')->get();
-    expect([$ahmad[0]->iuran, $ahmad[0]->infaq_yayasan, $ahmad[0]->infaq_pb, $ahmad[0]->jumlah])->toBe([115000, 6000, 29000, 150000])
-        ->and([$budi[0]->iuran, $budi[0]->infaq_yayasan, $budi[0]->infaq_pb])->toBe([115000, 6000, 4000])
+    expect([$ahmad[0]->infaq_yayasan, $ahmad[0]->infaq_pb, $ahmad[0]->jumlah])->toBe([6000, 144000, 150000])
+        ->and([$budi[0]->infaq_yayasan, $budi[0]->infaq_pb])->toBe([6000, 119000])
         ->and($isu)->toHaveCount(1)
         ->and($isu[0]->baris)->toBe(2)
         ->and($isu[0]->pesan)->toContain('Ahmad')->toContain('25000')
@@ -118,7 +118,7 @@ it('nominal_kelipatan_tarif_disimpan_apa_adanya_dengan_isu_multi_tahun', functio
     $p = pembayaranTahun($hendra, 2018);
 
     expect($p)->toHaveCount(1);
-    expect([$p[0]->iuran, $p[0]->infaq_yayasan, $p[0]->infaq_pb, $p[0]->jumlah])->toBe([180000, 12000, 8000, 200000])
+    expect([$p[0]->infaq_yayasan, $p[0]->infaq_pb, $p[0]->jumlah])->toBe([6000, 194000, 200000])
         ->and($p[0]->keterangan)->toBe('byr 2017+2018')
         ->and(pembayaranTahun($hendra, 2017))->toHaveCount(0);
 
@@ -169,19 +169,21 @@ it('tahun_gabung_dan_tanggal_dari_teks', function () {
         ->and($p[0]->tanggal->toDateString())->toBe('2018-07-03');
 });
 
-it('impor_tidak_membuat_kas_transaksi', function () {
-    expect(Pembayaran::count())->toBe(7)
-        ->and(KasTransaksi::count())->toBe(0);
+it('impor_membuat_baris_kas_iuran_tanpa_akun_dengan_satu_isu', function () {
+    expect(jumlahPembayaran())->toBe(7)
+        ->and(KasTransaksi::whereNull('kode_pembayaran')->count())->toBe(0)
+        ->and(KasTransaksi::whereNotNull('akun')->count())->toBe(0)
+        ->and(KasTransaksi::where('dari_impor', false)->count())->toBe(0)
+        ->and(ImportIssue::where('sheet', 'rt1')->where('jenis', 'akun_kosong')->sole()->pesan)->toStartWith('7 pembayaran dari sheet ini');
 });
 
 it('impor_dua_kali_tidak_menggandakan', function () {
-    $sebelum = [Anggota::count(), Pembayaran::count(), ImportIssue::count()];
+    $sebelum = [Anggota::count(), jumlahPembayaran(), ImportIssue::count()];
 
     $kedua = (new RtSheetImporter)->impor($this->path, 'rt1', $this->wilayah);
 
-    expect([Anggota::count(), Pembayaran::count(), ImportIssue::count()])->toBe($sebelum)
-        ->and([$kedua->anggota, $kedua->pembayaran, $kedua->isu])->toBe([0, 0, 0])
-        ->and(KasTransaksi::count())->toBe(0);
+    expect([Anggota::count(), jumlahPembayaran(), ImportIssue::count()])->toBe($sebelum)
+        ->and([$kedua->anggota, $kedua->pembayaran, $kedua->isu])->toBe([0, 0, 0]);
 });
 
 it('sheet_tanpa_kepala_kolom_jadi_isu_bukan_error', function () {

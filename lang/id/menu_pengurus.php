@@ -19,7 +19,6 @@ return [
         'akun_anggota' => ['label' => 'Akun anggota', 'grup' => 'anggota', 'urutan' => 2, 'pimpinan' => false],
         'permintaan_perubahan' => ['label' => 'Permintaan perubahan', 'grup' => 'anggota', 'urutan' => 3],
         'tagihan' => ['label' => 'Iuran dan tagihan', 'grup' => 'uang', 'urutan' => 1],
-        'pembayaran' => ['label' => 'Pembayaran iuran', 'grup' => 'uang', 'urutan' => 2, 'pimpinan' => false],
         'impor_iuran' => ['label' => 'Impor iuran', 'grup' => 'uang', 'urutan' => 3, 'pimpinan' => false],
         'uang_masuk' => ['label' => 'Uang masuk', 'grup' => 'uang', 'urutan' => 4, 'pimpinan' => false],
         'uang_keluar' => ['label' => 'Uang keluar', 'grup' => 'uang', 'urutan' => 5, 'pimpinan' => false],

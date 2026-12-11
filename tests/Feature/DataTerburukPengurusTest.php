@@ -10,7 +10,6 @@ use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
 use App\Services\PersetujuanService;
@@ -28,9 +27,9 @@ beforeEach(function () {
     ]);
     Anggota::factory()->tanggungan($this->anggota, 'anak')->create(['nama' => 'Anak '.str_repeat('Wijayakusuma', 9)]);
     foreach (range(now()->year - 29, now()->year) as $tahun) {
-        $t = Tagihan::create(['anggota_id' => $this->anggota->id, 'tahun' => $tahun, 'jumlah' => 1250000]);
+        $t = Tagihan::create(['anggota_id' => $this->anggota->id, 'tahun' => $tahun]);
         if ($tahun % 3 === 0) {
-            Pembayaran::create(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'iuran' => 250000]);
+            kasIuranUji(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'jumlah' => 250000]);
         }
     }
     AkunAnggota::create(['anggota_id' => $this->anggota->id, 'no_wa' => '+628120000001', 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
@@ -55,7 +54,7 @@ test('setiap halaman daftar dan detail terbentuk untuk data terburuk', function 
 })->with([
     'Admin/Bendahara' => [Peran::AdminBendahara, [
         '/admin', '/admin/anggotas', '/admin/anggotas/{anggota}/edit', '/admin/akun-anggota', '/admin/permintaan-perubahan',
-        '/admin/tagihans', '/admin/pembayarans', '/admin/kas-transaksis', '/admin/kas-transaksis?tableFilters[jenis][value]=keluar',
+        '/admin/tagihans', '/admin/kas-transaksis', '/admin/kas-transaksis?tableFilters[jenis][value]=keluar',
         '/admin/laporan-keuangan', '/admin/kepatuhan-iuran', '/admin/kasuses', '/admin/kasuses/{kasus}', '/admin/kasuses/{kasus}/edit',
         '/admin/kasuses/{kasus}/penutupan', '/admin/rekap-kasus', '/admin/asets', '/admin/asets/{aset}/edit', '/admin/pemakaian-asets',
         '/admin/bahans', '/admin/bahans/{bahan}/edit', '/admin/mutasi-stoks', '/admin/perbaikans', '/admin/persetujuan',

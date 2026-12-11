@@ -10,14 +10,14 @@ use App\Filament\Resources\KasTransaksiResource\Pages\CreateKasTransaksi;
 use App\Filament\Resources\KasTransaksiResource\Pages\EditKasTransaksi;
 use App\Filament\Resources\KasusResource\Pages\ViewKasus;
 use App\Filament\Resources\KasusResource\RelationManagers\BiayaRelationManager;
-use App\Filament\Resources\PembayaranResource\Pages\CreatePembayaran;
+use App\Filament\Resources\TagihanResource\Pages\ListTagihan;
 use App\Filament\Support\FormPengurus;
+use App\Models\Anggota;
 use App\Models\Bahan;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\MutasiStok;
-use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
 use Database\Seeders\KasKategoriSeeder;
@@ -58,15 +58,14 @@ it('1,250,000 dan huruf ditolak dengan pesan jelas', function (string $ketikan) 
 })->with(['1,250,000', 'abc', '12a']);
 
 it('nol dan negatif ditolak pada isian jumlah wajib', function (string $ketikan) {
-    $tagihan = Tagihan::factory()->create(['tahun' => 2019, 'jumlah' => 125000]);
+    $a = Anggota::factory()->create();
 
-    Livewire::test(CreatePembayaran::class)->fillForm(['bukti' => buktiUji(), 'tagihan_id' => $tagihan->id])
-        ->fillForm(['jumlah_input' => $ketikan, 'iuran' => 1000, 'tanggal' => '2026-12-05', 'akun' => 'bsi'])
-        ->call('create')
-        ->assertHasFormErrors(['jumlah_input'])
-        ->assertSee('Isi dengan angka lebih dari 0');
+    Livewire::test(ListTagihan::class)
+        ->callAction('catatPembayaran', ['bukti' => buktiUji(), 'kartu_keluarga_id' => $a->kartu_keluarga_id,
+            'jumlah' => $ketikan, 'tanggal' => '2026-12-05', 'akun' => 'bsi'])
+        ->assertHasActionErrors(['jumlah']);
+    expect(jumlahPembayaran())->toBe(0);
 })->with(['0', '-5']);
-
 it('rupiah memakai awalan Rp dan papan angka', function () {
     $f = FormPengurus::rupiah('x');
     expect($f->getPrefixLabel())->toBe('Rp')->and($f->getInputMode())->toBe('numeric');
@@ -101,22 +100,21 @@ it('notifikasi sukses memuat jenis, nominal, tanggal, dan tautan ke catatan', fu
         ->and($url)->toContain((string) KasTransaksi::sole()->id);
 });
 
-it('pembayaran iuran: konfirmasi dulu, baru tercatat, notifikasi bertautan', function () {
-    $tagihan = Tagihan::factory()->create(['tahun' => 2019, 'jumlah' => 125000]);
-    $t = Livewire::test(CreatePembayaran::class)
-        ->fillForm(['bukti' => buktiUji(), 'tagihan_id' => $tagihan->id, 'iuran' => '115.000', 'infaq_yayasan' => 6000, 'infaq_pb' => 4000,
-            'tanggal' => '2026-12-05', 'akun' => 'bsi'])
-        ->mountAction('create')
-        ->assertSee('Catat pembayaran iuran Rp125.000');
-    expect(Pembayaran::count())->toBe(0);
+it('pembayaran iuran: langkah periksa memuat nominal, lalu tercatat dengan notifikasi bertautan', function () {
+    $a = Anggota::factory()->create(['nama' => 'Pak Budi']);
+    Tagihan::factory()->create(['anggota_id' => $a->id, 'tahun' => 2019]);
+    $isi = ['bukti' => buktiUji(), 'kartu_keluarga_id' => $a->kartu_keluarga_id, 'jumlah' => '125.000', 'tanggal' => '2026-12-05', 'akun' => 'bsi'];
 
-    $t->callMountedAction();
+    Livewire::test(ListTagihan::class)->mountAction('catatPembayaran')->setActionData($isi)
+        ->assertSee('Catat pembayaran iuran Rp125.000 dari KK Pak Budi pada 5 Des 2026?');
+    expect(jumlahPembayaran())->toBe(0);
+
+    Livewire::test(ListTagihan::class)->callAction('catatPembayaran', $isi)->assertHasNoActionErrors();
     $n = fpNotifTerakhir();
-    expect(Pembayaran::sole()->iuran)->toBe(115000)
+    expect(jumlahPembayaran())->toBe(1)
         ->and($n['title'])->toContain('Rp125.000')->toContain('5 Des 2026')
         ->and(collect($n['actions'])->pluck('label'))->toContain('Lihat catatan');
 });
-
 it('biaya lapangan: 1.250.000 tersimpan benar dan notifikasi memuat nominal', function () {
     $k = Kasus::create(kasusDasarFase3());
     Livewire::test(BiayaRelationManager::class, ['ownerRecord' => $k, 'pageClass' => ViewKasus::class])
@@ -159,7 +157,7 @@ it('tombol simpan nonaktif selama proses', function () {
 it('Buat dan buat lagi tidak ada pada halaman catat uang', function (string $halaman) {
     expect($halaman::canCreateAnother())->toBeFalse();
     expect(Livewire::test($halaman)->html())->not->toContain('createAnother');
-})->with([[CreateKasTransaksi::class], [CreatePembayaran::class]]);
+})->with([[CreateKasTransaksi::class]]);
 
 it('masker rupiah mematikan diri bila ada koma sehingga server menolak, bukan memotong jadi 1', function () {
     expect(FormPengurus::MASKER)->toContain("/[^0-9.]/.test(\$input) ? 'false'")
@@ -205,10 +203,9 @@ it('Lihat catatan dari uang keluar dan pembayaran membuka halaman ubah (200)', f
     Livewire::test(CreateKasTransaksi::class)->fillForm(fpKeluar())->mountAction('create')->callMountedAction();
     $this->get(collect(fpNotifTerakhir()['actions'])->firstWhere('label', 'Lihat catatan')['url'])->assertOk();
 
-    $tagihan = Tagihan::factory()->create(['tahun' => 2019, 'jumlah' => 125000]);
-    Livewire::test(CreatePembayaran::class)
-        ->fillForm(['bukti' => buktiUji(), 'tagihan_id' => $tagihan->id, 'iuran' => 115000, 'infaq_yayasan' => 6000, 'infaq_pb' => 4000, 'tanggal' => '2026-12-05', 'akun' => 'bsi'])
-        ->mountAction('create')->callMountedAction();
+    $a = Anggota::factory()->create();
+    Livewire::test(ListTagihan::class)->callAction('catatPembayaran', ['bukti' => buktiUji(), 'kartu_keluarga_id' => $a->kartu_keluarga_id,
+        'jumlah' => 125000, 'tanggal' => '2026-12-05', 'akun' => 'bsi']);
     $this->get(collect(fpNotifTerakhir()['actions'])->firstWhere('label', 'Lihat catatan')['url'])->assertOk();
 });
 

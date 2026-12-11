@@ -12,7 +12,6 @@ use App\Models\Bahan;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\KasusItem;
-use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
 use App\Services\KasusService;
@@ -56,9 +55,9 @@ function keluargaTutupUji(Anggota $a, string $nama, array $o = []): Anggota
 
 function tagihanTutupUji(Anggota $a, int $tahun, int $bayar = 0): Tagihan
 {
-    $t = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $tahun, 'jumlah' => 125000]);
+    $t = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $tahun]);
     if ($bayar > 0) {
-        Pembayaran::create(['tagihan_id' => $t->id, 'tanggal' => "{$tahun}-03-01", 'iuran' => $bayar]);
+        kasIuranUji(['tagihan_id' => $t->id, 'tanggal' => "{$tahun}-03-01", 'jumlah' => $bayar]);
     }
 
     return $t;
@@ -293,7 +292,7 @@ it('anggota_kk_lain_tetap_di_kk_yang_sama_dengan_kepala_baru', function () {
         ->and($istri->fresh()->isKepala())->toBeTrue();
 });
 
-it('dibebankan_penerus_memindahkan_semua_tagihan_belum_lunas_lintas_tahun_dan_riwayat_lunas_tetap', function () {
+it('dibebankan_penerus_tagihan_tetap_tagihan_kk_yang_ditagihkan_ke_kepala_baru', function () {
     $tahun = today()->year;
     $a = anggotaTutupUji();
     $istri = keluargaTutupUji($a, 'Bu Siti', ['hubungan' => 'istri']);
@@ -305,11 +304,12 @@ it('dibebankan_penerus_memindahkan_semua_tagihan_belum_lunas_lintas_tahun_dan_ri
     svcTutup()->tutup($k, KeputusanTunggakan::DibebankanPenerus, null, $istri);
 
     $baru = Anggota::find($a->kartuKeluarga->fresh()->kepala_id);
-    expect($berjalan->fresh()->anggota_id)->toBe($baru->id)
+    expect($baru->id)->toBe($istri->id)
+        ->and($berjalan->fresh()->anggota_id)->toBe($a->id)
+        ->and($berjalan->fresh()->kartu_keluarga_id)->toBe($baru->kartu_keluarga_id)
         ->and($berjalan->fresh()->terbayar())->toBe(25000)
-        ->and($berjalan->fresh()->pembayaran()->sole()->tagihan_id)->toBe($berjalan->id)
-        ->and($lama->fresh()->anggota_id)->toBe($baru->id)
         ->and($lama->fresh()->sisa())->toBe(125000)
+        ->and(svcTutup()->tunggakan($k->fresh())['tagihan']->pluck('id')->all())->toContain($lama->id)
         ->and($lunasLama->fresh()->anggota_id)->toBe($a->id)
         ->and($k->fresh()->keputusan_tunggakan)->toBe(KeputusanTunggakan::DibebankanPenerus);
 });
@@ -487,7 +487,6 @@ it('diputihkan_untuk_tidak_mampu_melunasi_semua_tagihan_tanpa_kas_dan_tanpa_pind
         expect($t->sisa())->toBe(0)
             ->and($t->lunas())->toBeTrue()
             ->and($t->diputihkan_pada)->not->toBeNull()
-            ->and($t->diputihkan_kasus_id)->toBe($k->id)
             ->and($t->anggota_id)->toBe($a->id);
     }
     expect($t2->terbayar())->toBe(50000)
@@ -555,9 +554,9 @@ it('opsi_keputusan_sesuai_aturan', function () {
 
 it('tagihan_diputihkan_dihitung_lunas_oleh_kepatuhan_dan_filter_tagihan', function () {
     $a1 = Anggota::factory()->create(['tanggal_meninggal' => '2024-06-01']);
-    $putih = Tagihan::create(['anggota_id' => $a1->id, 'tahun' => 2024, 'jumlah' => 125000, 'diputihkan_pada' => now()]);
+    $putih = Tagihan::create(['anggota_id' => $a1->id, 'tahun' => 2024, 'diputihkan_pada' => now()]);
     $a2 = Anggota::factory()->create([]);
-    $belum = Tagihan::create(['anggota_id' => $a2->id, 'tahun' => 2024, 'jumlah' => 125000]);
+    $belum = Tagihan::create(['anggota_id' => $a2->id, 'tahun' => 2024]);
 
     $baris = app(LaporanService::class)->kepatuhan(2024)->firstWhere('wilayah', $a1->labelWilayah());
     expect($baris['lunas'])->toBe(1)->and($baris['terdaftar'])->toBe(2);

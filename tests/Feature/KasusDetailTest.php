@@ -296,7 +296,7 @@ it('penutupan_kk_biasa_dengan_penerus_dan_tunggakan_hanya_menawarkan_dibebankan_
     masukDetailSebagai(Peran::Staff);
     [$k, $a] = kasusSiapTutupDetail();
     Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
-    Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025, 'jumlah' => 125000]);
+    Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025]);
 
     $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
         ->assertSee('Keputusan tunggakan')
@@ -311,7 +311,7 @@ it('penutupan_kk_tidak_mampu_menawarkan_pemutihan', function () {
     masukDetailSebagai(Peran::Staff);
     [$k, $a] = kasusSiapTutupDetail();
     $k->update(['status_ekonomi' => 'tidak_mampu']);
-    Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025, 'jumlah' => 125000]);
+    Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025]);
 
     $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
         ->assertSee('Diputihkan (tidak mampu)')
@@ -328,7 +328,7 @@ it('penutupan_kasus_keluarga_menampilkan_tunggakan_kk_tanpa_pilihan_keputusan', 
     masukDetailSebagai(Peran::Staff);
     $a = Anggota::factory()->create(['tahun_gabung' => 2010]);
     $istri = Anggota::factory()->tanggungan($a, 'istri')->create(['nama' => 'Bu Siti']);
-    Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025, 'jumlah' => 125000]);
+    Tagihan::create(['anggota_id' => $a->id, 'tahun' => 2025]);
     $k = kasusDetailUji(['jenis_almarhum' => 'keluarga', 'anggota_id' => $istri->id, 'status_ekonomi' => 'tidak_mampu'], $a);
 
     Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])

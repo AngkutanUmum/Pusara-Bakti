@@ -25,10 +25,6 @@ it('menolak_jumlah_nol', function () {
     app(KasService::class)->catatKeluar(now(), 'Perbaikan', 'x', 0, AkunKas::Tunai);
 })->throws(InvalidArgumentException::class);
 
-it('menolak_akun_lama', function () {
-    app(KasService::class)->catatKeluar(now(), 'Perbaikan', 'x', 1000, AkunKas::Lama);
-})->throws(InvalidArgumentException::class);
-
 it('menolak_kategori_tidak_dikenal', function () {
     app(KasService::class)->catatKeluar(now(), 'Tidak Ada', 'x', 1000, AkunKas::Tunai);
 })->throws(InvalidArgumentException::class);

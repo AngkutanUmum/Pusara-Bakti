@@ -15,7 +15,7 @@
         </div>
         <div>
             <dt>{{ __('istilah_anggota.jumlah_tagihan') }}</dt>
-            <dd class="font-bold">{{ \App\Support\Rupiah::format((int) $record->jumlah) }}</dd>
+            <dd class="font-bold">{{ \App\Support\Rupiah::format($record->nominal()) }} · {{ $record->anggota?->nama }}</dd>
         </div>
     </dl>
     <x-filament::link class="mt-3" :href="R::getUrl('view', ['record' => $record])">

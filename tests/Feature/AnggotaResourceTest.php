@@ -147,7 +147,7 @@ it('admin_bisa_hapus', function () {
 it('hapus_anggota_yang_punya_tagihan_ditolak_dengan_pesan_tanpa_galat_dan_tanpa_hapus_massal', function () {
     masukSebagai(Peran::AdminBendahara);
     $anggota = Anggota::factory()->create();
-    Tagihan::create(['anggota_id' => $anggota->id, 'tahun' => 2024, 'jumlah' => 125000]);
+    Tagihan::create(['anggota_id' => $anggota->id, 'tahun' => 2024]);
 
     Livewire::test(ListAnggotas::class)
         ->assertTableBulkActionDoesNotExist('delete')

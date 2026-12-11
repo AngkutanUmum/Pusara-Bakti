@@ -100,7 +100,7 @@ class BahanResource extends Resource
                         FormPengurus::rupiah('harga_total', 0)->label('Harga total')->helperText('Boleh ditulis 400000 atau 400.000.'),
                         Checkbox::make('catat_kas')->label('Catat ke kas')->live(),
                         Select::make('akun')->label('Akun kas')
-                            ->options(collect(AkunKas::cases())->reject(fn (AkunKas $a) => $a === AkunKas::Lama)
+                            ->options(collect(AkunKas::cases())
                                 ->mapWithKeys(fn (AkunKas $a) => [$a->value => strtoupper($a->value) === 'BSI' ? 'BSI' : ucfirst($a->value)])->all())
                             ->required(fn (Get $get) => (bool) $get('catat_kas'))
                             ->visible(fn (Get $get) => (bool) $get('catat_kas')),

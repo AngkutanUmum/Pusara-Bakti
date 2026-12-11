@@ -9,9 +9,9 @@ use App\Enums\StatusPerbaikan;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
+use App\Models\KasTransaksi;
 use App\Models\PaketItem;
 use App\Models\Perbaikan;
-use App\Models\SaldoAwal;
 use App\Services\KasService;
 use App\Services\KasusBiayaService;
 use App\Services\KasusService;
@@ -24,7 +24,7 @@ use Illuminate\Support\Carbon;
 
 it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
     $this->seed([PengaturanSeeder::class, KasKategoriSeeder::class]);
-    SaldoAwal::create(['akun' => AkunKas::Bsi, 'tanggal' => '2026-01-01', 'jumlah' => 20000000]);
+    KasTransaksi::factory()->create(['tanggal' => '2026-01-01', 'masuk' => 20000000, 'akun' => AkunKas::Bsi, 'uraian' => 'Modal awal uji']);
 
     // Inventaris yang dibutuhkan paket.
     $keranda = Aset::create(['nama' => 'Keranda', 'jumlah' => 3]);

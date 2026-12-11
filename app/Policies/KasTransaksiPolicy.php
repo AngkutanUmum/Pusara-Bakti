@@ -24,18 +24,19 @@ class KasTransaksiPolicy
         return $user->bisaKelolaKas();
     }
 
-    // Baris turunan pembayaran diubah lewat pembayarannya, bukan di sini. Baris milik kasus tidak diubah di
+    // Baris pembayaran iuran (berkode) tidak diubah: dihapus utuh lalu dicatat ulang. Baris milik kasus tidak diubah di
     // menu Kas (mengubah kategorinya membuat kasus tampak belum dibayar): koreksinya, Admin menghapus baris
     // itu lalu mencatat ulang dari halaman kasus.
     public function update(User $user, KasTransaksi $model): bool
     {
-        return $user->bisaKelolaKas() && $model->pembayaran_id === null && $model->kasus_id === null;
+        return $user->bisaKelolaKas() && $model->kode_pembayaran === null && $model->kasus_id === null;
     }
 
     // Baris kas turunan Perbaikan/Riwayat stok dihapus lewat menu asalnya (ikut menghapus kas).
     public function delete(User $user, KasTransaksi $model): bool
     {
-        return $user->bisaKelolaKas() && $model->pembayaran_id === null
+        // Baris pembayaran iuran boleh dihapus: seluruh pembayarannya ikut terhapus (PembayaranService::hapus).
+        return $user->bisaKelolaKas()
             && ! Perbaikan::where('kas_transaksi_id', $model->id)->exists()
             && ! MutasiStok::where('kas_transaksi_id', $model->id)->exists();
     }

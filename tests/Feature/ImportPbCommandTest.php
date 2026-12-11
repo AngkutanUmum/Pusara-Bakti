@@ -5,7 +5,6 @@ use App\Models\ImportIssue;
 use App\Models\KartuKeluarga;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
-use App\Models\Pembayaran;
 use App\Models\TarifIuran;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -68,7 +67,7 @@ it('perintah_import_pb_mengimpor_merekonsiliasi_dan_mencetak_ringkasan', functio
 
 it('perintah_import_pb_dua_kali_tidak_menambah_apa_pun', function () {
     $this->artisan('import:pb', ['path' => $this->path])->assertSuccessful();
-    $jumlah = fn () => [KartuKeluarga::count(), Anggota::count(), Pembayaran::count(), KasTransaksi::count(), ImportIssue::count()];
+    $jumlah = fn () => [KartuKeluarga::count(), Anggota::count(), jumlahPembayaran(), KasTransaksi::count(), ImportIssue::count()];
     $sebelum = $jumlah();
 
     $this->artisan('import:pb', ['path' => $this->path])->assertSuccessful();

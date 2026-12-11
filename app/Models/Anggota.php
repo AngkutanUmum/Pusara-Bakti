@@ -76,10 +76,10 @@ class Anggota extends Model implements AuditableContract
         }
     }
 
-    /** Yang ditagih iuran tahap ini: kepala KK yang aktif dan masih hidup. */
+    /** Yang ditagih iuran: setiap orang yang aktif dan masih hidup, termasuk tanggungan. */
     public function scopeDitagih(Builder $q): void
     {
-        $q->has('kepalaDari')->aktifHidup();
+        $q->aktifHidup();
     }
 
     public function isKepala(): bool

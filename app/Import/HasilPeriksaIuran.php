@@ -7,7 +7,7 @@ use Carbon\CarbonImmutable;
 /**
  * Hasil Periksa berkas impor iuran.
  *
- * @phpstan-type Baris array{baris:int, anggota_id:?int, tahun:int, tanggal:CarbonImmutable, pecahan:array{iuran:int,infaq_yayasan:int,infaq_pb:int}, tahap:?int, akun:\App\Enums\AkunKas, keterangan:?string}
+ * @phpstan-type Baris array{baris:int, anggota_id:?int, tahun:int, tanggal:CarbonImmutable, jumlah:int, akun:\App\Enums\AkunKas, keterangan:?string}
  */
 final readonly class HasilPeriksaIuran
 {
@@ -33,7 +33,7 @@ final readonly class HasilPeriksaIuran
 
     public function total(): int
     {
-        return array_sum(array_map(fn ($b) => array_sum($b['pecahan']), $this->baris));
+        return array_sum(array_column($this->baris, 'jumlah'));
     }
 
     /** @return array<int,int> jumlah pembayaran per tahun iuran */

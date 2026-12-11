@@ -2,12 +2,11 @@
 
 namespace App\Import;
 
-use App\Enums\AkunKas;
 use App\Enums\StatusAnggota;
 use App\Models\Anggota;
 use App\Models\ImportIssue;
 use App\Models\KartuKeluarga;
-use App\Models\Pembayaran;
+use App\Models\KasTransaksi;
 use App\Models\Tagihan;
 use App\Models\TarifIuran;
 use App\Services\PembayaranService;
@@ -91,6 +90,10 @@ class RtSheetImporter
             }
             $this->isuKolomLain($kepala['baris'], $kolomLain);
             $this->periksaNamaMirip($terlihat);
+            if ($this->pembayaran > 0) {
+                $this->isu(null, 'akun_kosong', "{$this->pembayaran} pembayaran dari sheet ini dicatat tanpa akun kas. "
+                    ."Lengkapi lewat Kas → filter 'Akun belum diisi'.");
+            }
             if ($this->anggota > 0) {
                 $this->isu(null, 'jenis_kelamin_kosong', "{$this->anggota} anggota dari sheet ini belum punya jenis kelamin. "
                     ."Lengkapi lewat Anggota → filter 'Jenis kelamin belum diisi'.");
@@ -288,19 +291,19 @@ class RtSheetImporter
         }
 
         foreach ($rencana as $tahun => $b) {
-            $tagihan = Tagihan::firstOrCreate(
-                ['anggota_id' => $anggota->id, 'tahun' => $tahun],
-                ['jumlah' => $b['tarif']->total],
-            );
-            if (Pembayaran::withTrashed()->where('tagihan_id', $tagihan->id)->where('dari_impor', true)->exists()) {
-                continue;
+            // Workbook hanya mengenal kepala KK; tagihan historis dibuat untuknya saja.
+            $tagihan = Tagihan::firstOrCreate(['anggota_id' => $anggota->id, 'tahun' => $tahun], ['kartu_keluarga_id' => $anggota->kartu_keluarga_id]);
+            $sumber = "{$this->sheet}!{$anggota->id}!{$tahun}"; // kunci idempoten: satu pembayaran per orang per tahun per sheet
+            if (KasTransaksi::withTrashed()->where('sumber', 'like', $sumber.'#%')->exists()) {
+                continue; // sudah diimpor (atau sudah dihapus pengguna — tidak dihidupkan lagi)
             }
-            $this->service->catat($tagihan, $b['tanggal'], $b['pecahan'], AkunKas::Lama, null, $b['keterangan'], dariImpor: true);
+            $this->service->bayar($anggota->kartuKeluarga, $b['tanggal'], $b['jumlah'], null, $b['keterangan'],
+                dariImpor: true, tagihan: collect([$tagihan]), sumber: $sumber);
             $this->pembayaran++;
         }
     }
 
-    /** @return array{tarif:TarifIuran, tanggal:CarbonImmutable, pecahan:array, keterangan:?string}|null */
+    /** @return array{tanggal:CarbonImmutable, jumlah:int, keterangan:?string}|null */
     private function rencanaBayar(int $no, string $nama, int $tahun, array $nilai, ?string $status, ?string $ket): ?array
     {
         $lunas = $nilai['lunas'] ?? null;
@@ -329,8 +332,8 @@ class RtSheetImporter
             return null;
         }
 
-        $iuran = $jumlah - (int) $yayasan - (int) $pb;
-        if ($iuran < 0) {
+        // Rincian infaq di workbook hanya diperiksa konsistensinya; pembagian yayasan/PB dihitung ulang dari tarif.
+        if ($jumlah - (int) $yayasan - (int) $pb < 0) {
             $this->isu($no, 'nominal_tidak_konsisten', "{$nama}: {$tahun} Infaq Yysn {$yayasan} + Infaq PB {$pb} melebihi Lunas {$jumlah}; tidak diimpor.");
 
             return null;
@@ -343,28 +346,21 @@ class RtSheetImporter
             return null;
         }
 
-        $pb = (int) $pb;
-        if ($jumlah >= 2 * $tarif->total) {
-            $this->isu($no, 'multi_tahun', "{$nama}: Lunas {$tahun} = {$jumlah} (≥ 2× tarif {$tarif->total}); "
-                .'disimpan apa adanya di tagihan '.$tahun.', periksa apakah mencakup tahun lain.'
+        if ($jumlah >= 2 * $tarif->nominal) {
+            $this->isu($no, 'multi_tahun', "{$nama}: Lunas {$tahun} = {$jumlah} (≥ 2× tarif {$tarif->nominal}); "
+                .'tagihan '.$tahun.' dilunasi dan sisanya dicatat sebagai Infaq; periksa apakah mencakup tahun lain.'
                 .($ket ? " Keterangan: {$ket}" : ''));
-        } elseif ($jumlah > $tarif->total) {
-            // Batasan Global: kelebihan di atas tarif standar dicatat sebagai Infaq PB tambahan, bukan iuran.
-            $pindah = max(0, $iuran - (int) $tarif->iuran);
-            $iuran -= $pindah;
-            $pb += $pindah;
-            $this->isu($no, 'kelebihan_tarif', "{$nama}: Lunas {$tahun} = {$jumlah} melebihi tarif {$tarif->total} sebesar "
-                .($jumlah - $tarif->total).'; kelebihan dicatat sebagai Infaq PB (iuran '.$iuran.", Infaq PB {$pb})"
-                .($pindah > 0 ? ", {$pindah} dipindah dari iuran" : '').'. Periksa apakah ini gabungan beberapa anggota.'
+        } elseif ($jumlah > $tarif->nominal) {
+            $this->isu($no, 'kelebihan_tarif', "{$nama}: Lunas {$tahun} = {$jumlah} melebihi tarif {$tarif->nominal} sebesar "
+                .($jumlah - $tarif->nominal).'; kelebihan dicatat sebagai Infaq. Periksa apakah ini gabungan beberapa anggota.'
                 .($ket ? " Keterangan: {$ket}" : ''));
         }
 
         $statusBukanLunas = $status !== null && ! preg_match('/^(lunas|1)$/iu', $status) ? $status : null;
 
         return [
-            'tarif' => $tarif,
             'tanggal' => IndoDate::parse($ket) ?? IndoDate::parse($status) ?? CarbonImmutable::create($tahun, 12, 31),
-            'pecahan' => ['iuran' => $iuran, 'infaq_yayasan' => (int) $yayasan, 'infaq_pb' => $pb],
+            'jumlah' => $jumlah,
             'keterangan' => implode('; ', array_filter([$ket, $statusBukanLunas])) ?: null,
         ];
     }

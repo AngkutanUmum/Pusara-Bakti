@@ -12,18 +12,19 @@ class TagihanService
 {
     public function buatUntukTahun(int $tahun): int
     {
-        $tarif = TarifIuran::untukTahun($tahun)
-            ?? throw new RuntimeException("Tarif iuran tahun {$tahun} belum diatur.");
+        TarifIuran::untukTahun($tahun) ?? throw new RuntimeException("Tarif iuran tahun {$tahun} belum diatur.");
 
-        return DB::transaction(function () use ($tahun, $tarif) {
+        return DB::transaction(function () use ($tahun) {
             $dibuat = 0;
+            // Penunggak dua tahun dinonaktifkan dulu agar tidak ditagih lagi.
+            app(StatusIuranService::class)->perbaruiSemua();
 
             Anggota::ditagih()
                 ->where(fn ($q) => $q->whereNull('tahun_gabung')->orWhere('tahun_gabung', '<=', $tahun))
                 ->whereDoesntHave('tagihan', fn ($q) => $q->where('tahun', $tahun))
                 // Per id, bukan offset: tiap tagihan baru mengeluarkan anggota dari hasil, offset jadi melompati sisanya.
-                ->lazyById()->each(function (Anggota $a) use ($tahun, $tarif, &$dibuat) {
-                    Tagihan::create(['anggota_id' => $a->id, 'tahun' => $tahun, 'jumlah' => $tarif->total]);
+                ->lazyById()->each(function (Anggota $a) use ($tahun, &$dibuat) {
+                    Tagihan::create(['anggota_id' => $a->id, 'kartu_keluarga_id' => $a->kartu_keluarga_id, 'tahun' => $tahun]);
                     $dibuat++;
                 });
 

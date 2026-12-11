@@ -6,8 +6,8 @@ use App\Enums\JenisPersetujuan;
 use App\Enums\StatusPerbaikan;
 use App\Models\Aset;
 use App\Models\Bahan;
+use App\Models\KasTransaksi;
 use App\Models\Perbaikan;
-use App\Models\SaldoAwal;
 use App\Services\LaporanService;
 use App\Services\PerbaikanService;
 use App\Services\StokService;
@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 
 beforeEach(function () {
     $this->seed(KasKategoriSeeder::class);
-    SaldoAwal::create(['akun' => AkunKas::Bsi, 'tanggal' => '2026-11-30', 'jumlah' => 1000000]);
+    KasTransaksi::factory()->create(['tanggal' => '2026-11-30', 'masuk' => 1000000, 'akun' => AkunKas::Bsi, 'uraian' => 'Modal awal uji']);
     // Persetujuan Pimpinan bukan pokok tes laporan ini (lihat PenegakanPersetujuanTest).
     nonaktifkanPersetujuanUji(JenisPersetujuan::Perbaikan, JenisPersetujuan::Pengadaan);
 

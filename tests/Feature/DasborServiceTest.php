@@ -8,7 +8,6 @@ use App\Models\Bahan;
 use App\Models\Kasus;
 use App\Models\PaketItem;
 use App\Models\PemakaianAset;
-use App\Models\Pembayaran;
 use App\Models\Pengaturan;
 use App\Models\Tagihan;
 use App\Services\DasborService;
@@ -16,11 +15,12 @@ use App\Services\StokService;
 use App\Services\TunggakanService;
 use Illuminate\Support\Facades\DB;
 
-function tagihanUji(Anggota $a, int $tahun, int $bayar = 0, int $jumlah = 125000): Tagihan
+/** Nominal mengikuti tarif latih (2017–2018 100.000, selanjutnya 125.000). */
+function tagihanUji(Anggota $a, int $tahun, int $bayar = 0): Tagihan
 {
-    $t = Tagihan::factory()->create(['anggota_id' => $a->id, 'tahun' => $tahun, 'jumlah' => $jumlah]);
+    $t = Tagihan::factory()->create(['anggota_id' => $a->id, 'tahun' => $tahun]);
     if ($bayar > 0) {
-        Pembayaran::factory()->create(['tagihan_id' => $t->id, 'iuran' => $bayar, 'infaq_yayasan' => 0, 'infaq_pb' => 0]);
+        kasIuranUji(['tagihan_id' => $t->id, 'jumlah' => $bayar]);
     }
 
     return $t;

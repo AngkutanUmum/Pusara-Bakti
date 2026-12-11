@@ -7,27 +7,27 @@ use Illuminate\Support\Collection;
 
 /**
  * Aturan tunggakan bersama (Fase 3 penutupan kasus dan dasbor Fase 4).
- * Tagihan boleh sudah dimuat dengan withSum('pembayaran as terbayar_sum', 'jumlah') agar tidak N+1.
+ * Tagihan sebaiknya dimuat dengan Tagihan::denganTerbayar() agar tidak N+1.
  */
 class TunggakanService
 {
     /**
-     * Berpotensi hilang hak (aturan 24 bulan): tagihan tahun acuan-1 dan acuan-2 keduanya ada dan terbayar 0.
-     * Bekerja pada koleksi tagihan yang sudah dimuat (mis. yang terkunci saat penutupan kasus).
+     * Berpotensi hilang hak (aturan 24 bulan): tahun acuan-1 dan acuan-2 keduanya punya tagihan dan total terbayarnya 0.
+     * Koleksi boleh berisi tagihan beberapa orang satu KK; dihitung per tahun. Bekerja pada tagihan yang sudah dimuat.
      *
      * @param  Collection<int, Tagihan>  $tagihan
      */
     public static function berpotensiHilangHak(Collection $tagihan, int $tahunAcuan): bool
     {
         return collect([$tahunAcuan - 1, $tahunAcuan - 2])->every(function (int $th) use ($tagihan) {
-            $t = $tagihan->firstWhere('tahun', $th);
+            $tahunIni = $tagihan->where('tahun', $th);
 
-            return $t !== null && self::terbayar($t) === 0;
+            return $tahunIni->isNotEmpty() && $tahunIni->sum(fn (Tagihan $t) => self::terbayar($t)) === 0;
         });
     }
 
     /**
-     * tahun = jumlah tagihan tahun sebelum acuan yang masih ada sisanya (diputihkan tidak dihitung), sisa = totalnya.
+     * tahun = jumlah tahun (sebelum acuan) yang masih ada sisanya (diputihkan tidak dihitung), sisa = totalnya.
      *
      * @param  Collection<int, Tagihan>  $tagihan
      * @return array{tahun:int, sisa:int, berpotensiHilangHak:bool}
@@ -38,7 +38,7 @@ class TunggakanService
         $belumLunas = $tagihan->filter(fn (Tagihan $t) => $t->tahun < $acuan && self::sisa($t) > 0);
 
         return [
-            'tahun' => $belumLunas->count(),
+            'tahun' => $belumLunas->pluck('tahun')->unique()->count(),
             'sisa' => (int) $belumLunas->sum(fn (Tagihan $t) => self::sisa($t)),
             'berpotensiHilangHak' => self::berpotensiHilangHak($tagihan, $acuan),
         ];
@@ -46,11 +46,11 @@ class TunggakanService
 
     private static function terbayar(Tagihan $t): int
     {
-        return array_key_exists('terbayar_sum', $t->getAttributes()) ? (int) $t->getAttribute('terbayar_sum') : $t->terbayar();
+        return $t->terbayar();
     }
 
     private static function sisa(Tagihan $t): int
     {
-        return $t->diputihkan() ? 0 : max(0, (int) $t->jumlah - self::terbayar($t));
+        return $t->sisa();
     }
 }

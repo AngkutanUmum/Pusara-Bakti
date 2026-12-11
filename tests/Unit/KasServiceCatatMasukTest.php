@@ -28,10 +28,6 @@ it('menolak_jumlah_nol', function () {
     app(KasService::class)->catatMasuk(now(), 'Infaq', 'x', 0, AkunKas::Tunai);
 })->throws(InvalidArgumentException::class);
 
-it('menolak_akun_lama', function () {
-    app(KasService::class)->catatMasuk(now(), 'Infaq', 'x', 1000, AkunKas::Lama);
-})->throws(InvalidArgumentException::class);
-
 it('catatKeluar_menerima_kasus_id', function () {
     $kasus = Kasus::create(kasusDasarFase3());
     persetujuanDisetujuiUji(JenisPersetujuan::UangDuka, 1100000);

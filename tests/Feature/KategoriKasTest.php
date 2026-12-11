@@ -11,7 +11,6 @@ use App\Models\Anggota;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
-use App\Models\SaldoAwal;
 use App\Models\User;
 use App\Services\KasusBiayaService;
 use App\Services\LaporanService;
@@ -182,10 +181,10 @@ it('akun_lama_tidak_tampil_bila_kosong', function () {
         ->assertTableFilterExists('akun', fn ($f) => ! array_key_exists('lama', $f->getOptions()));
 });
 
-it('akun_lama_tetap_tampil_bila_masih_ada_saldo_impor', function () {
+it('saldo_baris_impor_tanpa_akun_tetap_tampil_terpisah', function () {
     test()->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
-    SaldoAwal::create(['akun' => AkunKas::Lama, 'tanggal' => '2023-12-31', 'jumlah' => 5000]);
+    KasTransaksi::factory()->create(['tanggal' => '2023-12-31', 'masuk' => 5000, 'akun' => null, 'uraian' => 'Impor tanpa akun']);
 
-    expect(app(LaporanService::class)->saldoPerAkun(now()))->toHaveKey('lama', 5000);
-    Livewire::test(SaldoKasWidget::class)->assertSee('LAMA');
+    expect(app(LaporanService::class)->saldoPerAkun(now()))->toHaveKey(LaporanService::AKUN_KOSONG, 5000);
+    Livewire::test(SaldoKasWidget::class)->assertSee('BELUM ADA AKUN');
 });

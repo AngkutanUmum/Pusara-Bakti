@@ -20,7 +20,7 @@ class KasTransaksi extends Model implements AuditableContract
 
     protected function casts(): array
     {
-        return ['tanggal' => 'date', 'akun' => AkunKas::class];
+        return ['tanggal' => 'date', 'akun' => AkunKas::class, 'dari_impor' => 'boolean'];
     }
 
     public function kategori(): BelongsTo
@@ -28,9 +28,9 @@ class KasTransaksi extends Model implements AuditableContract
         return $this->belongsTo(KasKategori::class, 'kas_kategori_id');
     }
 
-    public function pembayaran(): BelongsTo
+    public function tagihan(): BelongsTo
     {
-        return $this->belongsTo(Pembayaran::class);
+        return $this->belongsTo(Tagihan::class);
     }
 
     public function anggota(): BelongsTo

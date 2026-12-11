@@ -14,7 +14,6 @@ use App\Models\AkunAnggota;
 use App\Models\Anggota;
 use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -52,8 +51,8 @@ function kasusPanel(Anggota $a, array $o = []): Kasus
 it('anggota hanya melihat tagihan KK sendiri', function () {
     $saya = kkPanel('081200000001');
     $lain = kkPanel('081200000002');
-    $tSaya = Tagihan::create(['anggota_id' => $saya->id, 'tahun' => 2025, 'jumlah' => 125000]);
-    $tLain = Tagihan::create(['anggota_id' => $lain->id, 'tahun' => 2025, 'jumlah' => 125000]);
+    $tSaya = Tagihan::create(['anggota_id' => $saya->id, 'tahun' => 2025]);
+    $tLain = Tagihan::create(['anggota_id' => $lain->id, 'tahun' => 2025]);
     $this->actingAs(akunPanel($saya), 'anggota');
 
     Livewire::test(ListTagihanSaya::class)
@@ -78,8 +77,8 @@ it('keluarga dan kasus hanya milik KK sendiri', function () {
 it('akses langsung ke ID milik KK lain mengembalikan 404 untuk tagihan, kasus, dan keluarga', function () {
     $saya = kkPanel('081200000001');
     $lain = kkPanel('081200000002');
-    $tSaya = Tagihan::create(['anggota_id' => $saya->id, 'tahun' => 2025, 'jumlah' => 125000]);
-    $tLain = Tagihan::create(['anggota_id' => $lain->id, 'tahun' => 2025, 'jumlah' => 125000]);
+    $tSaya = Tagihan::create(['anggota_id' => $saya->id, 'tahun' => 2025]);
+    $tLain = Tagihan::create(['anggota_id' => $lain->id, 'tahun' => 2025]);
     $kSaya = Anggota::factory()->tanggungan($saya, 'anak')->create(['nama' => 'Anak Saya']);
     $kLain = Anggota::factory()->tanggungan($lain, 'anak')->create(['nama' => 'Anak Lain']);
     $ksSaya = kasusPanel($saya);
@@ -96,8 +95,8 @@ it('akses langsung ke ID milik KK lain mengembalikan 404 untuk tagihan, kasus, d
 
 it('tagihan menampilkan sisa dan riwayat pembayaran', function () {
     $saya = kkPanel('081200000001');
-    $t = Tagihan::create(['anggota_id' => $saya->id, 'tahun' => 2025, 'jumlah' => 125000]);
-    Pembayaran::create(['tagihan_id' => $t->id, 'tanggal' => '2025-03-04', 'iuran' => 50000]);
+    $t = Tagihan::create(['anggota_id' => $saya->id, 'tahun' => 2025]);
+    kasIuranUji(['tagihan_id' => $t->id, 'tanggal' => '2025-03-04', 'jumlah' => 50000]);
     $this->actingAs(akunPanel($saya), 'anggota');
 
     $this->get("/anggota/tagihan/{$t->id}")->assertOk()
@@ -261,8 +260,8 @@ it('anggota bukan kepala melihat tagihan, kasus, dan isi KK sendiri, bukan KK la
     $istri = Anggota::factory()->tanggungan($kepala)->create(['no_wa' => '081200000009']);
     $anak = Anggota::factory()->tanggungan($kepala, 'anak')->create();
     $lain = kkPanel('081200000002');
-    $tKk = Tagihan::create(['anggota_id' => $kepala->id, 'tahun' => 2025, 'jumlah' => 125000]);
-    $tLain = Tagihan::create(['anggota_id' => $lain->id, 'tahun' => 2025, 'jumlah' => 125000]);
+    $tKk = Tagihan::create(['anggota_id' => $kepala->id, 'tahun' => 2025]);
+    $tLain = Tagihan::create(['anggota_id' => $lain->id, 'tahun' => 2025]);
     $kKk = kasusPanel($anak, ['jenis_almarhum' => 'keluarga']);
     $kLain = kasusPanel($lain);
     $this->actingAs(akunPanel($istri), 'anggota');

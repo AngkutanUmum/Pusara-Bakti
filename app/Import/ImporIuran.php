@@ -4,7 +4,7 @@ namespace App\Import;
 
 use App\Enums\AkunKas;
 use App\Models\Anggota;
-use App\Models\Pembayaran;
+use App\Models\KasTransaksi;
 use App\Models\Tagihan;
 use App\Models\TarifIuran;
 use App\Services\PembayaranService;
@@ -16,7 +16,7 @@ class ImporIuran
 {
     public const KATA_KUNCI_WAJIB = ['Nama', 'RW', 'RT', 'Tahun', 'Tanggal', 'Jumlah'];
 
-    public const KATA_KUNCI_OPSIONAL = ['Infaq Yayasan', 'Infaq PB', 'Tahap', 'Akun', 'Keterangan'];
+    public const KATA_KUNCI_OPSIONAL = ['Akun', 'Keterangan']; // rincian infaq dihitung dari tarif (yayasan dulu)
 
     public const MAKS_BARIS = 2000;
 
@@ -31,11 +31,10 @@ class ImporIuran
         DB::transaction(function () use ($hasil) {
             $layanan = app(PembayaranService::class);
             foreach ($hasil->baris as $b) {
-                $tagihan = Tagihan::firstOrCreate(
-                    ['anggota_id' => $b['anggota_id'], 'tahun' => $b['tahun']],
-                    ['jumlah' => TarifIuran::untukTahun($b['tahun'])->total],
-                );
-                $layanan->catat($tagihan, $b['tanggal'], $b['pecahan'], $b['akun'], $b['tahap'], $b['keterangan']);
+                $a = Anggota::findOrFail($b['anggota_id']);
+                $tagihan = Tagihan::firstOrCreate(['anggota_id' => $a->id, 'tahun' => $b['tahun']], ['kartu_keluarga_id' => $a->kartu_keluarga_id]);
+                // Satu baris berkas = satu pembayaran untuk tagihan orang itu di tahun itu; kelebihan jadi Infaq.
+                $layanan->bayar($a->kartuKeluarga, $b['tanggal'], $b['jumlah'], $b['akun'], $b['keterangan'], tagihan: collect([$tagihan]));
             }
         });
 
@@ -84,18 +83,23 @@ class ImporIuran
         // Dimuat sekali per berkas, bukan per baris.
         // Kolom RW berkas berisi nomor RW, atau nama kawasan untuk kawasan tanpa RW (mis. "Sigma").
         // shortcut: RW/RT yang sama di dua kawasan bernomor akan tertukar; tambah kolom Kawasan di berkas bila itu terjadi.
-        $area = fn (Anggota $a) => $a->rw !== null ? self::kunciArea((string) $a->rw).'|'.self::kunciArea((string) $a->rt) : self::kunciArea($a->kawasan).'|';
-        $kepala = Anggota::has('kepalaDari')->get();
-        $wilayah = $kepala->map($area)->flip();
-        $anggota = $kepala->groupBy(fn ($a) => $area($a).'|'.NameNormalizer::normal($a->nama));
-        $tagihan = Tagihan::where('tahun', '>=', 2025)->get()->keyBy(fn ($t) => $t->anggota_id.'|'.$t->tahun);
-        $ada = Pembayaran::whereIn('tagihan_id', $tagihan->pluck('id'))->get(['tagihan_id', 'tanggal', 'jumlah', 'tahap'])
-            ->groupBy('tagihan_id');
-        $terbayar = $ada->map->sum('jumlah')->all();
-        $kunciAda = $ada->flatten()->mapWithKeys(fn ($p) => [self::kunci($p->tagihan_id, $p->tanggal, $p->jumlah, $p->tahap) => true])->all();
-        // Pembayaran yang sudah ada tanpa tahap cocok dengan tahap apa pun, dan sebaliknya.
-        $dbTanpaTahap = $ada->flatten()->whereNull('tahap')->mapWithKeys(fn ($p) => [self::kunci($p->tagihan_id, $p->tanggal, $p->jumlah, null) => true])->all();
-        $dbSemua = $ada->flatten()->mapWithKeys(fn ($p) => [self::kunci($p->tagihan_id, $p->tanggal, $p->jumlah, null) => true])->all();
+        // Semua orang dicocokkan di lokasi kepala KK-nya (tanggungan tanpa alamat sendiri ikut kepala).
+        $area = function (Anggota $a): string {
+            ['kawasan' => $kawasan, 'rw' => $rw, 'rt' => $rt] = $a->lokasi();
+
+            return $rw !== null ? self::kunciArea((string) $rw).'|'.self::kunciArea((string) $rt) : self::kunciArea($kawasan).'|';
+        };
+        $orang = Anggota::with('kartuKeluarga.kepala')->get();
+        $wilayah = $orang->map($area)->flip();
+        $anggota = $orang->groupBy(fn ($a) => $area($a).'|'.NameNormalizer::normal($a->nama));
+        $tagihan = Tagihan::where('tahun', '>=', 2025)->with('tarif')->get()->keyBy(fn ($t) => $t->anggota_id.'|'.$t->tahun);
+        $kas = KasTransaksi::whereIn('tagihan_id', $tagihan->pluck('id'))->get(['tagihan_id', 'tanggal', 'masuk', 'kode_pembayaran']);
+        $terbayar = $kas->groupBy('tagihan_id')->map->sum('masuk')->all();
+        // Duplikat = pembayaran (satu kode) untuk tagihan yang sama, tanggal sama, dan total yang sama.
+        $kunciAda = KasTransaksi::whereIn('kode_pembayaran', $kas->pluck('kode_pembayaran')->filter()->unique())->get()
+            ->groupBy('kode_pembayaran')
+            ->mapWithKeys(fn ($g) => [self::kunci($g->whereNotNull('tagihan_id')->first()?->tagihan_id ?? 0, $g->first()->tanggal, (int) $g->sum('masuk')) => true])
+            ->all();
 
         $galat = $baris = $nonAktif = $lebihBayar = [];
         foreach ($data as $no => $sel) {
@@ -118,11 +122,6 @@ class ImporIuran
             $jumlah = self::bulat($nilai('Jumlah'), 1, true);
             $jumlah ?? $err('Jumlah harus bilangan bulat lebih dari 0, misalnya 125000 atau 125.000.');
 
-            $tahap = null;
-            if (! self::kosongSel($nilai('Tahap')) && ($tahap = self::bulat($nilai('Tahap'), 1)) === null) {
-                $err('Tahap harus bilangan bulat mulai dari 1.');
-            }
-
             $akun = $akunBawaan;
             $teksAkun = mb_strtolower(trim((string) $nilai('Akun')));
             if ($teksAkun !== '') {
@@ -137,31 +136,18 @@ class ImporIuran
 
             $keterangan = trim((string) $nilai('Keterangan')) ?: null;
 
-            $pecahan = null;
+            $tarif = null;
             if ($tahun !== null && $jumlah !== null) {
                 $tarif = $tahun >= 2025 ? TarifIuran::untukTahun($tahun) : null;
                 if ($tahun < 2025) {
                     $err("Tahun {$tahun} tidak diterima; impor hanya untuk tahun 2025 ke atas.");
                 } elseif ($tarif === null) {
                     $err("Tahun {$tahun} belum punya tarif iuran.");
-                } elseif (! self::kosongSel($nilai('Infaq Yayasan')) || ! self::kosongSel($nilai('Infaq PB'))) {
-                    // Salah satu terisi: yang kosong dihitung 0.
-                    $yayasan = self::kosongSel($nilai('Infaq Yayasan')) ? 0 : self::bulat($nilai('Infaq Yayasan'), 0, true);
-                    $pb = self::kosongSel($nilai('Infaq PB')) ? 0 : self::bulat($nilai('Infaq PB'), 0, true);
-                    if ($yayasan === null || $pb === null) {
-                        $err('Infaq harus bilangan bulat 0 atau lebih.');
-                    } elseif ($yayasan + $pb > $jumlah) {
-                        $err('Infaq Yayasan dan Infaq PB tidak boleh melebihi Jumlah.');
-                    } else {
-                        $pecahan = ['iuran' => $jumlah - $yayasan - $pb, 'infaq_yayasan' => $yayasan, 'infaq_pb' => $pb];
-                    }
-                } else {
-                    $pecahan = app(PembayaranService::class)->pecah($tarif, $jumlah);
                 }
             }
 
             $anggotaId = null;
-            if ($salah === [] && $pecahan !== null) {
+            if ($salah === [] && $tarif !== null) {
                 $rt = trim((string) $nilai('RT'));
                 $rw = trim((string) $nilai('RW'));
                 $nama = trim((string) $nilai('Nama'));
@@ -182,14 +168,13 @@ class ImporIuran
                     } elseif ($t?->diputihkan()) {
                         $err("Tagihan {$a->nama} tahun {$tahun} sudah diputihkan.");
                     } else {
-                        $kunci = self::kunci($t?->id ?? 'baru'.$a->id.'|'.$tahun, $tanggal, $jumlah, $tahap);
-                        $dasar = self::kunci($t?->id ?? 'baru'.$a->id.'|'.$tahun, $tanggal, $jumlah, null);
-                        if (isset($kunciAda[$kunci]) || isset($dbTanpaTahap[$dasar]) || ($tahap === null && isset($dbSemua[$dasar]))) {
+                        $kunci = self::kunci($t?->id ?? 'baru'.$a->id.'|'.$tahun, $tanggal, $jumlah);
+                        if (isset($kunciAda[$kunci])) {
                             $err("Pembayaran {$a->nama} tahun {$tahun} tanggal {$tanggal->format('d-m-Y')} sebesar {$jumlah} sudah ada (duplikat).");
                         } else {
                             $kunciAda[$kunci] = true;
                             $sudah = $terbayar[$t?->id ?? 'baru'.$a->id.'|'.$tahun] ?? 0;
-                            if ($sudah + $jumlah > ($t?->jumlah ?? $tarif->total)) {
+                            if ($sudah + $jumlah > $tarif->nominal) {
                                 $lebihBayar[] = "Baris {$no}: {$a->nama} tahun {$tahun} akan terbayar lebih dari tagihan.";
                             }
                             $terbayar[$t?->id ?? 'baru'.$a->id.'|'.$tahun] = $sudah + $jumlah;
@@ -201,9 +186,9 @@ class ImporIuran
                 }
             }
 
-            if ($salah === [] && $pecahan !== null) {
+            if ($salah === [] && $tarif !== null) {
                 $baris[] = ['baris' => $no, 'anggota_id' => $anggotaId, 'tahun' => $tahun, 'tanggal' => $tanggal,
-                    'pecahan' => $pecahan, 'tahap' => $tahap, 'akun' => $akun, 'keterangan' => $keterangan];
+                    'jumlah' => $jumlah, 'akun' => $akun, 'keterangan' => $keterangan];
             }
             array_push($galat, ...$salah);
         }
@@ -252,9 +237,9 @@ class ImporIuran
         return ctype_digit($v) ? (string) (int) $v : $v;
     }
 
-    private static function kunci(int|string $tagihan, mixed $tanggal, int $jumlah, ?int $tahap): string
+    private static function kunci(int|string $tagihan, mixed $tanggal, int $jumlah): string
     {
-        return $tagihan.'|'.$tanggal->format('Y-m-d').'|'.$jumlah.'|'.($tahap ?? '');
+        return $tagihan.'|'.$tanggal->format('Y-m-d').'|'.$jumlah;
     }
 
     private static function kosong(array $sel): bool

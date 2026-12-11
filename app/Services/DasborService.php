@@ -8,6 +8,7 @@ use App\Enums\StatusPerbaikan;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
+use App\Models\KartuKeluarga;
 use App\Models\Kasus;
 use App\Models\PaketItem;
 use App\Models\PemakaianAset;
@@ -22,7 +23,8 @@ class DasborService
     public function __construct(private TunggakanService $tunggakan) {}
 
     /**
-     * Anggota aktif dengan tagihan tahun sebelum tahun berjalan yang belum lunas, jumlah tahun terbanyak dulu.
+     * KK dengan tagihan tahun sebelum tahun berjalan yang belum lunas (semua orang di KK), jumlah tahun terbanyak dulu.
+     * `anggota` = kepala KK (penerima tagihan).
      *
      * @return Collection<int, array{anggota: Anggota, wilayah: string, tahun: int, sisa: int, berpotensiHilangHak: bool}>
      */
@@ -30,11 +32,12 @@ class DasborService
     {
         $acuan = (int) now()->year;
 
-        return Anggota::aktifHidup()
+        return KartuKeluarga::query()
             ->whereHas('tagihan', fn ($q) => $q->where('tahun', '<', $acuan))
-            ->with(['kartuKeluarga.kepala', 'tagihan' => fn ($q) => $q->withSum('pembayaran as terbayar_sum', 'jumlah')])
+            ->whereHas('kepala', fn ($q) => $q->whereNull('tanggal_meninggal'))
+            ->with(['kepala.kartuKeluarga', 'tagihan' => fn ($q) => $q->denganTerbayar()])
             ->get()
-            ->map(fn (Anggota $a) => ['anggota' => $a, 'wilayah' => $a->labelWilayah()] + $this->tunggakan->dariTagihan($a->tagihan, $acuan))
+            ->map(fn (KartuKeluarga $kk) => ['anggota' => $kk->kepala, 'wilayah' => $kk->kepala->labelWilayah()] + $this->tunggakan->dariTagihan($kk->tagihan, $acuan))
             ->filter(fn (array $r) => $r['tahun'] > 0)
             ->sortBy([['tahun', 'desc'], ['sisa', 'desc']])
             ->values();

@@ -6,8 +6,8 @@ use App\Models\AkunAnggota;
 use App\Models\Anggota;
 use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\Pembayaran;
 use App\Models\Tagihan;
+use App\Models\TarifIuran;
 
 beforeEach(function () {
     // Closure, bukan fungsi global: hindari bentrok nama dengan berkas tes lain.
@@ -19,6 +19,8 @@ beforeEach(function () {
         'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
     ]), 'anggota');
     $this->tahun = (int) now()->year;
+    // Tarif besar agar pembayaran 250.000 masih "sebagian" dan format Rp1.250.000 teruji.
+    TarifIuran::updateOrCreate(['tahun' => $this->tahun], ['nominal' => 1250000, 'infaq_yayasan' => 6000]);
 });
 
 test('alamat panel anggota membuka beranda', function () {
@@ -29,7 +31,7 @@ test('alamat panel anggota membuka beranda', function () {
 
 test('beranda menampilkan status iuran sebagai teks dan ikon, bukan hanya kelas warna', function () {
     $a = ($this->kk)('081200000001');
-    $t = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun, 'jumlah' => 1250000]);
+    $t = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun]);
     ($this->masuk)($a);
 
     $this->get('/anggota')->assertOk()
@@ -37,18 +39,18 @@ test('beranda menampilkan status iuran sebagai teks dan ikon, bukan hanya kelas 
         ->assertSee('Belum lunas')
         ->assertSee('data-ikon-status="belum"', false);
 
-    Pembayaran::create(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'iuran' => 250000]);
+    kasIuranUji(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'jumlah' => 250000]);
     $this->get('/anggota')->assertSee('Sebagian')->assertSee('data-ikon-status="sebagian"', false);
 
-    Pembayaran::create(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'iuran' => 1000000]);
+    kasIuranUji(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'jumlah' => 1000000]);
     $this->get('/anggota')->assertSee('Lunas')->assertDontSee('Belum lunas')
         ->assertSee('data-ikon-status="lunas"', false);
 });
 
 test('beranda memakai istilah dari berkas bahasa', function () {
     $a = ($this->kk)('081200000001');
-    $t = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun, 'jumlah' => 1250000]);
-    Pembayaran::create(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'iuran' => 250000]);
+    $t = Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun]);
+    kasIuranUji(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'jumlah' => 250000]);
     ($this->masuk)($a);
 
     expect(__('istilah_anggota.sisa_tagihan'))->toBe('Sisa tagihan')
@@ -113,7 +115,7 @@ test('KeluargaSaya hanya memuat keluarga KK sendiri', function () {
 
 test('halaman tagihan dan layanan memakai kartu di layar kecil', function () {
     $a = ($this->kk)('081200000001');
-    Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun, 'jumlah' => 1250000]);
+    Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun]);
     $k = Kasus::create(kasusDasarFase3(['jenis_almarhum' => 'anggota_utama', 'anggota_id' => $a->id]));
     ($this->masuk)($a);
 
@@ -123,7 +125,7 @@ test('halaman tagihan dan layanan memakai kartu di layar kecil', function () {
 
 test('jumlah rupiah memakai format Rp1.250.000', function () {
     $a = ($this->kk)('081200000001');
-    Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun, 'jumlah' => 1250000]);
+    Tagihan::create(['anggota_id' => $a->id, 'tahun' => $this->tahun]);
     ($this->masuk)($a);
 
     $this->get('/anggota')->assertOk()->assertSee('Rp1.250.000');
