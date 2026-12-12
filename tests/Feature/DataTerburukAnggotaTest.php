@@ -30,7 +30,7 @@ beforeEach(function () {
             Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]));
         }
         $this->actingAs(AkunAnggota::create([
-            'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
+            'anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
         ]), 'anggota');
 
         return $a;

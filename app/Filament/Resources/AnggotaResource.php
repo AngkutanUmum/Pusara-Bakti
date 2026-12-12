@@ -8,7 +8,6 @@ use App\Filament\Concerns\MenuPengurus;
 use App\Filament\Resources\AnggotaResource\Pages;
 use App\Filament\Resources\AnggotaResource\RelationManagers\SatuKkRelationManager;
 use App\Filament\Support\TabelPengurus;
-use App\Models\AkunAnggota;
 use App\Models\Anggota;
 use App\Support\NomorWa;
 use Filament\Forms\Components\Section;
@@ -95,8 +94,6 @@ class AnggotaResource extends Resource
                         $fail('Nomor WhatsApp tidak valid.');
                     } elseif (Anggota::where('no_wa', $norm)->when($record, fn ($q) => $q->whereKeyNot($record->getKey()))->exists()) {
                         $fail('Nomor WhatsApp sudah dipakai anggota lain.');
-                    } elseif (AkunAnggota::nomorDipakaiAnggotaAktifLain($norm, $record?->getKey())) {
-                        $fail('Nomor WhatsApp masih dipakai akun anggota aktif lain.');
                     }
                 })
                 ->dehydrateStateUsing(fn (?string $state) => NomorWa::normalisasi($state)),

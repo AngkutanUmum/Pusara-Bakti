@@ -19,7 +19,7 @@ beforeEach(function () {
     ]);
     $this->a = ($this->kk)('081200000001');
     $this->actingAs(AkunAnggota::create([
-        'anggota_id' => $this->a->id, 'no_wa' => $this->a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
+        'anggota_id' => $this->a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
     ]), 'anggota');
     $this->form = fn () => Livewire::test(CreatePermintaanSaya::class);
 });

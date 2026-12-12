@@ -36,21 +36,6 @@ class Anggota extends Model implements AuditableContract
         $this->attributes['no_wa'] = NomorWa::normalisasi($nilai);
     }
 
-    protected static function booted(): void
-    {
-        // Satu-satunya jalur sinkron nomor login: setiap perubahan anggota.no_wa (form pengurus, permintaan
-        // perubahan, dll.) ikut mengubah akun_anggota.no_wa lewat model agar tercatat audit.
-        static::saved(function (self $a) {
-            if ($a->wasRecentlyCreated ? $a->no_wa === null : ! $a->wasChanged('no_wa')) {
-                return;
-            }
-            if ($a->no_wa !== null) {
-                AkunAnggota::lepasNomorBasi($a->no_wa, $a->id);
-            }
-            $a->akun()->first()?->update(['no_wa' => $a->no_wa]);
-        });
-    }
-
     public function kartuKeluarga(): BelongsTo
     {
         return $this->belongsTo(KartuKeluarga::class);

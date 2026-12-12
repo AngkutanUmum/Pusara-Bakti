@@ -110,7 +110,7 @@ test('halaman Admin/Bendahara memenuhi aksesibilitas dasar', function (string $u
     '/admin/kas-transaksis', '/admin/kas-transaksis/create', '/admin/laporan-keuangan', '/admin/kepatuhan-iuran',
     '/admin/kasuses', '/admin/kasuses/create', '/admin/kasuses/{kasus}', '/admin/kasuses/{kasus}/edit', '/admin/rekap-kasus',
     '/admin/asets', '/admin/asets/{aset}/edit', '/admin/pemakaian-asets', '/admin/bahans', '/admin/bahans/{bahan}/edit',
-    '/admin/mutasi-stoks', '/admin/perbaikans', '/admin/persetujuan', '/admin/pengaturan-persetujuan',
+    '/admin/mutasi-stoks', '/admin/perbaikans', '/admin/persetujuan',
     '/admin/import-issues', '/admin/audits', '/admin/profile',
 ]);
 
@@ -179,7 +179,7 @@ test('tanggal di beranda Pimpinan memakai bulan bahasa Indonesia', function () {
 test('aksi akun anggota bertuliskan Kelola, bukan ikon tanpa nama', function () {
     ($this->data)();
     $this->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
-    AkunAnggota::create(['anggota_id' => Anggota::value('id'), 'no_wa' => '+628120000001', 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
+    AkunAnggota::create(['anggota_id' => Anggota::value('id'), 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
 
     expect(($this->periksa)('/admin/akun-anggota'))->toBe([]);
     $this->get('/admin/akun-anggota')->assertSee('Kelola');

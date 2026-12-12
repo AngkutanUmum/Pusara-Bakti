@@ -24,10 +24,4 @@ enum JenisPersetujuan: string
             self::Pemutihan => 'Pemutihan tunggakan',
         };
     }
-
-    /** Jenis yang selalu wajib persetujuan, apa pun pengaturannya. */
-    public function selaluWajib(): bool
-    {
-        return in_array($this, [self::UangDuka, self::Santunan, self::Pemutihan], true);
-    }
 }

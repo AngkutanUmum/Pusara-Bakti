@@ -2,7 +2,7 @@
 
 namespace App\Filament\Anggota\Pages;
 
-use App\Models\AkunAnggota;
+use App\Models\Anggota;
 use App\Support\NomorWa;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use DanHarrin\LivewireRateLimiting\WithRateLimiting;
@@ -54,7 +54,7 @@ class LupaSandi extends SimplePage implements HasForms
 
         $no = NomorWa::normalisasi($this->form->getState()['no_wa']);
         if ($no !== null) {
-            AkunAnggota::where('no_wa', $no)->first()?->update(['minta_reset_pada' => now()]); // lewat model agar tercatat audit
+            Anggota::where('no_wa', $no)->first()?->akun?->update(['minta_reset_pada' => now()]); // lewat model agar tercatat audit
         }
 
         $this->form->fill();

@@ -17,7 +17,7 @@ function halamanAnggota()
         'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '081200000009', 'alamat' => 'Jl. Kenanga 7',
     ]);
     $akun = AkunAnggota::create([
-        'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
+        'anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
     ]);
 
     return test()->actingAs($akun, 'anggota')->get('/anggota');

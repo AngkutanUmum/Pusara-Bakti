@@ -46,7 +46,7 @@ class ListAkunAnggota extends ListRecords
                 ])
                 ->action(function (array $data) {
                     $hasil = AkunAnggotaResource::jalankan(
-                        fn (AkunAnggotaService $svc, $user) => $svc->buatAkun(Anggota::findOrFail($data['anggota_id']), $user),
+                        fn (AkunAnggotaService $svc, $user) => $svc->buatAkun(Anggota::findOrFail($data['anggota_id'])),
                         'Akun tidak dibuat',
                     );
                     if ($hasil) {

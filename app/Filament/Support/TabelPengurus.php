@@ -71,10 +71,18 @@ class TabelPengurus
      */
     public static function cariNomorWa(TextColumn $kolom): TextColumn
     {
-        return $kolom->searchable(query: function (Builder $query, string $search): Builder {
+        return $kolom->searchable(query: function (Builder $query, string $search) use ($kolom): Builder {
             $digit = preg_replace('/\D+/', '', $search);
+            // Kolom relasi (mis. anggota.no_wa di daftar akun) dicari lewat relasinya.
+            $cocok = function (string $pola) use ($query, $kolom): Builder {
+                $relasi = str_contains($kolom->getName(), '.') ? strstr($kolom->getName(), '.', true) : null;
+
+                return $relasi
+                    ? $query->orWhereHas($relasi, fn (Builder $q) => $q->where($q->getModel()->qualifyColumn('no_wa'), 'like', $pola))
+                    : $query->orWhere($query->getModel()->qualifyColumn('no_wa'), 'like', $pola);
+            };
             if ($digit === '' || preg_match('/[^\d\s+().-]/', $search)) {
-                return $query->orWhere($query->getModel()->qualifyColumn('no_wa'), 'like', "%{$search}%");
+                return $cocok("%{$search}%");
             }
             $cari = NomorWa::normalisasi($search) ?? match (true) {
                 str_starts_with($digit, '0') => '+62'.substr($digit, 1),
@@ -82,7 +90,7 @@ class TabelPengurus
                 default => $digit,
             };
 
-            return $query->orWhere($query->getModel()->qualifyColumn('no_wa'), 'like', "%{$cari}%");
+            return $cocok("%{$cari}%");
         });
     }
 

@@ -120,8 +120,7 @@ it('anggota_biasa_tidak_bisa_dibayar_santunan', function () {
 
 it('catatBiayaLapangan_menerima_kategori_lapangan', function () {
     $k = kasusBiayaUji();
-    // Persetujuan Pengadaan bukan pokok tes ini (lihat PenegakanPersetujuanTest).
-    nonaktifkanPersetujuanUji(JenisPersetujuan::Pengadaan);
+    persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 10000, $k); // kategori Pengadaan selalu butuh persetujuan
     foreach (['TPU', 'Ambulans', 'Angkut Peralatan', 'Honor', 'Pengadaan', 'Laundry', 'Bensin', 'Lainnya'] as $kat) {
         $kas = svcBiaya()->catatBiayaLapangan($k, $kat, 10000, today(), AkunKas::Tunai);
         expect($kas->keluar)->toBe(10000)->and($kas->kasus_id)->toBe($k->id)->and($kas->kategori->nama)->toBe($kat);

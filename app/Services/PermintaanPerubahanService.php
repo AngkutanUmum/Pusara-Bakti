@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\JenisPerubahan;
 use App\Enums\StatusPermintaan;
 use App\Exceptions\PermintaanPerubahanException as Galat;
-use App\Models\AkunAnggota;
 use App\Models\Anggota;
 use App\Models\PermintaanPerubahan;
 use App\Models\User;
@@ -104,9 +103,7 @@ class PermintaanPerubahanService
         if (filled($data['no_wa'] ?? null)) {
             $no = NomorWa::normalisasi($data['no_wa']) ?? throw new Galat('Nomor WA tidak valid.');
             if ($no !== $a->no_wa) {
-                $dipakai = Anggota::where('no_wa', $no)->where('id', '!=', $a->id)->exists()
-                    || AkunAnggota::nomorDipakaiAnggotaAktifLain($no, $a->id);
-                if ($dipakai) {
+                if (Anggota::where('no_wa', $no)->where('id', '!=', $a->id)->exists()) {
                     throw new Galat("Nomor {$no} sudah dipakai KK lain, jadi permintaan ini tidak bisa disetujui.");
                 }
                 $ubah['no_wa'] = $no;

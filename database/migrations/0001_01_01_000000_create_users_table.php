@@ -18,6 +18,7 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->string('peran')->default('staff');
+            $table->string('no_wa', 20)->nullable(); // tautan WhatsApp ke pimpinan
             $table->rememberToken();
             $table->timestamps();
         });

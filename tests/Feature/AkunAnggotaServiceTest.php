@@ -58,7 +58,6 @@ it('daftar menerima nomor dalam format berbeda', function () {
 
     expect($akun->anggota_id)->toBe($a->id)
         ->and($akun->status)->toBe(StatusAkunAnggota::Menunggu)
-        ->and($akun->no_wa)->toBe('+6281234567890')
         ->and(Hash::check('rahasia123', $akun->password))->toBeTrue();
 });
 
@@ -88,15 +87,13 @@ it('daftar dibatasi 5 per jam per IP', function () {
         ->and($pakai('10.0.0.2'))->toBeTrue();
 });
 
-it('setujui tolak blokir mengubah status dan mencatat penyetuju', function () {
+it('setujui mengubah status lalu ganti sandi mencabut wajib ganti', function () {
     $oleh = staffUji();
     anggotaWa();
     $akun = $this->svc->daftar('081234567890', 'rahasia123');
 
     $this->svc->setujui($akun, $oleh);
-    expect($akun->fresh()->status)->toBe(StatusAkunAnggota::Aktif)
-        ->and($akun->fresh()->disetujui_oleh)->toBe($oleh->id)
-        ->and($akun->fresh()->disetujui_pada)->not->toBeNull();
+    expect($akun->fresh()->status)->toBe(StatusAkunAnggota::Aktif);
 
     $this->svc->blokir($akun);
     expect($akun->fresh()->status)->toBe(StatusAkunAnggota::Diblokir);
@@ -224,7 +221,6 @@ it('buatAkun membuat akun aktif dengan sandi sementara', function () {
 
     expect($akun->status)->toBe(StatusAkunAnggota::Aktif)
         ->and($akun->wajib_ganti_sandi)->toBeTrue()
-        ->and($akun->no_wa)->toBe('+6285555555555')
         ->and($hasil['sandi'])->toHaveLength(10)
         ->and($hasil['tautan'])->toContain('wa.me/6285555555555');
     expect(fn () => $this->svc->buatAkun($a, staffUji()))->toThrow(AkunAnggotaException::class);

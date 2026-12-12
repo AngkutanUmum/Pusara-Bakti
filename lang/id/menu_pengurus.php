@@ -32,7 +32,6 @@ return [
         'mutasi_stok' => ['label' => 'Mutasi stok', 'grup' => 'inventaris', 'urutan' => 4],
         'perbaikan' => ['label' => 'Perbaikan', 'grup' => 'inventaris', 'urutan' => 5],
         'persetujuan' => ['label' => 'Persetujuan', 'grup' => 'persetujuan', 'urutan' => 1],
-        'pengaturan_persetujuan' => ['label' => 'Pengaturan persetujuan', 'grup' => 'pengaturan', 'urutan' => 1, 'pimpinan' => false],
         'wilayah' => ['label' => 'Wilayah', 'grup' => 'pengaturan', 'urutan' => 2, 'pimpinan' => false],
         'masalah_impor' => ['label' => 'Masalah impor', 'grup' => 'pengaturan', 'urutan' => 3, 'pimpinan' => false],
         'audit' => ['label' => 'Audit', 'grup' => 'pengaturan', 'urutan' => 4, 'pimpinan' => false],

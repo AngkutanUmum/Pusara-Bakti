@@ -10,6 +10,7 @@ use App\Models\KartuKeluarga;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use OwenIt\Auditing\Models\Audit;
 
 function kkResAkun(string $wa, array $attr = []): Anggota
 {
@@ -23,7 +24,7 @@ function kkResAkun(string $wa, array $attr = []): Anggota
 function akunResAkun(Anggota $a, array $attr = []): AkunAnggota
 {
     return AkunAnggota::create($attr + [
-        'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123',
+        'anggota_id' => $a->id, 'password' => 'rahasia123',
         'status' => StatusAkunAnggota::Menunggu,
     ]);
 }
@@ -78,7 +79,8 @@ it('Staff dapat menyetujui, menolak, dan memblokir akun', function () {
         ->assertHasNoTableActionErrors();
 
     expect($a1->fresh()->status)->toBe(StatusAkunAnggota::Aktif)
-        ->and($a1->fresh()->disetujui_oleh)->toBe($staff->id)
+        ->and(Audit::where('auditable_type', $a1->getMorphClass())->where('auditable_id', $a1->id)
+            ->where('event', 'updated')->value('user_id'))->toBe($staff->id) // penyetuju tercatat di audit
         ->and($a2->fresh()->status)->toBe(StatusAkunAnggota::Ditolak)
         ->and($a3->fresh()->status)->toBe(StatusAkunAnggota::Diblokir);
 });

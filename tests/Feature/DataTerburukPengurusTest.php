@@ -32,7 +32,7 @@ beforeEach(function () {
             kasIuranUji(['tagihan_id' => $t->id, 'tanggal' => now()->toDateString(), 'jumlah' => 250000]);
         }
     }
-    AkunAnggota::create(['anggota_id' => $this->anggota->id, 'no_wa' => '+628120000001', 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
+    AkunAnggota::create(['anggota_id' => $this->anggota->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
     $this->kasus = Kasus::create(kasusDasarFase3([
         'almarhum_id' => $this->anggota->id,
         'nama_almarhum' => $this->nama, 'lokasi_makam' => str_repeat('TPU Pondok Ranggon Blok AA ', 6),

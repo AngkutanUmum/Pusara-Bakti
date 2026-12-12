@@ -54,7 +54,7 @@ function akunMenunggu(): AkunAnggota
 {
     $a = Anggota::factory()->create();
 
-    return AkunAnggota::create(['anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
+    return AkunAnggota::create(['anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
 }
 
 it('perlu tindakan tampil paling atas untuk Admin, Staff, dan Pimpinan', function () {
@@ -192,7 +192,7 @@ function isiDasbor(int $putaran, int $n = 2): void
 
         $anggota = Anggota::factory()->create();
         Tagihan::factory()->create(['anggota_id' => $anggota->id, 'tahun' => now()->year - 1]);
-        AkunAnggota::create(['anggota_id' => $anggota->id, 'no_wa' => $anggota->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
+        AkunAnggota::create(['anggota_id' => $anggota->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Menunggu]);
         PermintaanPerubahan::create(['anggota_id' => $anggota->id, 'jenis' => JenisPerubahan::Lainnya->value, 'data' => [], 'catatan' => 'x', 'status' => StatusPermintaan::Menunggu]);
         app(PersetujuanService::class)->ajukan(JenisPersetujuan::UangDuka, 1100000, "Uang duka {$kode}", $staff, $kasus);
     }

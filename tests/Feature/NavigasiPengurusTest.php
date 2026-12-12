@@ -42,7 +42,7 @@ test('menu dikelompokkan dan berurutan sesuai kelompok', function () {
         'Layanan duka' => ['Kasus', 'Rekap kasus'],
         'Inventaris' => ['Aset', 'Pemakaian aset', 'Bahan', 'Mutasi stok', 'Perbaikan'],
         'Persetujuan' => ['Persetujuan'],
-        'Pengaturan' => ['Pengaturan persetujuan', 'Masalah impor', 'Audit'],
+        'Pengaturan' => ['Masalah impor', 'Audit'],
     ]);
 });
 
@@ -66,11 +66,7 @@ test('URL input yang disembunyikan dari Pimpinan tetap 403', function () {
     $this->actingAs(User::factory()->create(['peran' => Peran::Pimpinan]));
 
     $this->get('/admin/kas-transaksis/create')->assertForbidden();
-    $this->get('/admin/pengaturan-persetujuan')->assertForbidden();
-});
-
-test('Staff tidak melihat Pengaturan persetujuan', function () {
-    expect(navigasiUntuk(Peran::Staff)['Pengaturan'] ?? [])->not->toContain('Pengaturan persetujuan');
+    $this->get('/admin/audits')->assertForbidden();
 });
 
 test('Uang masuk dan Uang keluar membuka daftar kas dengan filter jenis', function () {
@@ -95,7 +91,7 @@ function badgeMenu(string $label): ?string
 test('lencana Akun anggota menghitung status menunggu', function () {
     foreach ([StatusAkunAnggota::Menunggu, StatusAkunAnggota::Menunggu, StatusAkunAnggota::Aktif] as $i => $status) {
         $a = KartuKeluarga::buatDengan(['nama' => "A$i", 'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => "08120000010$i", 'alamat' => 'Jl']);
-        AkunAnggota::create(['anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => $status]);
+        AkunAnggota::create(['anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => $status]);
     }
     navigasiUntuk(Peran::AdminBendahara);
 

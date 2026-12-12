@@ -7,7 +7,6 @@ use App\Enums\Peran;
 use App\Enums\StatusPersetujuan;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Exceptions\PersetujuanException as Galat;
-use App\Models\PengaturanPersetujuan;
 use App\Models\Persetujuan;
 use App\Models\Tagihan;
 use App\Models\User;
@@ -18,24 +17,6 @@ use LogicException;
 
 class PersetujuanService
 {
-    /** uang_duka/santunan selalu wajib; lainnya: wajib && jumlah > batas_nominal; baris hilang → wajib (gagal tertutup). */
-    public function perluPersetujuan(JenisPersetujuan $jenis, int $jumlah): bool
-    {
-        return $this->perlu($jenis, $jumlah, false);
-    }
-
-    /** $kunci: baca pengaturan dengan shared lock (dipakai di dalam transaksi `pakai`, agar MySQL membaca nilai terbaru). */
-    private function perlu(JenisPersetujuan $jenis, int $jumlah, bool $kunci): bool
-    {
-        if ($jenis->selaluWajib()) {
-            return true;
-        }
-
-        $atur = PengaturanPersetujuan::where('jenis', $jenis->value)->when($kunci, fn ($q) => $q->sharedLock())->first();
-
-        return $atur === null || ($atur->wajib && $jumlah > $atur->batas_nominal);
-    }
-
     public function ajukan(JenisPersetujuan $jenis, int $jumlah, string $uraian, User $oleh, ?Model $subjek = null, ?string $tindakan = null, ?int $jumlahBarang = null): Persetujuan
     {
         if ($jumlah <= 0) {
@@ -135,19 +116,13 @@ class PersetujuanService
      * pemanggil (bersama penulisan kas): penandaan `terpakai` ikut di-rollback bila penulisan gagal,
      * dan kunci baris bertahan sampai pemanggil commit. Tanpa transaksi aktif → LogicException.
      *
-     * Mengembalikan null bila jenis/jumlah ini tidak perlu persetujuan.
-     *
      * @throws PersetujuanDiperlukanException pada setiap kegagalan (tidak ada, tidak cocok, jumlah lebih, sudah terpakai)
      */
-    public function pakai(JenisPersetujuan $jenis, int $jumlah, ?int $persetujuanId, ?Model $subjek, ?string $tindakan = null): ?Persetujuan
+    public function pakai(JenisPersetujuan $jenis, int $jumlah, ?int $persetujuanId, ?Model $subjek, ?string $tindakan = null): Persetujuan
     {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('PersetujuanService::pakai harus dipanggil di dalam transaksi database.');
         }
-        if (! $this->perlu($jenis, $jumlah, true)) {
-            return null;
-        }
-
         $gagal = fn (string $pesan) => new PersetujuanDiperlukanException($pesan, $jenis, $jumlah, $subjek, $jenis === JenisPersetujuan::KoreksiKas ? $tindakan : null);
         // Koreksi kas: persetujuan untuk "ubah" tidak boleh dipakai untuk "hapus", dan sebaliknya.
         $tindakanCocok = $jenis !== JenisPersetujuan::KoreksiKas;
@@ -190,26 +165,6 @@ class PersetujuanService
         $p->update(['status' => StatusPersetujuan::Terpakai]);
 
         return $p;
-    }
-
-    /** Hanya Admin. uang_duka/santunan tidak dapat dimatikan. Berlaku untuk pemeriksaan berikutnya. */
-    public function ubahPengaturan(JenisPersetujuan $jenis, bool $wajib, int $batasNominal, User $oleh): void
-    {
-        if (! $oleh->bisaKelolaKas()) {
-            throw new Galat('Hanya Admin yang dapat mengubah pengaturan persetujuan.');
-        }
-        if ($jenis->selaluWajib() && ! $wajib) {
-            throw new Galat("Persetujuan {$jenis->label()} selalu wajib dan tidak dapat dimatikan.");
-        }
-        if ($batasNominal < 0) {
-            throw new Galat('Batas nominal tidak boleh negatif.');
-        }
-
-        DB::transaction(function () use ($jenis, $wajib, $batasNominal) {
-            $atur = PengaturanPersetujuan::where('jenis', $jenis->value)->lockForUpdate()->first()
-                ?? new PengaturanPersetujuan(['jenis' => $jenis]);
-            $atur->fill(['wajib' => $wajib, 'batas_nominal' => $batasNominal])->save();
-        });
     }
 
     private function pastikanPimpinan(User $u): void

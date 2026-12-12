@@ -39,11 +39,9 @@ class AkunAnggotaService
                 || AkunAnggota::where('anggota_id', $anggota->id)->exists()) {
                 throw new AkunAnggotaException(self::PESAN_DAFTAR);
             }
-            AkunAnggota::lepasNomorBasi($no, $anggota->id);
 
             return AkunAnggota::create([
                 'anggota_id' => $anggota->id,
-                'no_wa' => $no,
                 'password' => $sandi,
                 'status' => StatusAkunAnggota::Menunggu,
             ]);
@@ -51,9 +49,9 @@ class AkunAnggotaService
     }
 
     /** Menyetujui pendaftaran, atau mengaktifkan kembali akun yang ditolak/diblokir; anggotanya harus Aktif. */
-    public function setujui(AkunAnggota $akun, User $oleh): void
+    public function setujui(AkunAnggota $akun): void
     {
-        DB::transaction(function () use ($akun, $oleh) {
+        DB::transaction(function () use ($akun) {
             $akun = AkunAnggota::whereKey($akun->id)->lockForUpdate()->firstOrFail();
 
             if (! in_array($akun->status, [StatusAkunAnggota::Menunggu, StatusAkunAnggota::Ditolak, StatusAkunAnggota::Diblokir], true)) {
@@ -63,11 +61,7 @@ class AkunAnggotaService
                 throw new AkunAnggotaException('Akun tidak bisa diaktifkan karena anggotanya tidak berstatus Aktif.');
             }
 
-            $akun->update([
-                'status' => StatusAkunAnggota::Aktif,
-                'disetujui_oleh' => $oleh->id,
-                'disetujui_pada' => now(),
-            ]);
+            $akun->update(['status' => StatusAkunAnggota::Aktif]); // penyetuju tercatat di audit
         });
     }
 
@@ -95,7 +89,7 @@ class AkunAnggotaService
             throw new AkunAnggotaException('Terlalu banyak salah. Coba lagi dalam '.max(1, (int) ceil(RateLimiter::availableIn($kunci) / 60)).' menit.');
         }
 
-        $akun = AkunAnggota::where('no_wa', $no)->first();
+        $akun = Anggota::where('no_wa', $no)->first()?->akun;
         // Nomor tak terdaftar tetap menjalankan bcrypt: waktu jawab sama, jadi tidak membocorkan nomor yang punya akun.
         if (! Hash::check($sandi, $akun?->password ?? self::HASH_PALSU) || ! $akun) {
             RateLimiter::hit($kunci, self::MENIT_KUNCI * 60);
@@ -123,7 +117,8 @@ class AkunAnggotaService
     {
         return DB::transaction(function () use ($akun) {
             $akun = AkunAnggota::whereKey($akun->id)->lockForUpdate()->firstOrFail();
-            if (! $akun->no_wa) {
+            $noWa = $akun->anggota()->value('no_wa');
+            if (! $noWa) {
                 throw new AkunAnggotaException('Akun ini belum punya nomor WA. Isi nomor WA anggota lebih dulu.');
             }
             $sandi = Str::password(10, symbols: false);
@@ -133,14 +128,14 @@ class AkunAnggotaService
                 'minta_reset_pada' => null,
             ]);
 
-            return ['sandi' => $sandi, 'tautan' => $this->tautanSandi($akun->no_wa, $sandi)];
+            return ['sandi' => $sandi, 'tautan' => $this->tautanSandi($noWa, $sandi)];
         });
     }
 
     /** @return array{sandi:string, tautan:string} */
-    public function buatAkun(Anggota $anggota, User $oleh): array
+    public function buatAkun(Anggota $anggota): array
     {
-        return $this->tanpaGalatUnik('Nomor WA anggota ini masih dipakai akun lain. Periksa daftar akun anggota.', fn () => DB::transaction(function () use ($anggota, $oleh) {
+        return $this->tanpaGalatUnik('Anggota ini sudah punya akun.', fn () => DB::transaction(function () use ($anggota) {
             $anggota = Anggota::whereKey($anggota->id)->lockForUpdate()->firstOrFail();
 
             if (! $anggota->no_wa) {
@@ -149,16 +144,11 @@ class AkunAnggotaService
             if (AkunAnggota::where('anggota_id', $anggota->id)->exists()) {
                 throw new AkunAnggotaException('Anggota ini sudah punya akun.');
             }
-            AkunAnggota::lepasNomorBasi($anggota->no_wa, $anggota->id);
-
             $sandi = Str::password(10, symbols: false);
             AkunAnggota::create([
                 'anggota_id' => $anggota->id,
-                'no_wa' => $anggota->no_wa,
                 'password' => $sandi,
                 'status' => StatusAkunAnggota::Aktif,
-                'disetujui_oleh' => $oleh->id,
-                'disetujui_pada' => now(),
                 'wajib_ganti_sandi' => true,
             ]);
 
@@ -167,8 +157,7 @@ class AkunAnggotaService
     }
 
     /**
-     * Pemeriksaan di atas mencegah hampir semua bentrok nomor; sisanya (data lama atau dua permintaan bersamaan)
-     * ditangkap dari indeks unik dan dijadikan pesan, bukan galat 500.
+     * Dua permintaan bersamaan untuk anggota yang sama ditangkap dari indeks unik dan dijadikan pesan, bukan galat 500.
      *
      * @template T
      *

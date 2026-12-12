@@ -16,7 +16,7 @@ beforeEach(function () {
         'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => $wa, 'alamat' => 'Jl. Kenanga 7',
     ]);
     $this->masuk = fn (Anggota $a) => $this->actingAs(AkunAnggota::create([
-        'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
+        'anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
     ]), 'anggota');
     $this->tahun = (int) now()->year;
     // Tarif besar agar pembayaran 250.000 masih "sebagian" dan format Rp1.250.000 teruji.

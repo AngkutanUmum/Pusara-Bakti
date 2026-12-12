@@ -57,16 +57,16 @@ it('target anggota KK lain ditolak', function () {
     expect(PermintaanPerubahan::count())->toBe(0);
 });
 
-it('setujui ubah_kontak menerapkan no_wa dan alamat serta memperbarui no_wa pada akun', function () {
+it('setujui ubah_kontak menerapkan no_wa dan alamat; nomor login ikut berubah', function () {
     $a = kkPerm('081200000001');
-    $akun = AkunAnggota::create(['anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
+    $akun = AkunAnggota::create(['anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
     $p = $this->svc->ajukan($a, JenisPerubahan::UbahKontak, ['no_wa' => '0812-9999-0000', 'alamat' => 'Jl. Baru 9']);
 
     $this->svc->setujui($p, staffPerm());
 
     expect($a->fresh()->no_wa)->toBe('+6281299990000')
         ->and($a->fresh()->alamat)->toBe('Jl. Baru 9')
-        ->and($akun->fresh()->no_wa)->toBe('+6281299990000')
+        ->and($akun->fresh()->anggota->no_wa)->toBe('+6281299990000')
         ->and($p->fresh()->status->value)->toBe('disetujui')
         ->and($p->fresh()->ditangani_oleh)->not->toBeNull();
 });
@@ -146,7 +146,7 @@ it('anggota hanya melihat permintaan sendiri beserta status dan catatan, ID asin
     $this->svc->tolak($mine, staffPerm(), 'Alasan penolakan');
 
     Filament::setCurrentPanel(Filament::getPanel('anggota'));
-    $akun = AkunAnggota::create(['anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
+    $akun = AkunAnggota::create(['anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
     $this->actingAs($akun, 'anggota');
 
     Livewire::test(ListPermintaanSaya::class)
@@ -163,7 +163,7 @@ it('anggota mengajukan lewat halaman dan target anggota KK lain ditolak', functi
     $b = kkPerm('081200000002');
     $kb = Anggota::factory()->tanggungan($b, 'anak')->create(['nama' => 'Anak B']);
     Filament::setCurrentPanel(Filament::getPanel('anggota'));
-    $akun = AkunAnggota::create(['anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
+    $akun = AkunAnggota::create(['anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
     $this->actingAs($akun, 'anggota');
 
     Livewire::test(CreatePermintaanSaya::class)

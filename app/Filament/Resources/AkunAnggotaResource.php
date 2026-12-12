@@ -137,7 +137,7 @@ class AkunAnggotaResource extends Resource
                 TextColumn::make('wilayah')->label('Wilayah')->state(fn ($record) => $record->anggota->labelWilayah()),
                 // Alamat dipakai pengurus untuk memeriksa identitas pendaftar: tetap tampil, hanya disembunyikan di layar sempit.
                 TextColumn::make('anggota.alamat')->label('Alamat')->placeholder('-')->wrap()->searchable()->visibleFrom('md'),
-                TabelPengurus::cariNomorWa(TextColumn::make('no_wa')->label('Nomor WA')->placeholder('-')),
+                TabelPengurus::cariNomorWa(TextColumn::make('anggota.no_wa')->label('Nomor WA')->placeholder('-')),
                 TextColumn::make('status')->label('Status')->badge()
                     ->formatStateUsing(fn (StatusAkunAnggota $state) => self::opsiStatus()[$state->value])
                     ->color(fn (StatusAkunAnggota $state) => match ($state) {

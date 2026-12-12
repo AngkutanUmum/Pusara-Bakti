@@ -10,15 +10,10 @@ return new class extends Migration
     {
         Schema::create('akun_anggota', function (Blueprint $t) {
             $t->id();
-            $t->foreignId('anggota_id')->unique()->constrained('anggota');
-            $t->string('no_wa', 20)->unique();
+            $t->foreignId('anggota_id')->unique()->constrained('anggota'); // login memakai anggota.no_wa
             $t->string('password');
             $t->string('status')->default('menunggu');
-            $t->foreignId('disetujui_oleh')->nullable()->constrained('users');
-            $t->timestamp('disetujui_pada')->nullable();
             $t->boolean('wajib_ganti_sandi')->default(false);
-            $t->unsignedSmallInteger('percobaan_gagal')->default(0);
-            $t->timestamp('terkunci_sampai')->nullable();
             $t->timestamp('login_terakhir')->nullable();
             $t->timestamp('minta_reset_pada')->nullable();
             $t->rememberToken();

@@ -26,7 +26,7 @@ it('hapus_pembayaran_adalah_soft_delete_dan_tercatat', function () {
     $this->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
     $kode = bayarTagihanUji(Tagihan::factory()->create(['tahun' => 2019]));
     $baris = KasTransaksi::where('kode_pembayaran', $kode)->sole();
-    nonaktifkanPersetujuanUji(JenisPersetujuan::KoreksiKas);
+    persetujuanDisetujuiUji(JenisPersetujuan::KoreksiKas, (int) $baris->masuk, $baris, 'hapus');
 
     app(PembayaranService::class)->hapus($kode);
 

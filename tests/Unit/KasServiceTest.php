@@ -89,7 +89,6 @@ it('baris_kas_dari_pembayaran_tidak_bisa_diubah_tetapi_bisa_dihapus_utuh', funct
 });
 it('akun_wajib_untuk_kas_baru_dan_koreksi_tidak_boleh_mengosongkannya', function () {
     $this->seed(KasKategoriSeeder::class);
-    nonaktifkanPersetujuanUji(JenisPersetujuan::KoreksiKas);
     $kas = app(KasService::class);
     $admin = User::factory()->create(['peran' => Peran::AdminBendahara]);
     $honor = KasKategori::create(['nama' => 'Honor', 'jenis' => 'keluar'])->id; // kategori buatan pengguna

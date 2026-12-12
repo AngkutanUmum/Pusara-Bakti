@@ -51,7 +51,7 @@ it('tombol tampilkan sandi berlabel teks dan ada aria-pressed', function () {
 
 it('pesan nomor belum terdaftar sama pada nomor tak dikenal dan nomor yang sudah dipakai, dengan tombol Hubungi pengurus', function () use ($kk) {
     $kk('081200000001');
-    AkunAnggota::create(['anggota_id' => Anggota::first()->id, 'no_wa' => '+6281200000001', 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
+    AkunAnggota::create(['anggota_id' => Anggota::first()->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
     $pesan = 'nomor belum terdaftar atau sudah dipakai, hubungi pengurus';
     $isi = fn (string $no) => Livewire::test(Daftar::class)
         ->fillForm(['no_wa' => $no, 'password' => 'rahasia123', 'passwordConfirmation' => 'rahasia123', 'setuju' => true])
@@ -101,7 +101,7 @@ it('akun menunggu menampilkan halaman Menunggu persetujuan dengan langkah beriku
 it('ganti sandi memakai new-password dan tombol tampilkan sandi', function () {
     $akun = AkunAnggota::create(['anggota_id' => KartuKeluarga::buatDengan([
         'nama' => 'X', 'status_keanggotaan' => StatusAnggota::Aktif, 'no_wa' => '081200000001',
-    ])->id, 'no_wa' => '+6281200000001', 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
+    ])->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif]);
     $this->actingAs($akun, 'anggota');
 
     $html = Livewire::test(GantiSandi::class)->html();

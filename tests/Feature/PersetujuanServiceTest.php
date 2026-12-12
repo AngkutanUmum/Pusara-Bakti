@@ -5,17 +5,14 @@ use App\Enums\Peran;
 use App\Enums\StatusPersetujuan;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Exceptions\PersetujuanException;
-use App\Filament\Pages\PengaturanPersetujuan;
 use App\Filament\Resources\PersetujuanResource;
 use App\Filament\Resources\PersetujuanResource\Pages\ListPersetujuan;
 use App\Models\Bahan;
-use App\Models\PengaturanPersetujuan as Pengaturan;
 use App\Models\Persetujuan;
 use App\Models\User;
 use App\Services\PersetujuanService;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
-use OwenIt\Auditing\Models\Audit;
 
 beforeEach(function () {
     $this->svc = app(PersetujuanService::class);
@@ -35,31 +32,11 @@ function disetujuiPst(JenisPersetujuan $jenis, int $jumlah, $subjek = null): Per
     return $p->fresh();
 }
 
-it('migrasi mengisi 7 pengaturan (termasuk pemutihan): wajib, batas 0', function () {
-    expect(Pengaturan::count())->toBe(7)
-        ->and(Pengaturan::where('wajib', false)->count())->toBe(0)
-        ->and(Pengaturan::where('batas_nominal', '!=', 0)->count())->toBe(0);
-});
-
-it('uang_duka dan santunan wajib walau pengaturan dimatikan', function () {
-    Pengaturan::query()->update(['wajib' => false, 'batas_nominal' => 1_000_000]);
-
-    expect($this->svc->perluPersetujuan(JenisPersetujuan::UangDuka, 1))->toBeTrue()
-        ->and($this->svc->perluPersetujuan(JenisPersetujuan::Santunan, 1))->toBeTrue()
-        ->and($this->svc->perluPersetujuan(JenisPersetujuan::Pengadaan, 5_000_000))->toBeFalse();
-});
-
-it('jenis lain wajib hanya bila jumlah di atas batas_nominal', function () {
-    Pengaturan::where('jenis', 'pengadaan')->update(['wajib' => true, 'batas_nominal' => 500_000]);
-
-    expect($this->svc->perluPersetujuan(JenisPersetujuan::Pengadaan, 500_000))->toBeFalse()
-        ->and($this->svc->perluPersetujuan(JenisPersetujuan::Pengadaan, 500_001))->toBeTrue();
-});
-
-it('pengaturan yang hilang dianggap wajib', function () {
-    Pengaturan::where('jenis', 'perbaikan')->delete();
-
-    expect($this->svc->perluPersetujuan(JenisPersetujuan::Perbaikan, 1))->toBeTrue();
+it('semua jenis selalu perlu persetujuan, berapa pun jumlahnya', function () {
+    foreach (JenisPersetujuan::cases() as $jenis) {
+        expect(fn () => DB::transaction(fn () => $this->svc->pakai($jenis, 1, null, null)))
+            ->toThrow(PersetujuanDiperlukanException::class);
+    }
 });
 
 it('ajukan mencatat pemohon, subjek, dan status menunggu', function () {
@@ -117,12 +94,6 @@ it('tolak wajib catatan', function () {
 
     expect($p->fresh()->status)->toBe(StatusPersetujuan::Ditolak)
         ->and($p->fresh()->catatan_keputusan)->toBe('Terlalu mahal');
-});
-
-it('pakai mengembalikan null bila tidak perlu persetujuan', function () {
-    Pengaturan::where('jenis', 'pengadaan')->update(['batas_nominal' => 1_000]);
-
-    expect($this->svc->pakai(JenisPersetujuan::Pengadaan, 1_000, null, null))->toBeNull();
 });
 
 it('pakai menandai terpakai dan kedua kalinya gagal', function () {
@@ -250,49 +221,6 @@ it('rollback transaksi pemanggil mengembalikan persetujuan ke disetujui', functi
         ->and($dipakai?->id)->toBe($p->id)
         ->and($p->fresh()->status)->toBe(StatusPersetujuan::Disetujui)
         ->and($p->fresh()->status)->not->toBe(StatusPersetujuan::Terpakai);
-});
-
-it('pengaturan hanya bisa diubah Admin dan berlaku untuk pengajuan berikutnya', function () {
-    expect(fn () => $this->svc->ubahPengaturan(JenisPersetujuan::Pengadaan, false, 0, penggunaPst(Peran::Staff)))
-        ->toThrow(PersetujuanException::class);
-    expect(fn () => $this->svc->ubahPengaturan(JenisPersetujuan::Pengadaan, false, 0, penggunaPst(Peran::Pimpinan)))
-        ->toThrow(PersetujuanException::class);
-    expect($this->svc->perluPersetujuan(JenisPersetujuan::Pengadaan, 1))->toBeTrue();
-
-    $admin = penggunaPst(Peran::AdminBendahara);
-    $this->svc->ubahPengaturan(JenisPersetujuan::Pengadaan, true, 1_000_000, $admin);
-    expect($this->svc->perluPersetujuan(JenisPersetujuan::Pengadaan, 1_000_000))->toBeFalse()
-        ->and($this->svc->perluPersetujuan(JenisPersetujuan::Pengadaan, 1_000_001))->toBeTrue();
-
-    $this->svc->ubahPengaturan(JenisPersetujuan::Pengadaan, false, 0, $admin);
-    expect($this->svc->perluPersetujuan(JenisPersetujuan::Pengadaan, 5_000_000))->toBeFalse();
-
-    // uang_duka/santunan tidak bisa dimatikan.
-    expect(fn () => $this->svc->ubahPengaturan(JenisPersetujuan::UangDuka, false, 0, $admin))
-        ->toThrow(PersetujuanException::class);
-    expect(Audit::where('auditable_type', Pengaturan::class)->count())->toBeGreaterThan(0);
-});
-
-it('halaman pengaturan hanya untuk Admin dan menyimpan perubahan', function () {
-    $this->actingAs(penggunaPst(Peran::Staff));
-    expect(PengaturanPersetujuan::canAccess())->toBeFalse();
-    $this->actingAs(penggunaPst(Peran::Pimpinan));
-    expect(PengaturanPersetujuan::canAccess())->toBeFalse();
-
-    $this->get('/admin/pengaturan-persetujuan')->assertForbidden();
-
-    $this->actingAs(penggunaPst(Peran::AdminBendahara));
-    $this->get('/admin/pengaturan-persetujuan')->assertOk()->assertSee('Uang duka');
-    $this->get('/admin/persetujuan')->assertOk();
-    Livewire::test(PengaturanPersetujuan::class)
-        ->set('data.pengadaan.wajib', true)
-        ->set('data.pengadaan.batas_nominal', 750000)
-        ->set('data.uang_duka.wajib', false)
-        ->call('simpan')
-        ->assertHasNoErrors();
-
-    expect(Pengaturan::where('jenis', 'pengadaan')->value('batas_nominal'))->toBe(750000)
-        ->and(Pengaturan::where('jenis', 'uang_duka')->first()->wajib)->toBeTrue();
 });
 
 it('batalkan', function () {

@@ -28,7 +28,6 @@ use App\Enums\Peran;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
-use App\Models\PengaturanPersetujuan;
 use App\Models\Persetujuan;
 use App\Models\Tagihan;
 use App\Models\User;
@@ -139,12 +138,6 @@ function persetujuanDisetujuiUji(JenisPersetujuan $jenis, int $jumlah, ?Model $s
     $svc->setujui($p, User::factory()->create(['peran' => Peran::Pimpinan]));
 
     return $p->fresh();
-}
-
-/** Matikan kewajiban persetujuan untuk jenis yang boleh dimatikan (bukan uang duka/santunan). */
-function nonaktifkanPersetujuanUji(JenisPersetujuan ...$jenis): void
-{
-    PengaturanPersetujuan::whereIn('jenis', array_map(fn ($j) => $j->value, $jenis))->update(['wajib' => false]);
 }
 
 /** Persetujuan disetujui untuk uang duka dan santunan kasus ini (senilai nominal saat ini, bila > 0). */

@@ -2,7 +2,6 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -26,27 +25,10 @@ return new class extends Migration
 
             $t->index(['status', 'jenis']);
         });
-
-        Schema::create('pengaturan_persetujuan', function (Blueprint $t) {
-            $t->id();
-            $t->string('jenis')->unique();
-            $t->boolean('wajib')->default(true);
-            $t->unsignedBigInteger('batas_nominal')->default(0);
-            $t->timestamps();
-        });
-
-        // insertOrIgnore: tidak menimpa nilai yang sudah diubah admin.
-        foreach (['uang_duka', 'santunan', 'pengadaan', 'perbaikan', 'setoran_yayasan', 'koreksi_kas', 'pemutihan'] as $jenis) {
-            DB::table('pengaturan_persetujuan')->insertOrIgnore([
-                'jenis' => $jenis, 'wajib' => true, 'batas_nominal' => 0,
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-        }
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('pengaturan_persetujuan');
         Schema::dropIfExists('persetujuan');
     }
 };

@@ -78,7 +78,7 @@ test('halaman anggota memenuhi aksesibilitas dasar', function (string $url) {
         'kasus' => Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]))->id,
     ];
     $this->actingAs(AkunAnggota::create([
-        'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
+        'anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
     ]), 'anggota');
 
     expect(($this->periksa)(strtr($url, array_map(fn ($v) => (string) $v, ['{tagihan}' => $ids['tagihan'], '{keluarga}' => $ids['keluarga'], '{kasus}' => $ids['kasus']]))))->toBe([]);
@@ -98,7 +98,7 @@ test('tingkat judul tidak melompat pada halaman kartu anggota', function (string
     Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
     Kasus::create(kasusDasarFase3(['almarhum_id' => $a->id]));
     $this->actingAs(AkunAnggota::create([
-        'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
+        'anggota_id' => $a->id, 'password' => 'rahasia123', 'status' => StatusAkunAnggota::Aktif,
     ]), 'anggota');
 
     preg_match_all('/<h([1-6])\b/', $this->get($url)->assertOk()->getContent(), $m);

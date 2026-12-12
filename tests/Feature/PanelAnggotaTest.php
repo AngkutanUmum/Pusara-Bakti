@@ -36,7 +36,7 @@ function kkPanel(string $wa, array $attr = []): Anggota
 function akunPanel(Anggota $a, array $attr = []): AkunAnggota
 {
     return AkunAnggota::create($attr + [
-        'anggota_id' => $a->id, 'no_wa' => $a->no_wa, 'password' => 'rahasia123',
+        'anggota_id' => $a->id, 'password' => 'rahasia123',
         'status' => StatusAkunAnggota::Aktif,
     ]);
 }

@@ -27,7 +27,6 @@ use App\Models\KasKategori;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\MutasiStok;
-use App\Models\PengaturanPersetujuan;
 use App\Models\Perbaikan;
 use App\Models\Persetujuan;
 use App\Models\User;
@@ -172,14 +171,6 @@ it('bayar santunan gagal tanpa persetujuan dan berhasil dengan persetujuan', fun
     expect($k->fresh()->santunanDibayar())->toBeTrue()->and($p->fresh()->status)->toBe(StatusPersetujuan::Terpakai);
 });
 
-it('uang duka tetap wajib walau pengaturannya dimatikan langsung di tabel', function () {
-    $k = pnpKasus();
-    PengaturanPersetujuan::query()->update(['wajib' => false, 'batas_nominal' => 99_000_000]);
-
-    pnpGagal(fn () => app(KasusBiayaService::class)->bayarUangDuka($k, pnpTgl(), AkunKas::Bsi));
-    expect(KasTransaksi::count())->toBe(0);
-});
-
 // ---------- Biaya lapangan ----------
 
 it('biaya lapangan pengadaan gagal tanpa persetujuan, kategori lapangan lain tidak butuh persetujuan', function () {
@@ -311,7 +302,6 @@ it('koreksi dan hapus berhasil dengan persetujuan koreksi_kas senilai transaksi 
 
 it('koreksi menjalankan ulang validasi kas', function () {
     $admin = pnpPengguna();
-    nonaktifkanPersetujuanUji(JenisPersetujuan::KoreksiKas);
     $t = pnpKasManual();
     $kas = app(KasService::class);
 
@@ -322,13 +312,13 @@ it('koreksi menjalankan ulang validasi kas', function () {
         ->toThrow(InvalidArgumentException::class);
     expect($t->fresh()->keluar)->toBe(200000);
 
-    // Pengaturan koreksi_kas dimatikan: koreksi sah langsung jalan tanpa persetujuan.
+    // Validasi ditolak sebelum persetujuan disentuh; koreksi sah memakai persetujuannya.
+    $p = persetujuanDisetujuiUji(JenisPersetujuan::KoreksiKas, 200000, $t, 'ubah');
     $kas->koreksi($t, ['keluar' => 1000], $admin);
-    expect($t->fresh()->keluar)->toBe(1000)->and(Persetujuan::count())->toBe(0);
+    expect($t->fresh()->keluar)->toBe(1000)->and($p->fresh()->status)->toBe(StatusPersetujuan::Terpakai);
 });
 
 it('koreksi dan hapus menjaga aturan baris turunan dan peran', function () {
-    nonaktifkanPersetujuanUji(JenisPersetujuan::KoreksiKas);
     $admin = pnpPengguna();
     $kas = app(KasService::class);
 
