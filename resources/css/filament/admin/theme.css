@@ -92,6 +92,12 @@ body {
 }
 .fi-wi-stats-overview-stat-value {
     font-weight: 700;
+    /* Nominal tidak boleh patah ("-" sendirian di baris atas); hurufnya mengecil mengikuti lebar kartu. */
+    white-space: nowrap;
+    font-size: clamp(1.125rem, 10cqi, 1.875rem);
+}
+.fi-wi-stats-overview-stat {
+    container-type: inline-size;
 }
 
 .fi-header-heading,
