@@ -4,12 +4,10 @@ use App\Enums\AkunKas;
 use App\Enums\JenisMutasi;
 use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
-use App\Enums\StatusPerbaikan;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\KasTransaksi;
-use App\Models\PaketItem;
 use App\Models\Perbaikan;
 use App\Services\KasService;
 use App\Services\KasusBiayaService;
@@ -17,7 +15,6 @@ use App\Services\KasusService;
 use App\Services\LaporanService;
 use App\Services\StokService;
 use Database\Seeders\KasKategoriSeeder;
-use Database\Seeders\PaketItemSeeder;
 use Database\Seeders\PengaturanSeeder;
 use Illuminate\Support\Carbon;
 
@@ -25,7 +22,7 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
     $this->seed([PengaturanSeeder::class, KasKategoriSeeder::class]);
     KasTransaksi::factory()->create(['tanggal' => '2026-01-01', 'masuk' => 20000000, 'akun' => AkunKas::Bsi, 'uraian' => 'Modal awal uji']);
 
-    // Inventaris yang dibutuhkan paket.
+    // Inventaris yang dipilih saat kasus dibuat.
     $keranda = Aset::create(['nama' => 'Keranda', 'jumlah' => 3]);
     $tas = Aset::create(['nama' => 'Tas peralatan', 'jumlah' => 2]);
     $celemek = Aset::create(['nama' => 'Celemek', 'jumlah' => 12]);
@@ -33,10 +30,6 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
     $sabun = Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah']);
     app(StokService::class)->catat($kafan, JenisMutasi::Masuk, 30, Carbon::parse('2026-11-01'), 'stok awal');
     app(StokService::class)->catat($sabun, JenisMutasi::Masuk, 10, Carbon::parse('2026-11-01'), 'stok awal');
-
-    $this->seed(PaketItemSeeder::class);
-    PaketItem::where('bahan_id', $kafan->id)->update(['jumlah' => 4, 'jumlah_laki' => null, 'jumlah_perempuan' => 5]);
-    PaketItem::where('bahan_id', $sabun->id)->update(['jumlah' => 2]);
 
     // Anggota tidak mampu dengan keluarga hidup.
     $anggota = Anggota::factory()->create(['nama' => 'Ibu Sari', 'status_ekonomi' => StatusEkonomi::TidakMampu, 'tahun_gabung' => 2015]);
@@ -48,19 +41,19 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
         'pelapor_nama' => 'Anak Sari', 'pelapor_kontak' => '0800', 'lokasi_wafat' => 'rumah',
         'lokasi_pemandian' => 'rumah_duka', 'makam_jenis' => 'tpu_rekanan', 'lokasi_makam' => 'TPU Rekanan',
         'pb_memandikan' => true, 'pb_mengkafani' => true,
+        'barang' => ["aset_{$keranda->id}" => 1, "aset_{$tas->id}" => 1, "aset_{$celemek->id}" => 2,
+            "bahan_{$kafan->id}" => 5, "bahan_{$sabun->id}" => 2],
     ]);
     expect($kasus->uang_duka_nominal)->toBe(1100000)->and($kasus->status_ekonomi)->toBe(StatusEkonomi::TidakMampu);
     $kasus->update(['santunan_nominal' => 500000]);
 
     $svc = app(KasusService::class);
     $svc->ubahStatus($kasus, StatusKasus::Pengurusan);
-    expect($svc->siapkanPaket($kasus))->toBeGreaterThan(0);
-    $kainKafan = $kasus->items()->where('bahan_id', $kafan->id)->firstOrFail();
-    expect($kainKafan->jumlah_rencana)->toBe(5); // jumlah_perempuan, bukan jumlah umum
-    expect($svc->periksaKetersediaan($kasus))->toBe([]);
-    $svc->berangkat($kasus);
-    expect($svc->sudahBerangkat($kasus))->toBeTrue();
-    $svc->ubahStatus($kasus, StatusKasus::Pengiriman);
+    expect($kasus->items()->count())->toBe(5)
+        ->and($kasus->items()->where('bahan_id', $kafan->id)->value('jumlah'))->toBe(5)
+        ->and($svc->periksaKetersediaan($kasus))->toBe([]);
+    $svc->ubahStatus($kasus, StatusKasus::Pengiriman); // berangkat: aset gudang dicatat dipakai
+    expect($svc->sudahBerangkat($kasus->fresh()))->toBeTrue();
     $svc->ubahStatus($kasus, StatusKasus::Dimakamkan);
 
     $saldoSebelum = app(KasService::class)->saldo(null, Carbon::parse('2026-12-31'));
@@ -75,9 +68,8 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
     // Penutupan: aset (Keranda 1 rusak) dan bahan terpakai.
     $terpakai = [$kafan->id => 4, $sabun->id => 1];
     foreach ($kasus->items()->get() as $item) {
-        if ($item->jenis === 'aset') {
-            $rusak = $item->aset_id === $keranda->id ? 1 : 0;
-            $svc->catatPengembalianAset($item, $item->jumlah_dibawa - $rusak, $rusak, 0);
+        if ($item->adalahAset()) {
+            $svc->catatPengembalianAset($item, $item->aset_id === $keranda->id ? 1 : 0, 0);
         } else {
             $svc->catatBahanTerpakai($item, $terpakai[$item->bahan_id] ?? 0);
         }
@@ -89,8 +81,7 @@ it('alur_kasus_anggota_tidak_mampu_dari_lapor_sampai_tutup', function () {
         ->and($keranda->fresh()->jumlah_rusak)->toBe(1)
         ->and($tas->fresh()->jumlah_rusak)->toBe(0)
         ->and($celemek->fresh()->jumlah_rusak)->toBe(0)
-        ->and(Perbaikan::where('aset_id', $keranda->id)->count())->toBe(1)
-        ->and(Perbaikan::where('aset_id', $keranda->id)->first()->status)->toBe(StatusPerbaikan::Direncanakan)
+        ->and(Perbaikan::where('aset_id', $keranda->id)->count())->toBe(0) // perbaikan diajukan terpisah
         ->and($anggota->fresh()->meninggal())->toBeTrue()
         ->and($kasus->fresh()->status)->toBe(StatusKasus::Ditutup);
 

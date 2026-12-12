@@ -60,51 +60,42 @@ return new class extends Migration
             $t->timestamps();
         });
 
+        // Hanya barang yang jumlahnya diisi; tepat satu dari aset_id/bahan_id terisi.
         Schema::create('kasus_item', function (Blueprint $t) {
             $t->id();
             $t->foreignId('kasus_id')->constrained('kasus');
-            $t->string('jenis');
             $t->foreignId('aset_id')->nullable()->constrained('aset');
             $t->foreignId('bahan_id')->nullable()->constrained('bahan');
-            $t->string('tahap');
-            $t->string('sumber');
-            $t->unsignedInteger('jumlah_rencana')->default(0);
-            $t->unsignedInteger('jumlah_dibawa')->default(0);
-            $t->unsignedInteger('jumlah_terpakai')->nullable();
-            $t->unsignedInteger('jumlah_baik')->nullable();
-            $t->unsignedInteger('jumlah_rusak')->nullable();
-            $t->unsignedInteger('jumlah_hilang')->nullable();
+            $t->string('sumber'); // gudang / pinjam_luar; pinjam luar tidak mengurangi stok
+            $t->unsignedInteger('jumlah'); // disiapkan & dibawa
+            $t->unsignedInteger('jumlah_terpakai')->nullable(); // bahan, diisi saat tutup kasus
+            $t->unsignedInteger('jumlah_rusak')->nullable(); // aset, diisi saat tutup kasus
+            $t->unsignedInteger('jumlah_hilang')->nullable(); // aset, diisi saat tutup kasus
             $t->foreignId('pemakaian_aset_id')->nullable()->constrained('pemakaian_aset');
             $t->timestamps();
             $t->softDeletes();
+
+            $t->index('kasus_id');
+            $t->index('aset_id');
+            $t->index('bahan_id');
         });
 
-        Schema::create('paket_item', function (Blueprint $t) {
-            $t->id();
-            $t->string('jenis');
-            $t->foreignId('aset_id')->nullable()->constrained('aset');
-            $t->foreignId('bahan_id')->nullable()->constrained('bahan');
-            $t->string('tahap');
-            $t->unsignedInteger('jumlah')->default(0);
-            $t->unsignedInteger('jumlah_laki')->nullable();
-            $t->unsignedInteger('jumlah_perempuan')->nullable();
-            $t->boolean('aktif')->default(true);
-            $t->timestamps();
-        });
-
-        foreach (['kas_transaksi', 'pemakaian_aset', 'mutasi_stok'] as $tabel) {
-            Schema::table($tabel, fn (Blueprint $t) => $t->foreignId('kasus_id')->nullable()->constrained('kasus'));
+        foreach (['kas_transaksi', 'mutasi_stok'] as $tabel) {
+            Schema::table($tabel, function (Blueprint $t) {
+                $t->foreignId('kasus_id')->nullable()->constrained('kasus');
+                $t->index('kasus_id');
+            });
         }
     }
 
     public function down(): void
     {
-        foreach (['kas_transaksi', 'pemakaian_aset', 'mutasi_stok'] as $tabel) {
+        foreach (['kas_transaksi', 'mutasi_stok'] as $tabel) {
             Schema::table($tabel, function (Blueprint $t) {
+                $t->dropIndex(['kasus_id']);
                 $t->dropConstrainedForeignId('kasus_id');
             });
         }
-        Schema::dropIfExists('paket_item');
         Schema::dropIfExists('kasus_item');
         Schema::dropIfExists('kasus_status_log');
         Schema::dropIfExists('kasus');

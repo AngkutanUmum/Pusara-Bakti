@@ -2,19 +2,25 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\AkunKas;
 use App\Enums\JenisPersetujuan;
 use App\Enums\Peran;
 use App\Enums\StatusPersetujuan;
+use App\Exceptions\PersetujuanDiperlukanException;
 use App\Exceptions\PersetujuanException;
 use App\Filament\Concerns\MenuPengurus;
 use App\Filament\Resources\PersetujuanResource\Pages;
+use App\Filament\Support\FormPengurus;
 use App\Filament\Support\TabelPengurus;
 use App\Models\Kasus;
 use App\Models\Persetujuan;
 use App\Models\User;
+use App\Services\PengadaanService;
 use App\Services\PersetujuanService;
 use App\Support\NomorWa;
+use App\Support\Rupiah;
 use Filament\Actions\Action as HeaderAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -24,7 +30,9 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Antrean persetujuan Pimpinan. Pimpinan: semua pengajuan (bawaan: menunggu) + Setujui/Tolak.
@@ -239,6 +247,28 @@ class PersetujuanResource extends Resource
                             Notification::make()->success()->title('Ditolak. Alasan Bapak/Ibu sudah dicatat.')->send();
                         }
                     }),
+                // Pengadaan/perbaikan disetujui: bendahara mencatat belanjanya; barang bertambah / perbaikan dimulai saat itu.
+                FormPengurus::labelLangkah(Action::make('catatBelanja')->label('Catat belanja')->icon('heroicon-o-banknotes')->color('primary')
+                    ->visible(fn (Persetujuan $record) => (auth()->user()?->bisaKelolaKas() ?? false) && $record->status === StatusPersetujuan::Disetujui
+                        && in_array($record->jenis, [JenisPersetujuan::Pengadaan, JenisPersetujuan::Perbaikan], true))
+                    ->steps(FormPengurus::langkah([
+                        FormPengurus::rupiah('nominal')->label('Nominal belanja')->required()
+                            ->default(fn (?Persetujuan $record) => $record?->jumlah)
+                            ->helperText(fn (?Persetujuan $record) => 'Paling banyak '.Rupiah::format((int) $record?->jumlah).' (yang disetujui).'),
+                        FormPengurus::tanggalHariIni('tanggal')->label('Tanggal'),
+                        Select::make('akun')->label('Akun kas')->options(['bsi' => 'BSI', 'tunai' => 'Tunai'])->required(),
+                        FormPengurus::bukti(),
+                    ], fn (array $d, ?Persetujuan $r) => 'Catat belanja '.Rupiah::format(FormPengurus::angka($d['nominal'] ?? 0))
+                        .' untuk '.($r?->subjek?->nama ?? 'barang').' ('.$r?->jumlah_barang.')?'))
+                    ->action(function (Persetujuan $record, array $data) {
+                        try {
+                            app(PengadaanService::class)->catatBelanja($record, Carbon::parse($data['tanggal']), AkunKas::from($data['akun']),
+                                FormPengurus::angka($data['nominal']), auth()->user(), $data['bukti'] ?? null);
+                            FormPengurus::sukses('Belanja '.$record->jenis->label(), FormPengurus::angka($data['nominal']), $data['tanggal']);
+                        } catch (ValidationException|PersetujuanDiperlukanException|\LogicException $e) {
+                            Notification::make()->danger()->title('Belanja belum dicatat')->body($e->getMessage())->persistent()->send();
+                        }
+                    })),
                 Action::make('batalkan')->label('Batalkan')->icon('heroicon-o-no-symbol')->color('gray')
                     ->visible(fn (Persetujuan $record) => self::bisaBatalkan($record))
                     ->requiresConfirmation()

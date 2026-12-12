@@ -61,7 +61,8 @@ it('kembalikan_disembunyikan_untuk_pemakaian_milik_kasus', function () {
     masukPemakaianSebagai(Peran::Staff);
     $a = Aset::create(['nama' => 'Keranda', 'jumlah' => 3]);
     $k = Kasus::create(kasusDasarFase3());
-    $p = app(PemakaianAsetService::class)->catat($a, 1, $k->nomor, "Kasus {$k->nomor}", now(), null, $k->id);
+    $p = app(PemakaianAsetService::class)->catat($a, 1, $k->nomor, "Kasus {$k->nomor}", now());
+    $k->items()->create(['aset_id' => $a->id, 'sumber' => 'gudang', 'jumlah' => 1, 'pemakaian_aset_id' => $p->id]);
 
     Livewire::test(ListPemakaianAset::class)->assertTableActionHidden('kembalikan', $p);
 });

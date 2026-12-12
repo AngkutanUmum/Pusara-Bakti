@@ -2,20 +2,16 @@
 
 use App\Enums\JenisPersetujuan;
 use App\Enums\Peran;
-use App\Enums\StatusPerbaikan;
-use App\Filament\Resources\BahanResource\Pages\ListBahan;
 use App\Filament\Resources\KasTransaksiResource\Pages\CreateKasTransaksi;
 use App\Filament\Resources\KasTransaksiResource\Pages\ListKasTransaksi;
 use App\Filament\Resources\KasusResource\Pages\ViewKasus;
 use App\Filament\Resources\KasusResource\RelationManagers\BiayaRelationManager;
-use App\Filament\Resources\PerbaikanResource\Pages\ListPerbaikan;
+use App\Filament\Resources\PersetujuanResource\Pages\ListPersetujuan;
 use App\Filament\Resources\TagihanResource\Pages\ListTagihan;
 use App\Models\Anggota;
-use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\KasKategori;
 use App\Models\KasTransaksi;
-use App\Models\Perbaikan;
 use App\Models\Tagihan;
 use App\Models\User;
 use App\Services\KasusService;
@@ -89,30 +85,16 @@ it('biaya di halaman kasus wajib bukti', function () {
     buktiKasDisimpan(KasTransaksi::sole());
 });
 
-it('stok masuk yang dicatat ke kas wajib bukti, tanpa kas tidak', function () {
-    nonaktifkanPersetujuanUji(JenisPersetujuan::Pengadaan);
+it('belanja pengadaan dan perbaikan wajib bukti di baris kasnya', function () {
+    $this->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara]));
     $b = Bahan::create(['nama' => 'Kain kafan', 'satuan' => 'meter']);
-    $dasar = ['jumlah' => 5, 'tanggal' => '2026-12-02'];
+    $p = persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 400000, $b);
+    $p->update(['jumlah_barang' => 5]);
+    $isi = ['nominal' => 400000, 'tanggal' => '2026-12-02', 'akun' => 'bsi'];
+    $list = fn () => Livewire::test(ListPersetujuan::class);
 
-    Livewire::test(ListBahan::class)->callTableAction('masuk', $b, $dasar + ['harga_total' => 400000, 'catat_kas' => true, 'akun' => 'bsi'])
-        ->assertHasTableActionErrors(['bukti' => 'required']);
-    Livewire::test(ListBahan::class)->callTableAction('masuk', $b, $dasar + ['harga_total' => 400000, 'catat_kas' => true, 'akun' => 'bsi', 'bukti' => buktiUji()])
-        ->assertHasNoTableActionErrors();
-    buktiKasDisimpan(KasTransaksi::sole());
-
-    Livewire::test(ListBahan::class)->callTableAction('masuk', $b, $dasar + ['catat_kas' => false])->assertHasNoTableActionErrors();
-    expect(KasTransaksi::count())->toBe(1);
-});
-
-it('perbaikan selesai yang dicatat ke kas wajib bukti', function () {
-    nonaktifkanPersetujuanUji(JenisPersetujuan::Perbaikan);
-    $aset = Aset::create(['nama' => 'Tandu', 'jumlah' => 2, 'jumlah_rusak' => 1]);
-    $p = Perbaikan::create(['aset_id' => $aset->id, 'tanggal' => '2026-12-01', 'uraian' => 'Ganti roda', 'jumlah_unit' => 1, 'biaya' => 150000, 'status' => StatusPerbaikan::Direncanakan]);
-
-    Livewire::test(ListPerbaikan::class)->callTableAction('selesaikan', $p, ['catat_kas' => true, 'akun' => 'tunai'])
-        ->assertHasTableActionErrors(['bukti' => 'required']);
-    Livewire::test(ListPerbaikan::class)->callTableAction('selesaikan', $p, ['catat_kas' => true, 'akun' => 'tunai', 'bukti' => buktiUji()])
-        ->assertHasNoTableActionErrors();
+    $list()->callTableAction('catatBelanja', $p, $isi)->assertHasTableActionErrors(['bukti' => 'required']);
+    $list()->callTableAction('catatBelanja', $p, $isi + ['bukti' => buktiUji()])->assertHasNoTableActionErrors();
     buktiKasDisimpan(KasTransaksi::sole());
 });
 

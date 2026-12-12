@@ -166,21 +166,19 @@ it('tutup_ditolak_bila_item_aset_belum_dikembalikan', function () {
     $tenda = Aset::create(['nama' => 'Tenda', 'jumlah' => 2]);
     $kursi = Aset::create(['nama' => 'Kursi', 'jumlah' => 50]);
     $k = kasusTutupUji(null);
-    $gudang = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $tenda->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 1]);
-    $luar = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $kursi->id, 'tahap' => 'pengantaran', 'sumber' => 'pinjam_luar', 'jumlah_rencana' => 10]);
-    KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $kursi->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 0]);
-    svcTutup()->berangkat($k);
+    $gudang = KasusItem::create(['kasus_id' => $k->id, 'aset_id' => $tenda->id, 'sumber' => 'gudang', 'jumlah' => 1]);
+    $luar = KasusItem::create(['kasus_id' => $k->id, 'aset_id' => $kursi->id, 'sumber' => 'pinjam_luar', 'jumlah' => 10]);
+    svcTutup()->ubahStatus($k, StatusKasus::Pengiriman);
 
     $e = galatTutup(fn () => svcTutup()->tutup($k));
     expect($e)->toHaveKey('item_aset')->and($e['item_aset'][0])->toContain('Tenda')->toContain('Kursi')
-        ->and($k->fresh()->status)->toBe(StatusKasus::Dilaporkan);
+        ->and($k->fresh()->status)->toBe(StatusKasus::Pengiriman);
 
-    svcTutup()->catatPengembalianAset($gudang, 1, 0, 0);
+    svcTutup()->catatPengembalianAset($gudang, 0, 0);
     $e = galatTutup(fn () => svcTutup()->tutup($k));
     expect($e['item_aset'][0])->toContain('Kursi')->not->toContain('Tenda');
 
-    // Item dengan jumlah_dibawa 0 tidak perlu dicatat.
-    svcTutup()->catatPengembalianAset($luar, 10, 0, 0);
+    svcTutup()->catatPengembalianAset($luar, 0, 0);
     expect(svcTutup()->tutup($k)->fresh()->status)->toBe(StatusKasus::Ditutup);
 });
 
@@ -188,12 +186,12 @@ it('tutup_ditolak_bila_bahan_belum_dikonfirmasi', function () {
     $b = Bahan::create(['nama' => 'Kapas', 'satuan' => 'bungkus']);
     app(StokService::class)->catat($b, JenisMutasi::Masuk, 5, now(), 'awal');
     $k = kasusTutupUji(null);
-    $i = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'bahan', 'bahan_id' => $b->id, 'tahap' => 'memandikan', 'sumber' => 'gudang', 'jumlah_rencana' => 2]);
-    svcTutup()->berangkat($k);
+    $i = KasusItem::create(['kasus_id' => $k->id, 'bahan_id' => $b->id, 'sumber' => 'gudang', 'jumlah' => 2]);
+    svcTutup()->ubahStatus($k, StatusKasus::Pengiriman);
 
     $e = galatTutup(fn () => svcTutup()->tutup($k));
     expect($e)->toHaveKey('item_bahan')->and($e['item_bahan'][0])->toContain('Kapas')
-        ->and($k->fresh()->status)->toBe(StatusKasus::Dilaporkan);
+        ->and($k->fresh()->status)->toBe(StatusKasus::Pengiriman);
 
     svcTutup()->catatBahanTerpakai($i, 1);
     expect(svcTutup()->tutup($k)->fresh()->status)->toBe(StatusKasus::Ditutup);
@@ -205,8 +203,8 @@ it('semua_prasyarat_yang_belum_terpenuhi_dilaporkan_sekaligus', function () {
     tagihanTutupUji($a, 2025);
     $aset = Aset::create(['nama' => 'Tenda', 'jumlah' => 2]);
     $k = kasusTutupUji($a);
-    KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $aset->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 1]);
-    svcTutup()->berangkat($k);
+    KasusItem::create(['kasus_id' => $k->id, 'aset_id' => $aset->id, 'sumber' => 'gudang', 'jumlah' => 1]);
+    svcTutup()->ubahStatus($k, StatusKasus::Pengiriman);
 
     $e = galatTutup(fn () => svcTutup()->tutup($k));
     expect(array_keys($e))->toEqualCanonicalizing(['item_aset', 'penerus']);

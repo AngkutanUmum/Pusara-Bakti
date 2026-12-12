@@ -4,11 +4,10 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\MenuPengurus;
 use App\Filament\Resources\AsetResource\Pages;
+use App\Filament\Support\AksiPengadaan;
 use App\Filament\Support\TabelPengurus;
 use App\Models\Aset;
-use App\Support\Rupiah;
 use Closure;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -65,9 +64,6 @@ class AsetResource extends Resource
                 ->rules([$cukupUntukPemakaian])
                 ->visible(fn (Get $get) => (bool) $get('lacak_kondisi')),
             TextInput::make('lokasi')->label('Lokasi')->maxLength(255),
-            DatePicker::make('tanggal_beli')->label('Tanggal beli'),
-            TextInput::make('harga_beli')->label('Harga beli (Rp)')->integer()->minValue(0)
-                ->helperText('Tanpa titik, mis. 125000.'),
             Textarea::make('catatan')->label('Catatan')->columnSpanFull(),
         ]);
     }
@@ -83,15 +79,14 @@ class AsetResource extends Resource
                 TextColumn::make('tersedia')->label('Tersedia')
                     ->state(fn (Aset $record) => $record->tersedia()),
                 TabelPengurus::sekunder(TextColumn::make('lokasi')->label('Lokasi')),
-                TabelPengurus::sekunder(TabelPengurus::rupiah('harga_beli')->label('Harga beli')
-                    ->formatStateUsing(fn ($state) => $state === null ? '-' : Rupiah::format($state))),
+                TabelPengurus::sekunder(TabelPengurus::tanggal('created_at')->label('Tanggal input')),
             ])
             ->filters([
                 TrashedFilter::make()->label('Dihapus'),
                 Filter::make('ada_rusak')->label('Ada yang rusak')
                     ->query(fn ($query) => $query->where('jumlah_rusak', '>', 0)),
             ])
-            ->actions([EditAction::make(), DeleteAction::make(), RestoreAction::make()])
+            ->actions([AksiPengadaan::pembelian(), AksiPengadaan::perbaikan(), EditAction::make(), DeleteAction::make(), RestoreAction::make()])
             ->defaultSort('nama');
     }
 

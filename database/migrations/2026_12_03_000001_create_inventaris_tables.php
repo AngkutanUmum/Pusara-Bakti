@@ -14,9 +14,7 @@ return new class extends Migration
             $t->unsignedInteger('jumlah')->default(0);
             $t->unsignedInteger('jumlah_rusak')->default(0);
             $t->string('lokasi')->nullable();
-            $t->date('tanggal_beli')->nullable();
-            $t->unsignedBigInteger('harga_beli')->nullable();
-            $t->boolean('lacak_kondisi')->default(true);
+            $t->boolean('lacak_kondisi')->default(true); // false mis. Ambulans: tanpa jumlah rusak
             $t->text('catatan')->nullable();
             $t->timestamps();
             $t->softDeletes();
@@ -28,11 +26,13 @@ return new class extends Migration
             $t->date('tanggal');
             $t->string('uraian');
             $t->unsignedInteger('jumlah_unit')->default(1);
-            $t->unsignedBigInteger('biaya')->default(0);
-            $t->string('status');
-            $t->foreignId('kas_transaksi_id')->nullable()->constrained('kas_transaksi');
+            $t->string('status'); // sedang_diperbaiki / selesai; semua rupiah di kas
+            $t->foreignId('kas_transaksi_id')->nullable()->constrained('kas_transaksi'); // pengeluaran perbaikan, bila ada
             $t->timestamps();
             $t->softDeletes();
+
+            $t->index('aset_id');
+            $t->index('kas_transaksi_id');
         });
 
         Schema::create('pemakaian_aset', function (Blueprint $t) {
@@ -46,6 +46,8 @@ return new class extends Migration
             $t->text('catatan')->nullable();
             $t->timestamps();
             $t->softDeletes();
+
+            $t->index('aset_id');
         });
 
         Schema::create('bahan', function (Blueprint $t) {
@@ -63,11 +65,13 @@ return new class extends Migration
             $t->date('tanggal');
             $t->string('jenis');
             $t->unsignedInteger('jumlah');
-            $t->unsignedBigInteger('harga_total')->nullable();
             $t->string('keterangan')->nullable();
-            $t->foreignId('kas_transaksi_id')->nullable()->constrained('kas_transaksi');
+            $t->foreignId('kas_transaksi_id')->nullable()->constrained('kas_transaksi'); // belanja yang membeli bahan ini
             $t->timestamps();
             $t->softDeletes();
+
+            $t->index('bahan_id');
+            $t->index('kas_transaksi_id');
         });
     }
 

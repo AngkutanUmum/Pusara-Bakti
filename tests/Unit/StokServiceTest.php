@@ -3,9 +3,12 @@
 use App\Enums\AkunKas;
 use App\Enums\JenisMutasi;
 use App\Enums\JenisPersetujuan;
+use App\Enums\Peran;
 use App\Models\Bahan;
 use App\Models\KasTransaksi;
 use App\Models\MutasiStok;
+use App\Models\User;
+use App\Services\PengadaanService;
 use App\Services\StokService;
 use Database\Seeders\KasKategoriSeeder;
 use Illuminate\Validation\ValidationException;
@@ -43,34 +46,6 @@ it('stok_awal_tanpa_catat_kas_tidak_membuat_kas', function () {
     expect(KasTransaksi::count())->toBe(0);
 });
 
-it('pembelian_catat_kas_membuat_satu_kas_pengadaan_senilai_harga_total', function () {
-    $b = bahanStokUji();
-    persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 75000, $b);
-    $m = app(StokService::class)->catat($b, JenisMutasi::Masuk, 5, now(), null, 75000, AkunKas::Tunai, true);
-
-    $kas = KasTransaksi::sole();
-    expect($kas->keluar)->toBe(75000)
-        ->and($kas->kategori->nama)->toBe('Pengadaan')
-        ->and($kas->uraian)->toBe('Pembelian Sabun')
-        ->and($m->kas_transaksi_id)->toBe($kas->id);
-});
-
-it('catat_kas_pada_jenis_keluar_ditolak', function () {
-    $b = bahanStokUji(null, 5);
-
-    expect(fn () => app(StokService::class)->catat($b, JenisMutasi::Keluar, 1, now(), null, 1000, AkunKas::Tunai, true))
-        ->toThrow(InvalidArgumentException::class);
-    expect(KasTransaksi::count())->toBe(0);
-});
-
-it('catat_kas_tanpa_akun_ditolak', function () {
-    $b = bahanStokUji();
-
-    expect(fn () => app(StokService::class)->catat($b, JenisMutasi::Masuk, 1, now(), null, 1000, null, true))
-        ->toThrow(InvalidArgumentException::class);
-    expect(MutasiStok::count())->toBe(0);
-});
-
 it('status_null_bila_minimum_kosong', function () {
     expect(bahanStokUji(null, 3)->status())->toBeNull();
 });
@@ -100,8 +75,11 @@ it('hapus_masuk_yang_membuat_stok_negatif_ditolak', function () {
 it('hapus_pembelian_mengembalikan_saldo_kas', function () {
     $s = app(StokService::class);
     $b = bahanStokUji();
-    persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 50000, $b);
-    $m = $s->catat($b, JenisMutasi::Masuk, 5, now(), null, 50000, AkunKas::Bsi, true);
+    $setuju = persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 50000, $b);
+    $setuju->update(['jumlah_barang' => 5]);
+    app(PengadaanService::class)->catatBelanja($setuju->fresh(), now(), AkunKas::Bsi, 50000,
+        User::factory()->create(['peran' => Peran::AdminBendahara]));
+    $m = MutasiStok::sole();
     persetujuanDisetujuiUji(JenisPersetujuan::KoreksiKas, 50000, $m->kasTransaksi, 'hapus');
 
     $s->hapus($m);

@@ -10,7 +10,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call([TarifIuranSeeder::class, KasKategoriSeeder::class, BahanSeeder::class, PengaturanSeeder::class, PaketItemSeeder::class]);
+        $this->call([TarifIuranSeeder::class, KasKategoriSeeder::class, BahanSeeder::class, PengaturanSeeder::class]);
 
         $email = env('ADMIN_EMAIL');
         $password = env('ADMIN_PASSWORD');

@@ -5,11 +5,11 @@ use App\Enums\JenisPersetujuan;
 use App\Enums\Peran;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Filament\Concerns\TawarkanPersetujuan;
-use App\Filament\Resources\BahanResource\Pages\ListBahan;
 use App\Filament\Resources\KasTransaksiResource\Pages\CreateKasTransaksi;
 use App\Filament\Resources\KasTransaksiResource\Pages\EditKasTransaksi;
 use App\Filament\Resources\KasusResource\Pages\ViewKasus;
 use App\Filament\Resources\KasusResource\RelationManagers\BiayaRelationManager;
+use App\Filament\Resources\PersetujuanResource\Pages\ListPersetujuan;
 use App\Filament\Resources\TagihanResource\Pages\ListTagihan;
 use App\Filament\Support\FormPengurus;
 use App\Models\Anggota;
@@ -225,19 +225,20 @@ it('koreksi kas di halaman ubah minta konfirmasi sebelum menulis', function () {
     expect($t->fresh()->keluar)->toBe(1250000);
 });
 
-it('stok masuk dengan uang: ringkasan terformat di langkah periksa, menulis hanya setelah konfirmasi dari langkah 2', function () {
+it('belanja pengadaan: ringkasan terformat di langkah periksa, menulis hanya setelah konfirmasi dari langkah 2', function () {
     $b = Bahan::create(['nama' => 'Kain kafan', 'satuan' => 'meter']);
-    persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 400000, $b);
+    $p = persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 400000, $b);
+    $p->update(['jumlah_barang' => 5]);
 
-    $t = Livewire::test(ListBahan::class)
-        ->mountTableAction('masuk', $b)
-        ->setTableActionData(['bukti' => buktiUji(), 'jumlah' => 5, 'tanggal' => '2026-12-05', 'harga_total' => '400.000', 'catat_kas' => true, 'akun' => 'bsi'])
-        ->assertSee('Catat Kain kafan masuk dan uang keluar Rp400.000 ke kas?')
+    $t = Livewire::test(ListPersetujuan::class)
+        ->mountTableAction('catatBelanja', $p)
+        ->setTableActionData(['bukti' => buktiUji(), 'nominal' => '400.000', 'tanggal' => '2026-12-05', 'akun' => 'bsi'])
+        ->assertSee('Catat belanja Rp400.000 untuk Kain kafan (5)?')
         ->assertSee('Ya, catat');
     expect(MutasiStok::count())->toBe(0);
 
     $t->callMountedTableAction()->assertHasNoTableActionErrors();
-    expect(MutasiStok::sole()->harga_total)->toBe(400000)
+    expect(MutasiStok::sole()->jumlah)->toBe(5)
         ->and(KasTransaksi::sole()->keluar)->toBe(400000);
 });
 
@@ -246,8 +247,10 @@ it('Enter di langkah isi tidak mengirim modal: pegangan keydown ada pada langkah
     $kasus = Livewire::test(BiayaRelationManager::class, ['ownerRecord' => $k, 'pageClass' => ViewKasus::class])
         ->mountTableAction('biayaLapangan')->html();
     $b = Bahan::create(['nama' => 'Kain kafan', 'satuan' => 'meter']);
-    $stok = Livewire::test(ListBahan::class)
-        ->mountTableAction('masuk', $b)->html();
+    $p = persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 400000, $b);
+    $p->update(['jumlah_barang' => 5]);
+    $stok = Livewire::test(ListPersetujuan::class)
+        ->mountTableAction('catatBelanja', $p)->html();
 
     foreach ([$kasus, $stok] as $html) {
         expect(substr_count($html, 'data-cegah-enter'))->toBe(1)           // hanya langkah 1

@@ -33,14 +33,15 @@
             <div class="space-y-4">
                 @forelse ($this->itemDibawa() as $i)
                     <div class="rounded-lg border p-3">
-                        <div class="font-medium">{{ $i->jenis === 'aset' ? $i->aset?->nama : $i->bahan?->nama }} · dibawa {{ $i->jumlah_dibawa }}</div>
-                        @if ($i->jenis === 'aset' && $i->jumlah_baik !== null)
-                            <div class="text-sm text-gray-500">Tercatat: baik {{ $i->jumlah_baik }}, rusak {{ $i->jumlah_rusak }}, hilang {{ $i->jumlah_hilang }}</div>
-                        @elseif ($i->jenis === 'bahan' && $i->jumlah_terpakai !== null)
+                        <div class="font-medium">{{ $i->namaBarang() }} · dibawa {{ $i->jumlah }}</div>
+                        @if ($i->adalahAset() && $i->sudahDinilai())
+                            <div class="text-sm text-gray-500">Tercatat: baik {{ $i->jumlahBaik() }}, rusak {{ $i->jumlah_rusak }}, hilang {{ $i->jumlah_hilang }}</div>
+                        @elseif ($i->sudahDinilai())
                             <div class="text-sm text-gray-500">Tercatat: terpakai {{ $i->jumlah_terpakai }}</div>
-                        @elseif ($i->jenis === 'aset')
-                            <div class="grid grid-cols-3 gap-2 mt-2">
-                                @foreach (['baik' => 'Baik', 'rusak' => 'Rusak', 'hilang' => 'Hilang'] as $k => $l)
+                        @elseif ($i->adalahAset())
+                            <p class="text-sm text-gray-500 mt-1">Kembali baik dihitung otomatis: dibawa − rusak − hilang.</p>
+                            <div class="grid grid-cols-2 gap-2 mt-2">
+                                @foreach (['rusak' => 'Rusak', 'hilang' => 'Hilang'] as $k => $l)
                                     <label class="text-sm">{{ $l }}
                                         <x-filament::input.wrapper><x-filament::input type="number" min="0" wire:model="data.aset.{{ $i->id }}.{{ $k }}" /></x-filament::input.wrapper>
                                     </label>

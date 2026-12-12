@@ -9,7 +9,6 @@ use App\Filament\Concerns\TawarkanPersetujuan;
 use App\Filament\Resources\MutasiStokResource\Pages;
 use App\Models\MutasiStok;
 use App\Services\StokService;
-use App\Support\Rupiah;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Actions\DeleteAction;
@@ -47,8 +46,7 @@ class MutasiStokResource extends Resource
                     ->formatStateUsing(fn (JenisMutasi $state) => ucfirst($state->value))
                     ->color(fn (JenisMutasi $state) => $state === JenisMutasi::Masuk ? 'success' : 'warning'),
                 TextColumn::make('jumlah')->label('Jumlah'),
-                TextColumn::make('harga_total')->label('Harga')
-                    ->formatStateUsing(fn ($state) => $state ? Rupiah::format($state) : '-'),
+                TextColumn::make('kas_transaksi_id')->label('Pembelian')->formatStateUsing(fn ($state) => $state ? 'Tercatat di kas' : '-'),
                 TextColumn::make('keterangan')->label('Keterangan')->toggleable(),
             ])
             ->filters([

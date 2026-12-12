@@ -33,6 +33,7 @@ use App\Models\Persetujuan;
 use App\Models\Tagihan;
 use App\Models\User;
 use App\Services\PembayaranService;
+use App\Services\PengadaanService;
 use App\Services\PersetujuanService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -117,6 +118,16 @@ function bayarTagihanUji(Tagihan $t, ?int $jumlah = null, string $tanggal = '202
 {
     return app(PembayaranService::class)->bayar($t->kartuKeluarga, Carbon::parse($tanggal),
         $jumlah ?? $t->sisa(), AkunKas::Tunai, tagihan: collect([$t]));
+}
+
+/** Pengadaan/perbaikan berbiaya lengkap (ajukan, setujui, catat belanja oleh bendahara); mengembalikan baris kasnya. */
+function belanjaUji(JenisPersetujuan $jenis, Model $barang, int $rupiah, int $jumlahBarang): KasTransaksi
+{
+    $p = persetujuanDisetujuiUji($jenis, $rupiah, $barang);
+    $p->update(['jumlah_barang' => $jumlahBarang]);
+
+    return app(PengadaanService::class)->catatBelanja($p->fresh(), Carbon::parse('2026-12-02'),
+        AkunKas::Tunai, $rupiah, User::factory()->create(['peran' => Peran::AdminBendahara]));
 }
 
 /** Persetujuan Pimpinan berstatus disetujui (Fase 4), untuk tes yang mencairkan uang lewat service. */

@@ -2,24 +2,20 @@
 
 namespace App\Filament\Resources;
 
-use App\Enums\AkunKas;
 use App\Enums\JenisMutasi;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Filament\Concerns\MenuPengurus;
 use App\Filament\Concerns\TawarkanPersetujuan;
 use App\Filament\Resources\BahanResource\Pages;
+use App\Filament\Support\AksiPengadaan;
 use App\Filament\Support\FormPengurus;
 use App\Filament\Support\TabelPengurus;
 use App\Models\Bahan;
 use App\Services\StokService;
-use App\Support\Rupiah;
 use Carbon\Carbon;
-use Filament\Forms\Components\Checkbox;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Form;
-use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Actions\Action;
@@ -91,33 +87,20 @@ class BahanResource extends Resource
                     ->query(fn ($query) => $query->menipis()),
             ])
             ->actions([
-                FormPengurus::labelLangkah(Action::make('masuk')->label('Masuk')->icon('untitledui-package-plus')
+                // Stok masuk tanpa uang (sumbangan/koreksi); pembelian lewat "Ajukan pembelian".
+                Action::make('masuk')->label('Masuk')->icon('untitledui-package-plus')
                     ->visible(fn () => auth()->user()->bisaUbah())
-                    ->steps(FormPengurus::langkah([
+                    ->modalDescription('Untuk sumbangan atau koreksi. Pembelian dengan uang diajukan lewat "Ajukan pembelian".')
+                    ->form([
                         TextInput::make('jumlah')->label('Jumlah')->integer()->minValue(1)->required(),
                         FormPengurus::tanggalHariIni('tanggal')->label('Tanggal'),
                         TextInput::make('keterangan')->label('Keterangan')->maxLength(255),
-                        FormPengurus::rupiah('harga_total', 0)->label('Harga total')->helperText('Boleh ditulis 400000 atau 400.000.'),
-                        Checkbox::make('catat_kas')->label('Catat ke kas')->live(),
-                        Select::make('akun')->label('Akun kas')
-                            ->options(collect(AkunKas::cases())
-                                ->mapWithKeys(fn (AkunKas $a) => [$a->value => strtoupper($a->value) === 'BSI' ? 'BSI' : ucfirst($a->value)])->all())
-                            ->required(fn (Get $get) => (bool) $get('catat_kas'))
-                            ->visible(fn (Get $get) => (bool) $get('catat_kas')),
-                        FormPengurus::bukti()->required(fn (Get $get) => (bool) $get('catat_kas'))
-                            ->visible(fn (Get $get) => (bool) $get('catat_kas')),
-                    ], fn (array $d, ?Bahan $b) => ($d['catat_kas'] ?? false)
-                        ? 'Catat '.($b?->nama ?? 'stok').' masuk dan uang keluar '.Rupiah::format(FormPengurus::angka($d['harga_total'] ?? 0)).' ke kas?'
-                        : 'Catat stok masuk tanpa mencatat uang ke kas?'))
+                    ])
                     ->action(fn (Bahan $record, array $data) => self::jalankan(
                         fn () => app(StokService::class)->catat(
                             $record, JenisMutasi::Masuk, (int) $data['jumlah'], Carbon::parse($data['tanggal']),
                             $data['keterangan'] ?? null,
-                            ! empty($data['harga_total']) ? (int) $data['harga_total'] : null,
-                            ! empty($data['akun']) ? AkunKas::from($data['akun']) : null,
-                            (bool) ($data['catat_kas'] ?? false),
-                            bukti: $data['bukti'] ?? null,
-                        ), 'Stok masuk dicatat'))),
+                        ), 'Stok masuk dicatat')),
                 Action::make('keluar')->label('Keluar')->icon('untitledui-package-minus')
                     ->visible(fn () => auth()->user()->bisaUbah())
                     ->form([
@@ -132,6 +115,7 @@ class BahanResource extends Resource
                         ), 'Stok keluar dicatat')),
                 Action::make('riwayat')->label('Riwayat')->icon('heroicon-o-clock')
                     ->url(fn (Bahan $record) => MutasiStokResource::getUrl('index', ['tableFilters' => ['bahan_id' => ['value' => $record->id]]])),
+                AksiPengadaan::pembelian(),
                 EditAction::make(),
             ])
             ->defaultSort('nama');

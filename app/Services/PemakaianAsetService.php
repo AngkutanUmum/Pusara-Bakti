@@ -11,9 +11,9 @@ use LogicException;
 
 class PemakaianAsetService
 {
-    public function catat(Aset $aset, int $jumlah, string $pemakai, string $keperluan, CarbonInterface $mulai, ?string $catatan = null, ?int $kasusId = null): PemakaianAset
+    public function catat(Aset $aset, int $jumlah, string $pemakai, string $keperluan, CarbonInterface $mulai, ?string $catatan = null): PemakaianAset
     {
-        return DB::transaction(function () use ($aset, $jumlah, $pemakai, $keperluan, $mulai, $catatan, $kasusId) {
+        return DB::transaction(function () use ($aset, $jumlah, $pemakai, $keperluan, $mulai, $catatan) {
             // Kunci baris aset agar dua pencatatan bersamaan tidak sama-sama lolos.
             $aset = Aset::whereKey($aset->id)->lockForUpdate()->firstOrFail();
 
@@ -33,7 +33,6 @@ class PemakaianAsetService
                 'keperluan' => $keperluan,
                 'tanggal_mulai' => $mulai->toDateString(),
                 'catatan' => $catatan,
-                'kasus_id' => $kasusId,
             ]);
         });
     }

@@ -4,6 +4,7 @@ use App\Enums\AkunKas;
 use App\Enums\JenisMutasi;
 use App\Enums\JenisPersetujuan;
 use App\Enums\Peran;
+use App\Enums\StatusKasus;
 use App\Filament\Resources\AnggotaResource\Pages\EditAnggota;
 use App\Filament\Resources\AnggotaResource\RelationManagers\SatuKkRelationManager;
 use App\Filament\Resources\KasTransaksiResource;
@@ -167,7 +168,8 @@ it('i2_pemakaian_milik_kasus_tidak_bisa_diubah_atau_dihapus', function () {
     $admin = fa3Masuk(Peran::AdminBendahara);
     $a = Aset::create(['nama' => 'Keranda', 'jumlah' => 3]);
     $k = Kasus::create(kasusDasarFase3());
-    $p = PemakaianAset::create(['aset_id' => $a->id, 'jumlah' => 1, 'pemakai' => 'x', 'keperluan' => 'y', 'tanggal_mulai' => today()->toDateString(), 'kasus_id' => $k->id]);
+    $p = PemakaianAset::create(['aset_id' => $a->id, 'jumlah' => 1, 'pemakai' => 'x', 'keperluan' => 'y', 'tanggal_mulai' => today()->toDateString()]);
+    $k->items()->create(['aset_id' => $a->id, 'sumber' => 'gudang', 'jumlah' => 1, 'pemakaian_aset_id' => $p->id]);
     $bebas = PemakaianAset::create(['aset_id' => $a->id, 'jumlah' => 1, 'pemakai' => 'x', 'keperluan' => 'y', 'tanggal_mulai' => today()->toDateString()]);
 
     expect($admin->can('update', $p))->toBeFalse()->and($admin->can('delete', $p))->toBeFalse()
@@ -181,13 +183,13 @@ it('i2_pemakaian_milik_kasus_tidak_bisa_diubah_atau_dihapus', function () {
 it('i2_pengembalian_aset_tetap_jalan_bila_pemakaiannya_terhapus', function () {
     $a = Aset::create(['nama' => 'Keranda', 'jumlah' => 5]);
     $k = Kasus::create(kasusDasarFase3());
-    $i = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $a->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 2]);
-    app(KasusService::class)->berangkat($k);
+    $i = KasusItem::create(['kasus_id' => $k->id, 'aset_id' => $a->id, 'sumber' => 'gudang', 'jumlah' => 2]);
+    app(KasusService::class)->ubahStatus($k, StatusKasus::Pengiriman);
     $i = $i->fresh();
     PemakaianAset::find($i->pemakaian_aset_id)->delete();
 
-    app(KasusService::class)->catatPengembalianAset($i, 2, 0, 0);
-    expect($i->fresh()->jumlah_baik)->toBe(2);
+    app(KasusService::class)->catatPengembalianAset($i, 0, 0);
+    expect($i->fresh()->jumlahBaik())->toBe(2);
 });
 
 // ---------- I-3 ----------
@@ -196,8 +198,8 @@ it('i3_bahan_dikunci_sebelum_kasus_dibaca_saat_catat_bahan_terpakai', function (
     $b = Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah']);
     app(StokService::class)->catat($b, JenisMutasi::Masuk, 5, now(), 'awal');
     $k = Kasus::create(kasusDasarFase3());
-    $i = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'bahan', 'bahan_id' => $b->id, 'tahap' => 'memandikan', 'sumber' => 'gudang', 'jumlah_rencana' => 3]);
-    app(KasusService::class)->berangkat($k);
+    $i = KasusItem::create(['kasus_id' => $k->id, 'bahan_id' => $b->id, 'sumber' => 'gudang', 'jumlah' => 3]);
+    app(KasusService::class)->ubahStatus($k, StatusKasus::Pengiriman);
 
     DB::enableQueryLog();
     app(KasusService::class)->catatBahanTerpakai($i->fresh(), 2);
@@ -259,7 +261,7 @@ it('i5_mutasi_keluar_milik_kasus_tidak_bisa_dihapus', function () {
     $b = Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah']);
     app(StokService::class)->catat($b, JenisMutasi::Masuk, 5, now(), 'awal');
     $k = Kasus::create(kasusDasarFase3());
-    $m = app(StokService::class)->catat($b, JenisMutasi::Keluar, 2, now(), "Kasus {$k->nomor}", null, null, false, $k->id);
+    $m = app(StokService::class)->catat($b, JenisMutasi::Keluar, 2, now(), "Kasus {$k->nomor}", kasusId: $k->id);
     $biasa = MutasiStok::where('kasus_id', null)->first();
 
     expect($admin->can('delete', $m))->toBeFalse()->and($admin->can('delete', $biasa))->toBeTrue();
@@ -292,12 +294,12 @@ it('m2_gagal_tutup_setelah_item_tersimpan_memberi_tahu_item_sudah_tersimpan', fu
     ]));
     Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']); // butuh penerus -> tutup gagal
     $aset = Aset::create(['nama' => 'Keranda', 'jumlah' => 5]);
-    $i = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $aset->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 1]);
-    app(KasusService::class)->berangkat($k);
+    $i = KasusItem::create(['kasus_id' => $k->id, 'aset_id' => $aset->id, 'sumber' => 'gudang', 'jumlah' => 1]);
+    app(KasusService::class)->ubahStatus($k, StatusKasus::Pengiriman);
 
     Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])->call('tutup');
 
-    expect($i->fresh()->jumlah_baik)->toBe(1);
+    expect($i->fresh()->jumlahBaik())->toBe(1);
     $body = collect(session('filament.notifications'))->pluck('body')->implode("\n");
     expect($body)->toContain('sudah tersimpan');
 });

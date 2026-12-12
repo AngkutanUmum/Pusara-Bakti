@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources;
 
-use App\Enums\AkunKas;
 use App\Enums\StatusPerbaikan;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Filament\Concerns\MenuPengurus;
@@ -13,12 +12,9 @@ use App\Filament\Support\TabelPengurus;
 use App\Models\Aset;
 use App\Models\Perbaikan;
 use App\Services\PerbaikanService;
-use App\Support\Rupiah;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
-use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Actions\Action;
@@ -50,15 +46,8 @@ class PerbaikanResource extends Resource
                 ->disabledOn('edit'),
             FormPengurus::tanggalHariIni('tanggal')->label('Tanggal'),
             TextInput::make('uraian')->label('Uraian')->required()->maxLength(255),
-            TextInput::make('jumlah_unit')->label('Jumlah unit')->integer()->minValue(1)->default(1)->required(),
-            FormPengurus::rupiah('biaya', 0)->label('Biaya')->default(0)->required()
-                ->disabled(fn (?Perbaikan $record) => $record?->kas_transaksi_id !== null)
-                ->helperText('Contoh: 150000 atau 150.000. Bila sudah tercatat di kas, koreksi lewat menu Kas.'),
-            Select::make('status')->label('Status')->required()
-                ->options([StatusPerbaikan::Direncanakan->value => 'Direncanakan', StatusPerbaikan::Dikerjakan->value => 'Dikerjakan'])
-                ->default(StatusPerbaikan::Direncanakan->value)
-                ->visible(fn (?Perbaikan $record) => $record?->status !== StatusPerbaikan::Selesai)
-                ->dehydrated(fn (?Perbaikan $record) => $record?->status !== StatusPerbaikan::Selesai),
+            TextInput::make('jumlah_unit')->label('Jumlah unit')->integer()->minValue(1)->default(1)->required()->disabledOn('edit')
+                ->helperText('Perbaikan tanpa biaya (mis. relawan). Yang berbiaya diajukan lewat "Ajukan perbaikan" di menu Aset.'),
         ]);
     }
 
@@ -70,42 +59,23 @@ class PerbaikanResource extends Resource
                 TabelPengurus::nama('aset.nama')->label('Aset')->searchable(),
                 TabelPengurus::sekunder(TabelPengurus::nama('uraian')->label('Uraian')->searchable()),
                 TabelPengurus::sekunder(TextColumn::make('jumlah_unit')->label('Unit')),
-                TabelPengurus::rupiah('biaya')->label('Biaya'),
                 TextColumn::make('status')->label('Status')->badge()
-                    ->formatStateUsing(fn (StatusPerbaikan $state) => ucfirst($state->value)),
+                    ->formatStateUsing(fn (StatusPerbaikan $state) => $state === StatusPerbaikan::Selesai ? 'Selesai' : 'Sedang diperbaiki'),
                 TabelPengurus::sekunder(TextColumn::make('kas_transaksi_id')->label('Kas')
                     ->formatStateUsing(fn ($state) => $state ? 'Tercatat' : '-')),
             ])
             ->actions([
-                FormPengurus::labelLangkah(Action::make('selesaikan')->label('Selesaikan')->icon('heroicon-o-check-circle')
+                Action::make('selesaikan')->label('Selesaikan')->icon('heroicon-o-check-circle')
                     ->visible(fn (Perbaikan $r) => auth()->user()->bisaUbah() && $r->status !== StatusPerbaikan::Selesai)
-                    ->steps(FormPengurus::langkah([
-                        Checkbox::make('catat_kas')->label('Catat biaya ke kas')->live()
-                            ->default(fn (Perbaikan $r) => $r->biaya > 0),
-                        Select::make('akun')->label('Akun kas')
-                            ->options(['bsi' => 'BSI', 'tunai' => 'Tunai'])
-                            ->required(fn (Get $get) => (bool) $get('catat_kas'))
-                            ->visible(fn (Get $get) => (bool) $get('catat_kas')),
-                        FormPengurus::bukti()->required(fn (Get $get) => (bool) $get('catat_kas'))
-                            ->visible(fn (Get $get) => (bool) $get('catat_kas')),
-                    ], fn (array $d, ?Perbaikan $r) => ($d['catat_kas'] ?? false)
-                        ? 'Selesaikan perbaikan dan catat uang keluar '.Rupiah::format($r?->biaya).' ke kas '.strtoupper((string) ($d['akun'] ?? '')).'?'
-                        : 'Tandai perbaikan selesai tanpa mencatat uang ke kas?'))
-                    ->action(function (Perbaikan $r, array $data) {
+                    ->requiresConfirmation()->modalDescription('Jumlah rusak aset berkurang sebanyak unit yang diperbaiki.')
+                    ->action(function (Perbaikan $r) {
                         try {
-                            app(PerbaikanService::class)->ubahStatus(
-                                $r, StatusPerbaikan::Selesai,
-                                ! empty($data['akun']) ? AkunKas::from($data['akun']) : null,
-                                (bool) ($data['catat_kas'] ?? false),
-                                bukti: $data['bukti'] ?? null,
-                            );
+                            app(PerbaikanService::class)->selesai($r);
                             Notification::make()->title('Perbaikan diselesaikan')->success()->send();
-                        } catch (PersetujuanDiperlukanException $e) {
-                            TawarkanPersetujuan::kirim($e);
                         } catch (LogicException $e) {
                             Notification::make()->title($e->getMessage())->danger()->send();
                         }
-                    })),
+                    }),
                 EditAction::make(),
                 DeleteAction::make()->using(fn (Perbaikan $record) => self::hapusLewatService($record)),
             ])

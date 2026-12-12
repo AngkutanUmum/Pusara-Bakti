@@ -1,7 +1,5 @@
 <?php
 
-use App\Enums\AkunKas;
-use App\Enums\JenisMutasi;
 use App\Enums\JenisPersetujuan;
 use App\Enums\Peran;
 use App\Enums\StatusPerbaikan;
@@ -12,11 +10,11 @@ use App\Filament\Resources\PerbaikanResource\Pages\ListPerbaikan;
 use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\KasTransaksi;
+use App\Models\MutasiStok;
 use App\Models\PemakaianAset;
 use App\Models\Perbaikan;
 use App\Models\User;
 use App\Services\PerbaikanService;
-use App\Services\StokService;
 use Database\Seeders\KasKategoriSeeder;
 use Livewire\Livewire;
 
@@ -29,18 +27,16 @@ beforeEach(function () {
 function perbaikanBerKas(): Perbaikan
 {
     $a = Aset::create(['nama' => 'Tenda', 'jumlah' => 5, 'jumlah_rusak' => 2]);
-    $p = Perbaikan::create(['aset_id' => $a->id, 'tanggal' => '2026-12-01', 'uraian' => 'Rangka',
-        'jumlah_unit' => 1, 'biaya' => 150000, 'status' => StatusPerbaikan::Dikerjakan]);
-    persetujuanDisetujuiUji(JenisPersetujuan::Perbaikan, 150000, $p);
+    belanjaUji(JenisPersetujuan::Perbaikan, $a, 150000, 1);
 
-    return app(PerbaikanService::class)->ubahStatus($p, StatusPerbaikan::Selesai, AkunKas::Tunai, true);
+    return Perbaikan::latest('id')->first();
 }
 
 it('kas_turunan_perbaikan_dan_mutasi_tidak_bisa_dihapus_dari_menu_kas', function () {
     $p = perbaikanBerKas();
     $b = Bahan::create(['nama' => 'Dettol']);
-    persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 20000, $b);
-    $m = app(StokService::class)->catat($b, JenisMutasi::Masuk, 2, now(), null, 20000, AkunKas::Tunai, true);
+    belanjaUji(JenisPersetujuan::Pengadaan, $b, 20000, 2);
+    $m = MutasiStok::latest('id')->first();
 
     expect($this->admin->can('delete', $p->kasTransaksi))->toBeFalse()
         ->and($this->admin->can('delete', $m->kasTransaksi))->toBeFalse()
@@ -102,14 +98,14 @@ it('aset_tidak_boleh_diturunkan_di_bawah_yang_dipinjam', function () {
 it('selesaikan_dengan_galat_service_jadi_notifikasi_bukan_500', function () {
     $a = Aset::create(['nama' => 'Tenda', 'jumlah' => 5, 'jumlah_rusak' => 2]);
     $p = Perbaikan::create(['aset_id' => $a->id, 'tanggal' => '2026-12-01', 'uraian' => 'x',
-        'jumlah_unit' => 1, 'biaya' => 1000, 'status' => StatusPerbaikan::Dikerjakan]);
+        'jumlah_unit' => 1, 'status' => StatusPerbaikan::SedangDiperbaiki]);
 
-    $this->mock(PerbaikanService::class)->shouldReceive('ubahStatus')->andThrow(new LogicException('Tidak bisa'));
+    $this->mock(PerbaikanService::class)->shouldReceive('selesai')->andThrow(new LogicException('Tidak bisa'));
 
     Livewire::test(ListPerbaikan::class)
-        ->callTableAction('selesaikan', $p, ['catat_kas' => false])
+        ->callTableAction('selesaikan', $p)
         ->assertNotified('Tidak bisa');
-    expect($p->fresh()->status)->toBe(StatusPerbaikan::Dikerjakan);
+    expect($p->fresh()->status)->toBe(StatusPerbaikan::SedangDiperbaiki);
 });
 
 it('nama_aset_terhapus_tetap_tampil_di_perbaikan_dan_pemakaian', function () {

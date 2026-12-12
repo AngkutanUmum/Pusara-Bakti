@@ -1,32 +1,21 @@
 <?php
 
 use App\Enums\AkunKas;
-use App\Enums\JenisMutasi;
 use App\Enums\JenisPersetujuan;
-use App\Enums\StatusPerbaikan;
 use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\KasTransaksi;
 use App\Models\Perbaikan;
 use App\Services\LaporanService;
-use App\Services\PerbaikanService;
-use App\Services\StokService;
 use Database\Seeders\KasKategoriSeeder;
 use Illuminate\Support\Carbon;
 
 beforeEach(function () {
     $this->seed(KasKategoriSeeder::class);
     KasTransaksi::factory()->create(['tanggal' => '2026-11-30', 'masuk' => 1000000, 'akun' => AkunKas::Bsi, 'uraian' => 'Modal awal uji']);
-    // Persetujuan Pimpinan bukan pokok tes laporan ini (lihat PenegakanPersetujuanTest).
-    nonaktifkanPersetujuanUji(JenisPersetujuan::Perbaikan, JenisPersetujuan::Pengadaan);
-
-    $aset = Aset::create(['nama' => 'Tenda', 'jumlah' => 5, 'jumlah_rusak' => 2]);
-    $p = Perbaikan::create(['aset_id' => $aset->id, 'tanggal' => '2026-12-01', 'uraian' => 'Ganti rangka',
-        'jumlah_unit' => 1, 'biaya' => 150000, 'status' => StatusPerbaikan::Dikerjakan]);
-    app(PerbaikanService::class)->ubahStatus($p, StatusPerbaikan::Selesai, AkunKas::Bsi, true);
-
-    $bahan = Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah']);
-    app(StokService::class)->catat($bahan, JenisMutasi::Masuk, 10, Carbon::parse('2026-12-02'), 'beli', 200000, AkunKas::Bsi, true);
+    // Belanja perbaikan dan pengadaan lewat persetujuan (lihat PengadaanTest); di sini hanya dampaknya ke laporan.
+    belanjaUji(JenisPersetujuan::Perbaikan, Aset::create(['nama' => 'Tenda', 'jumlah' => 5, 'jumlah_rusak' => 2]), 150000, 1);
+    belanjaUji(JenisPersetujuan::Pengadaan, Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah']), 200000, 10);
 });
 
 function ringkasanDesember(): array

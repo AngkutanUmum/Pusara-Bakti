@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\SumberItem;
-use App\Enums\TahapItem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -20,7 +19,30 @@ class KasusItem extends Model implements AuditableContract
 
     protected function casts(): array
     {
-        return ['tahap' => TahapItem::class, 'sumber' => SumberItem::class];
+        return ['sumber' => SumberItem::class];
+    }
+
+    /** Aset atau bahan; tepat satu dari aset_id/bahan_id terisi. */
+    public function adalahAset(): bool
+    {
+        return $this->aset_id !== null;
+    }
+
+    public function namaBarang(): string
+    {
+        return $this->adalahAset() ? (string) $this->aset?->nama : (string) $this->bahan?->nama;
+    }
+
+    /** Aset: kembali baik = jumlah − rusak − hilang (dihitung, tidak disimpan); null bila belum dinilai. */
+    public function jumlahBaik(): ?int
+    {
+        return $this->jumlah_rusak === null ? null : $this->jumlah - $this->jumlah_rusak - (int) $this->jumlah_hilang;
+    }
+
+    /** Sudah dinilai saat penutupan (aset: rusak/hilang, bahan: terpakai). */
+    public function sudahDinilai(): bool
+    {
+        return $this->adalahAset() ? $this->jumlah_rusak !== null : $this->jumlah_terpakai !== null;
     }
 
     public function kasus(): BelongsTo

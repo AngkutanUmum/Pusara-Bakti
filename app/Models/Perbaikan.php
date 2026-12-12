@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Validation\ValidationException;
-use LogicException;
 use OwenIt\Auditing\Auditable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
@@ -32,12 +31,6 @@ class Perbaikan extends Model implements AuditableContract
             }
         });
 
-        // Biaya sudah tercatat di kas: koreksi lewat menu Kas oleh Bendahara, bukan di sini.
-        static::updating(function (self $p) {
-            if ($p->isDirty('biaya') && $p->getOriginal('kas_transaksi_id') !== null) {
-                throw new LogicException('Biaya yang sudah tercatat di kas tidak bisa diubah di sini. Koreksi lewat menu Kas.');
-            }
-        });
     }
 
     public function aset(): BelongsTo

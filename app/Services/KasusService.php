@@ -2,26 +2,20 @@
 
 namespace App\Services;
 
-use App\Enums\JenisKelamin;
 use App\Enums\JenisMutasi;
 use App\Enums\JenisPersetujuan;
-use App\Enums\LokasiPemandian;
 use App\Enums\MakamJenis;
 use App\Enums\StatusEkonomi;
 use App\Enums\StatusKasus;
-use App\Enums\StatusPerbaikan;
 use App\Enums\StatusPersetujuan;
 use App\Enums\SumberItem;
-use App\Enums\TahapItem;
 use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\Kasus;
 use App\Models\KasusItem;
-use App\Models\PaketItem;
 use App\Models\PemakaianAset;
 use App\Models\Pengaturan;
-use App\Models\Perbaikan;
 use App\Models\Persetujuan;
 use App\Models\Tagihan;
 use App\Models\User;
@@ -39,7 +33,8 @@ class KasusService
     public function buat(array $data): Kasus
     {
         // Kolom yang dihitung sistem tidak boleh diisi dari luar.
-        unset($data['nomor'], $data['status'], $data['status_ekonomi'], $data['uang_duka_nominal'], $data['biaya_non_anggota_nominal'], $data['jenis_almarhum']);
+        $barang = $data['barang'] ?? [];
+        unset($data['nomor'], $data['status'], $data['status_ekonomi'], $data['uang_duka_nominal'], $data['biaya_non_anggota_nominal'], $data['jenis_almarhum'], $data['barang']);
         $data['tanggal_lapor'] = Carbon::parse($data['tanggal_lapor'] ?? today())->toDateString();
 
         $this->validasiDasar($data);
@@ -49,7 +44,7 @@ class KasusService
             throw ValidationException::withMessages(['nama_almarhum' => 'Nama almarhum wajib diisi untuk bukan anggota.']);
         }
 
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $barang) {
             $anggota = null;
             if (filled($data['almarhum_id'] ?? null)) {
                 $anggota = Anggota::with('kartuKeluarga.kepala')->lockForUpdate()->find($data['almarhum_id'])
@@ -76,6 +71,7 @@ class KasusService
 
             $kasus = Kasus::create($data);
             $kasus->statusLog()->create(['status' => StatusKasus::Dilaporkan, 'waktu' => now(), 'user_id' => Auth::id()]);
+            $this->simpanBarang($kasus, $barang);
 
             return $kasus->refresh();
         });
@@ -152,6 +148,10 @@ class KasusService
             if ($baru->urutan() <= $kasus->status->urutan()) {
                 throw new LogicException('Status kasus hanya bisa maju.');
             }
+            // Berangkat = masuk (atau melompati) Pengiriman: aset gudang dicatat di pemakaian_aset dulu.
+            if ($baru->urutan() >= StatusKasus::Pengiriman->urutan() && ! $this->sudahBerangkat($kasus)) {
+                $this->berangkat($kasus);
+            }
 
             $kasus->status = $baru;
             $kasus->save();
@@ -161,50 +161,37 @@ class KasusService
         });
     }
 
-    /** Membuat kasus_item dari paket_item aktif sesuai tahap yang berlaku; mengembalikan jumlah item. */
-    public function siapkanPaket(Kasus $kasus): int
+    /**
+     * Barang kasus dari isian form: kunci "aset:ID" / "bahan:ID" => jumlah; kosong/0 tidak disimpan. Ambulans dan tandu
+     * (nama dari config dasbor) ikut otomatis 1 bila butuh_ambulans / butuh_tandu dicentang dan belum diisi.
+     *
+     * @param  array<string, mixed>  $barang
+     */
+    private function simpanBarang(Kasus $kasus, array $barang): void
     {
-        return DB::transaction(function () use ($kasus) {
-            $kasus = Kasus::lockForUpdate()->findOrFail($kasus->id);
-            $this->pastikanTerbuka($kasus);
-            if ($kasus->items()->exists()) {
-                throw new LogicException('Kasus ini sudah punya paket.');
+        $otomatis = ['butuh_ambulans' => config('dasbor.ambulans_aset'), 'butuh_tandu' => config('dasbor.tandu_aset')];
+        foreach ($otomatis as $kolom => $nama) {
+            if ($kasus->{$kolom} && ($a = Aset::where('nama', $nama)->first())
+                && blank($barang["aset:{$a->id}"] ?? null) && blank($barang["aset_{$a->id}"] ?? null)) {
+                $barang["aset:{$a->id}"] = 1;
             }
+        }
 
-            $tahap = [TahapItem::Pengantaran->value];
-            if ($kasus->pb_memandikan) {
-                $tahap[] = TahapItem::Memandikan->value;
+        foreach ($barang as $kunci => $jumlah) {
+            [$jenis, $id] = array_pad(preg_split('/[:_]/', (string) $kunci, 2), 2, null); // "aset:5" atau "aset_5" (kunci form)
+            $jumlah = filter_var($jumlah, FILTER_VALIDATE_INT);
+            if ($jumlah === false || $jumlah <= 0) {
+                continue; // kosong/0 = tidak dipakai
             }
-            if ($kasus->pb_mengkafani) {
-                $tahap[] = TahapItem::Mengkafani->value;
+            $model = match ($jenis) {
+                'aset' => Aset::find($id),
+                'bahan' => Bahan::where('aktif', true)->find($id),
+                default => null,
+            };
+            if ($model !== null) {
+                $kasus->items()->create([$jenis.'_id' => $model->id, 'sumber' => SumberItem::Gudang, 'jumlah' => $jumlah]);
             }
-            if ($kasus->lokasi_pemandian === LokasiPemandian::RumahDuka) {
-                $tahap[] = TahapItem::PersiapanArea->value;
-            }
-            if ($kasus->butuh_tandu) {
-                $tahap[] = TahapItem::Evakuasi->value;
-            }
-
-            $n = 0;
-            foreach (PaketItem::where('aktif', true)->whereIn('tahap', $tahap)->orderBy('id')->get() as $p) {
-                $rencana = match ($kasus->jenis_kelamin) {
-                    JenisKelamin::L => $p->jumlah_laki ?? $p->jumlah,
-                    JenisKelamin::P => $p->jumlah_perempuan ?? $p->jumlah,
-                    default => $p->jumlah,
-                };
-                $kasus->items()->create([
-                    'jenis' => $p->jenis,
-                    'aset_id' => $p->aset_id,
-                    'bahan_id' => $p->bahan_id,
-                    'tahap' => $p->tahap,
-                    'sumber' => SumberItem::Gudang,
-                    'jumlah_rencana' => (int) $rencana,
-                ]);
-                $n++;
-            }
-
-            return $n;
-        });
+        }
     }
 
     public function ubahItem(KasusItem $item, array $data): KasusItem
@@ -212,11 +199,11 @@ class KasusService
         return DB::transaction(function () use ($item, $data) {
             $item = $this->kunciItemTerbuka($item);
 
-            if (array_key_exists('jumlah_rencana', $data)) {
-                if (filter_var($data['jumlah_rencana'], FILTER_VALIDATE_INT) === false || (int) $data['jumlah_rencana'] < 0) {
-                    throw ValidationException::withMessages(['jumlah_rencana' => 'Jumlah rencana tidak boleh negatif.']);
+            if (array_key_exists('jumlah', $data)) {
+                if (filter_var($data['jumlah'], FILTER_VALIDATE_INT) === false || (int) $data['jumlah'] < 1) {
+                    throw ValidationException::withMessages(['jumlah' => 'Jumlah minimal 1. Hapus barang bila tidak dipakai.']);
                 }
-                $item->jumlah_rencana = (int) $data['jumlah_rencana'];
+                $item->jumlah = (int) $data['jumlah'];
             }
             if (array_key_exists('sumber', $data)) {
                 $item->sumber = SumberItem::tryFrom($data['sumber'] instanceof SumberItem ? $data['sumber']->value : (string) $data['sumber'])
@@ -228,114 +215,109 @@ class KasusService
         });
     }
 
+    /** Menambah barang ke kasus sebelum berangkat. */
+    public function tambahItem(Kasus $kasus, string $kunci, int $jumlah, SumberItem $sumber = SumberItem::Gudang): ?KasusItem
+    {
+        return DB::transaction(function () use ($kasus, $kunci, $jumlah, $sumber) {
+            $kasus = Kasus::lockForUpdate()->findOrFail($kasus->id);
+            $this->pastikanTerbuka($kasus);
+            if ($this->sudahBerangkat($kasus)) {
+                throw new LogicException('Barang tidak bisa diubah setelah berangkat.');
+            }
+            $sebelum = $kasus->items()->max('id');
+            $this->simpanBarang($kasus, [$kunci => $jumlah]);
+            $item = $kasus->items()->where('id', '>', (int) $sebelum)->first();
+            $item?->update(['sumber' => $sumber]);
+
+            return $item;
+        });
+    }
+
     public function hapusItem(KasusItem $item): void
     {
         DB::transaction(fn () => $this->kunciItemTerbuka($item)->delete());
     }
 
-    /** Item yang kebutuhannya melebihi yang tersedia (item pinjam_luar dan kasus yang sudah berangkat tidak ikut). */
+    /** Barang gudang yang kebutuhannya melebihi yang tersedia (pinjam_luar dan kasus yang sudah berangkat tidak ikut). */
     public function periksaKetersediaan(Kasus $kasus): array
     {
-        $items = $kasus->items()->get();
-        if ($this->adaDibawa($items)) {
+        if ($this->sudahBerangkat($kasus)) {
             return [];
         }
 
         $sisa = [];
         $hasil = [];
-        foreach ($items->where('sumber', SumberItem::Gudang) as $i) {
-            $aset = $i->jenis === 'aset';
+        foreach ($kasus->items()->get()->where('sumber', SumberItem::Gudang) as $i) {
+            $aset = $i->adalahAset();
             $model = $aset ? Aset::withTrashed()->find($i->aset_id) : Bahan::find($i->bahan_id);
             if ($model === null) {
                 continue;
             }
-            $kunci = $i->jenis.':'.$model->id;
+            $kunci = ($aset ? 'aset:' : 'bahan:').$model->id;
             $sisa[$kunci] ??= $aset ? $model->tersediaMinimum(today()) : $model->stokTersedia();
             $tersedia = max($sisa[$kunci], 0);
-            if ($i->jumlah_rencana > $tersedia) {
-                $hasil[] = ['item_id' => $i->id, 'nama' => $model->nama, 'jenis' => $i->jenis, 'butuh' => $i->jumlah_rencana, 'tersedia' => $tersedia];
+            if ($i->jumlah > $tersedia) {
+                $hasil[] = ['item_id' => $i->id, 'nama' => $model->nama, 'jenis' => $aset ? 'aset' : 'bahan', 'butuh' => $i->jumlah, 'tersedia' => $tersedia];
             }
-            $sisa[$kunci] -= $i->jumlah_rencana;
+            $sisa[$kunci] -= $i->jumlah;
         }
 
         return $hasil;
     }
 
     /**
-     * Atomik: semua aset gudang dicek (dengan kunci baris aset) sebelum ada yang ditulis.
-     * "Sudah berangkat" = ada item dengan jumlah_dibawa > 0 (kolom itu default 0, bukan null).
+     * Dipanggil ubahStatus di dalam transaksinya (kasus sudah terkunci). Semua aset gudang dicek (dengan kunci baris aset)
+     * sebelum ada yang ditulis; aset gudang dicatat di pemakaian_aset (widget ambulans membaca dari sini).
      */
-    public function berangkat(Kasus $kasus): void
+    private function berangkat(Kasus $kasus): void
     {
-        DB::transaction(function () use ($kasus) {
-            $kasus = Kasus::lockForUpdate()->findOrFail($kasus->id);
-            $this->pastikanTerbuka($kasus);
-            // Aturan snapshot (MySQL REPEATABLE READ): semua pembacaan sebelum kunci aset harus pembacaan
-            // mengunci (lockForUpdate), sebab pembacaan biasa membuka snapshot transaksi dan membuat
-            // pengecekan ketersediaan di bawah membaca pemakaian_aset yang basi. Muat data lain (nama dsb.)
-            // hanya SETELAH kunci aset diambil.
-            $items = $kasus->items()->lockForUpdate()->get();
-            if ($items->isEmpty()) {
-                throw ValidationException::withMessages(['paket' => 'Siapkan paket dulu sebelum berangkat.']);
-            }
-            if ($this->adaDibawa($items)) {
-                throw new LogicException('Kasus ini sudah berangkat.');
-            }
-            if ($items->sum('jumlah_rencana') < 1) {
-                throw ValidationException::withMessages(['paket' => 'Isi jumlah rencana minimal satu item sebelum berangkat.']);
-            }
+        // Aturan snapshot (MySQL REPEATABLE READ): baca item dengan kunci, lalu kunci aset sebelum cek ketersediaan.
+        $items = $kasus->items()->lockForUpdate()->get();
+        $gudang = $items->filter(fn (KasusItem $i) => $i->adalahAset() && $i->sumber === SumberItem::Gudang);
+        $aset = Aset::whereIn('id', $gudang->pluck('aset_id')->unique()->sort()->values())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
-            $gudang = $items->filter(fn ($i) => $i->jenis === 'aset' && $i->sumber === SumberItem::Gudang && $i->jumlah_rencana > 0);
-            $asetIds = $gudang->pluck('aset_id')->unique()->sort()->values();
-            $aset = Aset::whereIn('id', $asetIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $kurang = [];
+        foreach ($gudang->groupBy('aset_id') as $id => $grup) {
+            $a = $aset->get($id) ?? throw ValidationException::withMessages(['barang' => 'Salah satu aset kasus sudah tidak tersedia di data.']);
+            $butuh = (int) $grup->sum('jumlah');
+            $tersedia = max($a->tersediaMinimum(today()), 0);
+            if ($butuh > $tersedia) {
+                $kurang[] = "{$a->nama} (butuh {$butuh}, tersedia {$tersedia})";
+            }
+        }
+        if ($kurang !== []) {
+            throw ValidationException::withMessages([
+                'barang' => 'Aset gudang tidak mencukupi: '.implode('; ', $kurang).'. Ubah sumber menjadi pinjam luar atau kurangi jumlahnya.',
+            ]);
+        }
 
-            $kurang = [];
-            foreach ($gudang->groupBy('aset_id') as $id => $grup) {
-                $a = $aset->get($id) ?? throw ValidationException::withMessages(['paket' => 'Salah satu aset pada paket sudah tidak tersedia di data.']);
-                $butuh = (int) $grup->sum('jumlah_rencana');
-                $tersedia = max($a->tersediaMinimum(today()), 0);
-                if ($butuh > $tersedia) {
-                    $kurang[] = "{$a->nama} (butuh {$butuh}, tersedia {$tersedia})";
-                }
-            }
-            if ($kurang !== []) {
-                throw ValidationException::withMessages([
-                    'paket' => 'Aset gudang tidak mencukupi: '.implode('; ', $kurang).'. Ubah sumber menjadi pinjam_luar atau kurangi jumlahnya.',
-                ]);
-            }
-
-            foreach ($items as $i) {
-                if ($gudang->contains('id', $i->id)) {
-                    $p = $this->pemakaian->catat($aset[$i->aset_id], $i->jumlah_rencana, $kasus->nomor, "Kasus {$kasus->nomor}", today(), null, $kasus->id);
-                    $i->pemakaian_aset_id = $p->id;
-                }
-                $i->jumlah_dibawa = $i->jumlah_rencana;
-                $i->save();
-            }
-        });
+        foreach ($gudang as $i) {
+            $p = $this->pemakaian->catat($aset[$i->aset_id], $i->jumlah, $kasus->nomor, "Kasus {$kasus->nomor}", today());
+            $i->update(['pemakaian_aset_id' => $p->id]);
+        }
     }
 
     /**
-     * Penutupan bagian 1: hasil kembali item aset. baik + rusak + hilang harus sama dengan jumlah_dibawa.
-     * Gudang: menutup pemakaian; rusak menambah aset.jumlah_rusak + satu Perbaikan direncanakan; hilang
+     * Penilaian penutupan aset: rusak + hilang <= jumlah dibawa; kembali baik = jumlah - rusak - hilang (dihitung).
+     * Gudang: menutup pemakaian; rusak menambah aset.jumlah_rusak (perbaikannya diajukan terpisah); hilang
      * mengurangi aset.jumlah (jumlah tidak pernah < 0, jumlah_rusak dijepit ke jumlah). Perubahan aset
-     * tercatat di audit log Aset (tanpa keterangan kasus; kasus terhubung lewat Perbaikan dan pemakaian_aset).
+     * tercatat di audit log Aset (berlabel kasus lewat auditTags).
      * pinjam_luar: hanya baik, aset tidak disentuh. Item bukan aset / kasus belum berangkat / sudah ditutup /
      * sudah dicatat -> LogicException.
      */
-    public function catatPengembalianAset(KasusItem $i, int $baik, int $rusak, int $hilang): KasusItem
+    public function catatPengembalianAset(KasusItem $i, int $rusak, int $hilang): KasusItem
     {
-        return DB::transaction(function () use ($i, $baik, $rusak, $hilang) {
+        return DB::transaction(function () use ($i, $rusak, $hilang) {
             $item = KasusItem::whereKey($i->id)->lockForUpdate()->firstOrFail();
-            $kasus = $this->kasusPenutupan($item, 'aset');
-            if ($item->jumlah_baik !== null) {
+            $kasus = $this->kasusPenutupan($item, true);
+            if ($item->sudahDinilai()) {
                 throw new LogicException('Pengembalian item ini sudah dicatat.');
             }
-            if ($baik < 0 || $rusak < 0 || $hilang < 0) {
-                throw ValidationException::withMessages(['jumlah_baik' => 'Jumlah tidak boleh negatif.']);
+            if ($rusak < 0 || $hilang < 0) {
+                throw ValidationException::withMessages(['jumlah_rusak' => 'Jumlah tidak boleh negatif.']);
             }
-            if ($baik + $rusak + $hilang !== $item->jumlah_dibawa) {
-                throw ValidationException::withMessages(['jumlah_baik' => "Baik + rusak + hilang harus sama dengan jumlah dibawa ({$item->jumlah_dibawa})."]);
+            if ($rusak + $hilang > $item->jumlah) {
+                throw ValidationException::withMessages(['jumlah_rusak' => "Rusak + hilang tidak boleh melebihi jumlah dibawa ({$item->jumlah})."]);
             }
 
             if ($item->sumber === SumberItem::PinjamLuar) {
@@ -347,7 +329,7 @@ class KasusService
                 if ($rusak > 0 && $aset->lacak_kondisi === false) {
                     throw ValidationException::withMessages(['jumlah_rusak' => "{$aset->nama} tidak dilacak kondisinya, jumlah rusak harus 0."]);
                 }
-                if ($item->jumlah_dibawa > 0) {
+                if ($item->jumlah > 0) {
                     $pemakaian = $item->pemakaian_aset_id !== null ? PemakaianAset::withTrashed()->find($item->pemakaian_aset_id) : null;
                     // Toleran: pemakaian yang sudah dikembalikan lewat jalur lain tidak boleh memblokir penutupan.
                     // Pemakaian terhapus-lunak (data lama, sebelum hapus diblokir) dilewati: kembalikan() tidak melihatnya.
@@ -363,26 +345,16 @@ class KasusService
                     $aset->jumlah_rusak = min($aset->jumlah_rusak, $aset->jumlah);
                     $aset->auditTags = ["kasus:{$kasus->nomor}"];
                     $aset->save();
-                    if ($rusak > 0) {
-                        Perbaikan::create([
-                            'aset_id' => $aset->id,
-                            'tanggal' => today()->toDateString(),
-                            'uraian' => "Rusak saat kasus {$kasus->nomor}",
-                            'jumlah_unit' => $rusak,
-                            'biaya' => 0,
-                            'status' => StatusPerbaikan::Direncanakan,
-                        ]);
-                    }
                 }
             }
 
-            $item->update(['jumlah_baik' => $baik, 'jumlah_rusak' => $rusak, 'jumlah_hilang' => $hilang]);
+            $item->update(['jumlah_rusak' => $rusak, 'jumlah_hilang' => $hilang]);
 
             return $item;
         });
     }
 
-    /** Penutupan bagian 1: bahan yang benar-benar terpakai (0..jumlah_dibawa); hanya di sini stok berkurang. */
+    /** Penutupan bagian 1: bahan yang benar-benar terpakai (0..jumlah); hanya di sini stok berkurang. */
     public function catatBahanTerpakai(KasusItem $i, int $terpakai): KasusItem
     {
         return DB::transaction(function () use ($i, $terpakai) {
@@ -393,18 +365,18 @@ class KasusService
             if ($item->bahan_id !== null) {
                 Bahan::whereKey($item->bahan_id)->lockForUpdate()->first();
             }
-            $kasus = $this->kasusPenutupan($item, 'bahan');
+            $kasus = $this->kasusPenutupan($item, false);
             if ($item->jumlah_terpakai !== null) {
                 throw new LogicException('Bahan terpakai item ini sudah dicatat.');
             }
-            if ($terpakai < 0 || $terpakai > $item->jumlah_dibawa) {
-                throw ValidationException::withMessages(['jumlah_terpakai' => "Jumlah terpakai harus antara 0 dan {$item->jumlah_dibawa}."]);
+            if ($terpakai < 0 || $terpakai > $item->jumlah) {
+                throw ValidationException::withMessages(['jumlah_terpakai' => "Jumlah terpakai harus antara 0 dan {$item->jumlah}."]);
             }
 
             if ($terpakai > 0) {
                 $bahan = Bahan::findOrFail($item->bahan_id);
                 try {
-                    $this->stok->catat($bahan, JenisMutasi::Keluar, $terpakai, today(), "Kasus {$kasus->nomor}", null, null, false, $kasus->id);
+                    $this->stok->catat($bahan, JenisMutasi::Keluar, $terpakai, today(), "Kasus {$kasus->nomor}", $kasus->id);
                 } catch (ValidationException $e) {
                     if (! isset($e->errors()['jumlah'])) {
                         throw $e;
@@ -502,12 +474,13 @@ class KasusService
 
             $galat = [];
 
-            $asetBelum = $items->filter(fn ($i) => $i->jenis === 'aset' && $i->jumlah_dibawa > 0 && $i->jumlah_baik === null);
+            $berangkat = $this->sudahBerangkat($kasus);
+            $asetBelum = $items->filter(fn ($i) => $berangkat && $i->adalahAset() && ! $i->sudahDinilai());
             if ($asetBelum->isNotEmpty()) {
                 $nama = Aset::withTrashed()->whereIn('id', $asetBelum->pluck('aset_id'))->pluck('nama', 'id');
                 $galat['item_aset'] = 'Pengembalian aset belum dicatat: '.$asetBelum->map(fn ($i) => $nama[$i->aset_id] ?? 'aset')->unique()->implode(', ').'.';
             }
-            $bahanBelum = $items->filter(fn ($i) => $i->jenis === 'bahan' && $i->jumlah_dibawa > 0 && $i->jumlah_terpakai === null);
+            $bahanBelum = $items->filter(fn ($i) => $berangkat && ! $i->adalahAset() && ! $i->sudahDinilai());
             if ($bahanBelum->isNotEmpty()) {
                 $nama = Bahan::whereIn('id', $bahanBelum->pluck('bahan_id'))->pluck('nama', 'id');
                 $galat['item_bahan'] = 'Jumlah bahan terpakai belum dikonfirmasi: '.$bahanBelum->map(fn ($i) => $nama[$i->bahan_id] ?? 'bahan')->unique()->implode(', ').'.';
@@ -581,15 +554,15 @@ class KasusService
     }
 
     /** Dipanggil setelah kunci item: kasus harus terbuka dan sudah berangkat, item harus berjenis $jenis (LogicException). */
-    private function kasusPenutupan(KasusItem $item, string $jenis): Kasus
+    private function kasusPenutupan(KasusItem $item, bool $aset): Kasus
     {
         $kasus = Kasus::findOrFail($item->kasus_id);
         $this->pastikanTerbuka($kasus);
         if (! $this->sudahBerangkat($kasus)) {
             throw new LogicException('Kasus belum berangkat.');
         }
-        if ($item->jenis !== $jenis) {
-            throw new LogicException("Item ini bukan item {$jenis}.");
+        if ($item->adalahAset() !== $aset) {
+            throw new LogicException('Item ini bukan item '.($aset ? 'aset' : 'bahan').'.');
         }
 
         return $kasus;
@@ -602,15 +575,10 @@ class KasusService
         }
     }
 
-    /** Penanda berangkat: ada item dengan jumlah_dibawa > 0 (berangkat menolak kasus yang total rencananya 0). */
+    /** Berangkat = kasus sudah di status Pengiriman atau sesudahnya. */
     public function sudahBerangkat(Kasus $kasus): bool
     {
-        return $kasus->items()->where('jumlah_dibawa', '>', 0)->exists();
-    }
-
-    private function adaDibawa(Collection $items): bool
-    {
-        return $items->contains(fn ($i) => $i->jumlah_dibawa > 0);
+        return $kasus->status->urutan() >= StatusKasus::Pengiriman->urutan();
     }
 
     private function kunciItemTerbuka(KasusItem $item): KasusItem
@@ -619,7 +587,7 @@ class KasusService
         $this->pastikanTerbuka($kasus);
         $item = KasusItem::findOrFail($item->id);
         if ($this->sudahBerangkat($kasus)) {
-            throw new LogicException('Paket tidak bisa diubah setelah berangkat.');
+            throw new LogicException('Barang tidak bisa diubah setelah berangkat.');
         }
 
         return $item;

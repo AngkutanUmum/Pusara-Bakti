@@ -36,7 +36,7 @@ class PersetujuanService
         return $atur === null || ($atur->wajib && $jumlah > $atur->batas_nominal);
     }
 
-    public function ajukan(JenisPersetujuan $jenis, int $jumlah, string $uraian, User $oleh, ?Model $subjek = null, ?string $tindakan = null): Persetujuan
+    public function ajukan(JenisPersetujuan $jenis, int $jumlah, string $uraian, User $oleh, ?Model $subjek = null, ?string $tindakan = null, ?int $jumlahBarang = null): Persetujuan
     {
         if ($jumlah <= 0) {
             throw new Galat('Jumlah harus lebih dari 0.');
@@ -53,6 +53,8 @@ class PersetujuanService
             'subjek_type' => $subjek?->getMorphClass(),
             'subjek_id' => $subjek?->getKey(),
             'tindakan' => $jenis === JenisPersetujuan::KoreksiKas ? $tindakan : null,
+            // Pengadaan: jumlah barang dibeli; perbaikan: jumlah unit diperbaiki.
+            'jumlah_barang' => in_array($jenis, [JenisPersetujuan::Pengadaan, JenisPersetujuan::Perbaikan], true) ? $jumlahBarang : null,
             'diajukan_oleh' => $oleh->id,
             'diajukan_pada' => now(),
         ]);

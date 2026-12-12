@@ -23,7 +23,7 @@ class Aset extends Model implements AuditableContract
 
     protected function casts(): array
     {
-        return ['tanggal_beli' => 'date', 'lacak_kondisi' => 'boolean'];
+        return ['lacak_kondisi' => 'boolean'];
     }
 
     protected static function booted(): void

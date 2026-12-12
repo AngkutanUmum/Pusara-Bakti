@@ -239,7 +239,8 @@ it('hapus_ditolak_untuk_kasus_berangkat_dan_kasus_dengan_kas', function () {
     masukKasusSebagai(Peran::AdminBendahara);
     $berangkat = kasusUi();
     $aset = Aset::create(['nama' => 'Keranda', 'jumlah' => 3]);
-    KasusItem::create(['kasus_id' => $berangkat->id, 'jenis' => 'aset', 'aset_id' => $aset->id, 'tahap' => 'evakuasi', 'sumber' => 'gudang', 'jumlah_rencana' => 1, 'jumlah_dibawa' => 1]);
+    KasusItem::create(['kasus_id' => $berangkat->id, 'aset_id' => $aset->id, 'sumber' => 'gudang', 'jumlah' => 1]);
+    app(KasusService::class)->ubahStatus($berangkat, StatusKasus::Pengiriman);
     $berkas = kasusUi([], Anggota::factory()->create());
     KasTransaksi_uangDuka($berkas);
 

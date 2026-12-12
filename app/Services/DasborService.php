@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\JenisKelamin;
 use App\Enums\StatusKasus;
 use App\Enums\StatusPerbaikan;
 use App\Models\Anggota;
@@ -10,9 +9,7 @@ use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\KartuKeluarga;
 use App\Models\Kasus;
-use App\Models\PaketItem;
 use App\Models\PemakaianAset;
-use App\Models\Pengaturan;
 use App\Models\Perbaikan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -71,62 +68,17 @@ class DasborService
             'rusak' => Aset::where('jumlah_rusak', '>', 0)->orderByDesc('jumlah_rusak')->orderBy('nama')->get(),
             'dipinjam' => $this->pemakaianAktif(PemakaianAset::query(), $hari)->with('aset')->orderBy('tanggal_mulai')->get(),
             'perbaikanAktif' => Perbaikan::with('aset')
-                ->whereIn('status', [StatusPerbaikan::Direncanakan->value, StatusPerbaikan::Dikerjakan->value])
+                ->where('status', StatusPerbaikan::SedangDiperbaiki->value)
                 ->orderBy('tanggal')->get(),
             'selesai' => Perbaikan::with('aset')->where('status', StatusPerbaikan::Selesai->value)
                 ->orderByDesc('tanggal')->orderByDesc('id')->limit(10)->get(),
         ];
     }
 
-    /**
-     * Bahan yang menipis/habis, "cukup untuk N jenazah", dan penanda perlu restock (N < batas; paket kosong tidak).
-     *
-     * @return array{menipis: Collection, cukup: array{L:?int, P:?int}, batas: int, perluRestock: array{L:bool, P:bool}}
-     */
+    /** @return array{menipis: Collection} bahan aktif di bawah stok_minimum (satu-satunya peringatan stok). */
     public function bahan(): array
     {
-        $batas = Pengaturan::nilai('batas_restock_jenazah');
-        $cukup = $this->bahanCukupJenazah();
-
-        return [
-            'menipis' => Bahan::menipis()->where('aktif', true)->orderBy('nama')->get(),
-            'cukup' => $cukup,
-            'batas' => $batas,
-            'perluRestock' => ['L' => $cukup['L'] !== null && $cukup['L'] < $batas, 'P' => $cukup['P'] !== null && $cukup['P'] < $batas],
-        ];
-    }
-
-    /**
-     * N = nilai terkecil dari ⌊stok / jumlah⌋ pada paket_item bahan aktif dengan jumlah > 0; null bila paket belum diisi.
-     *
-     * @return array{L: ?int, P: ?int}
-     */
-    public function bahanCukupJenazah(): array
-    {
-        $items = PaketItem::whereNotNull('bahan_id')->where('aktif', true)
-            ->whereHas('bahan', fn ($q) => $q->where('aktif', true))
-            ->with('bahan')->get();
-        $stok = [];
-        $hasil = [];
-
-        foreach ([JenisKelamin::L, JenisKelamin::P] as $jk) {
-            $n = $items->map(function (PaketItem $p) use ($jk, &$stok) {
-                $jumlah = (int) match ($jk) {
-                    JenisKelamin::L => $p->jumlah_laki ?? $p->jumlah,
-                    JenisKelamin::P => $p->jumlah_perempuan ?? $p->jumlah,
-                };
-                if ($jumlah <= 0) {
-                    return null;
-                }
-                $stok[$p->bahan_id] ??= max(0, $p->bahan->stok());
-
-                return intdiv($stok[$p->bahan_id], $jumlah);
-            })->filter(fn ($v) => $v !== null);
-
-            $hasil[$jk->value] = $n->isEmpty() ? null : (int) $n->min();
-        }
-
-        return $hasil;
+        return ['menipis' => Bahan::menipis()->where('aktif', true)->orderBy('nama')->get()];
     }
 
     /** @return array{berjalan: Collection, baru: Collection, uangDukaBelum: array{jumlah:int,total:int}, santunanBelum: array{jumlah:int,total:int}} */

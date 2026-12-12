@@ -3,7 +3,10 @@
 namespace App\Filament\Resources\KasusResource\RelationManagers;
 
 use App\Enums\StatusKasus;
+use App\Enums\SumberItem;
 use App\Filament\Resources\KasusResource;
+use App\Models\Aset;
+use App\Models\Bahan;
 use App\Models\KasusItem;
 use App\Services\KasusService;
 use Filament\Forms\Components\Select;
@@ -19,7 +22,7 @@ class ItemRelationManager extends RelationManager
 {
     protected static string $relationship = 'items';
 
-    protected static ?string $title = 'Paket & Aset';
+    protected static ?string $title = 'Perlengkapan';
 
     protected static bool $isLazy = false;
 
@@ -75,47 +78,40 @@ class ItemRelationManager extends RelationManager
 
                 return $kurang->isEmpty() ? null : 'Kekurangan: '.$kurang->map(fn ($r) => "{$r['nama']} butuh {$r['butuh']}, tersedia {$r['tersedia']}")->implode('; ').'. Pilih "Pinjam luar" atau kurangi jumlah.';
             })
-            ->emptyStateHeading('Belum ada paket')
-            ->emptyStateDescription('Tekan "Siapkan paket" untuk membuat daftar perlengkapan dari paket standar.')
+            ->emptyStateHeading('Belum ada perlengkapan')
+            ->emptyStateDescription('Tambahkan barang dengan tombol "Tambah barang". Aset gudang dicatat dipakai saat kasus masuk status Pengiriman.')
             ->paginated(false)
             ->columns([
-                TextColumn::make('nama')->label('Item')
-                    ->state(fn (KasusItem $r) => $r->jenis === 'aset' ? $r->aset?->nama : $r->bahan?->nama)
-                    ->description(fn (KasusItem $r) => ucfirst(str_replace('_', ' ', $r->tahap->value)).' · '.($r->jenis === 'aset' ? 'Aset' : 'Bahan')),
-                TextColumn::make('jumlah_rencana')->label('Rencana')->numeric(),
+                TextColumn::make('nama')->label('Barang')
+                    ->state(fn (KasusItem $r) => $r->namaBarang())
+                    ->description(fn (KasusItem $r) => $r->adalahAset() ? 'Aset' : 'Bahan'),
+                TextColumn::make('jumlah')->label('Jumlah')->numeric(),
                 TextColumn::make('sumber')->label('Sumber')->badge()
                     ->formatStateUsing(fn ($state) => $state->value === 'pinjam_luar' ? 'Pinjam luar' : 'Gudang')
                     ->color(fn ($state) => $state->value === 'pinjam_luar' ? 'warning' : 'gray'),
                 TextColumn::make('kekurangan')->label('Ketersediaan')->badge()->color('danger')
                     ->state(fn (KasusItem $r) => ($k = $this->kekurangan()[$r->id] ?? null) ? "Kekurangan (tersedia {$k['tersedia']})" : null),
-                TextColumn::make('jumlah_dibawa')->label('Dibawa')->numeric()->visible(fn () => $this->svc()->sudahBerangkat($this->getOwnerRecord())),
-                TextColumn::make('hasil')->label('Hasil')
+                TextColumn::make('hasil')->label('Penilaian')
                     ->state(fn (KasusItem $r) => match (true) {
-                        $r->jenis === 'aset' && $r->jumlah_baik !== null => "Baik {$r->jumlah_baik} · Rusak {$r->jumlah_rusak} · Hilang {$r->jumlah_hilang}",
-                        $r->jenis === 'bahan' && $r->jumlah_terpakai !== null => "Terpakai {$r->jumlah_terpakai}",
-                        default => null,
+                        ! $r->sudahDinilai() => null,
+                        $r->adalahAset() => "Baik {$r->jumlahBaik()} · Rusak {$r->jumlah_rusak} · Hilang {$r->jumlah_hilang}",
+                        default => "Terpakai {$r->jumlah_terpakai}",
                     })->placeholder('-'),
             ])
             ->headerActions([
-                Action::make('siapkanPaket')->label('Siapkan paket')->icon('heroicon-o-archive-box')->size('lg')
-                    ->visible(fn () => $this->bisaUbah() && ! $this->getOwnerRecord()->items()->exists())
-                    ->action(function () {
-                        $n = null;
-                        if (KasusResource::jalankan(function () use (&$n) {
-                            $n = $this->svc()->siapkanPaket($this->getOwnerRecord());
-                        }, 'Paket gagal disiapkan')) {
+                Action::make('tambah')->label('Tambah barang')->icon('heroicon-o-plus')->size('lg')
+                    ->visible(fn () => $this->bisaUbahItem())
+                    ->form([
+                        Select::make('barang')->label('Barang')->required()->searchable()
+                            ->options(fn () => Aset::orderBy('nama')->pluck('nama', 'id')->mapWithKeys(fn ($n, $id) => ["aset:{$id}" => "{$n} (aset)"])
+                                ->merge(Bahan::where('aktif', true)->orderBy('nama')->pluck('nama', 'id')->mapWithKeys(fn ($n, $id) => ["bahan:{$id}" => "{$n} (bahan)"]))->all()),
+                        TextInput::make('jumlah')->label('Jumlah')->numeric()->integer()->minValue(1)->required(),
+                        Select::make('sumber')->label('Sumber')->options(['gudang' => 'Gudang', 'pinjam_luar' => 'Pinjam luar'])->default('gudang')->required(),
+                    ])
+                    ->action(function (array $data) {
+                        if (KasusResource::jalankan(fn () => $this->svc()->tambahItem($this->getOwnerRecord(), $data['barang'], (int) $data['jumlah'], SumberItem::from($data['sumber'])), 'Barang gagal ditambahkan')) {
                             $this->kurangCache = null;
-                            Notification::make()->success()->title("Paket disiapkan: {$n} item")->send();
-                        }
-                    }),
-                Action::make('berangkat')->label('Berangkat')->icon('heroicon-o-truck')->color('success')->size('xl')
-                    ->visible(fn () => $this->bisaUbahItem() && $this->getOwnerRecord()->items()->exists())
-                    ->requiresConfirmation()->modalHeading('Berangkat sekarang?')
-                    ->modalDescription('Aset gudang dicatat terpakai dan jumlah dibawa dikunci. Paket tidak bisa diubah lagi.')
-                    ->action(function () {
-                        if (KasusResource::jalankan(fn () => $this->svc()->berangkat($this->getOwnerRecord()), 'Belum bisa berangkat')) {
-                            $this->segarkan();
-                            Notification::make()->success()->title('Berangkat dicatat')->send();
+                            Notification::make()->success()->title('Barang ditambahkan')->send();
                         }
                     }),
             ])
@@ -131,10 +127,10 @@ class ItemRelationManager extends RelationManager
                 Action::make('ubah')->label('Ubah')->icon('heroicon-o-pencil-square')
                     ->visible(fn () => $this->bisaUbahItem())
                     ->form([
-                        TextInput::make('jumlah_rencana')->label('Jumlah rencana')->numeric()->integer()->minValue(0)->required(),
+                        TextInput::make('jumlah')->label('Jumlah')->numeric()->integer()->minValue(1)->required(),
                         Select::make('sumber')->label('Sumber')->options(['gudang' => 'Gudang', 'pinjam_luar' => 'Pinjam luar'])->required(),
                     ])
-                    ->fillForm(fn (KasusItem $record) => ['jumlah_rencana' => $record->jumlah_rencana, 'sumber' => $record->sumber->value])
+                    ->fillForm(fn (KasusItem $record) => ['jumlah' => $record->jumlah, 'sumber' => $record->sumber->value])
                     ->action(function (array $data, KasusItem $record) {
                         if (KasusResource::jalankan(fn () => $this->svc()->ubahItem($record, $data), 'Gagal mengubah item')) {
                             $this->kurangCache = null;

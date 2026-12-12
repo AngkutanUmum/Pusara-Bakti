@@ -9,6 +9,8 @@ use App\Filament\Concerns\TawarkanPersetujuan;
 use App\Filament\Resources\KasusResource\Pages;
 use App\Filament\Support\TabelPengurus;
 use App\Models\Anggota;
+use App\Models\Aset;
+use App\Models\Bahan;
 use App\Models\Kasus;
 use App\Models\User;
 use App\Services\KasusService;
@@ -149,6 +151,16 @@ class KasusResource extends Resource
                 DateTimePicker::make('jadwal_pemakaman')->label('Jadwal pemakaman'),
                 Textarea::make('catatan')->label('Catatan')->columnSpanFull(),
             ])->columns(2),
+            // Kasus baru: semua barang aktif dengan isian jumlah; kosong/0 = tidak dipakai (tidak disimpan).
+            Section::make('Perlengkapan')
+                ->description('Isi jumlah yang disiapkan dan dibawa. Ambulans dan tandu ikut otomatis bila dicentang di asesmen.')
+                ->visibleOn('create')
+                ->schema(fn () => [
+                    ...Aset::orderBy('nama')->get()->map(fn (Aset $a) => TextInput::make("barang.aset_{$a->id}")->label("{$a->nama} (aset)")
+                        ->numeric()->integer()->minValue(0)->placeholder('0'))->all(),
+                    ...Bahan::where('aktif', true)->orderBy('nama')->get()->map(fn (Bahan $b) => TextInput::make("barang.bahan_{$b->id}")
+                        ->label("{$b->nama} (bahan".($b->satuan ? ", {$b->satuan}" : '').')')->numeric()->integer()->minValue(0)->placeholder('0'))->all(),
+                ])->columns(['default' => 2, 'md' => 4]),
         ]);
     }
 

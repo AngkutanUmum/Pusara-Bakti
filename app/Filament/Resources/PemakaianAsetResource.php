@@ -83,7 +83,7 @@ class PemakaianAsetResource extends Resource
             ])
             ->actions([
                 Action::make('kembalikan')->label('Kembalikan')->icon('heroicon-o-arrow-uturn-left')
-                    ->visible(fn (PemakaianAset $r) => auth()->user()->bisaUbah() && $r->tanggal_kembali === null && $r->kasus_id === null)
+                    ->visible(fn (PemakaianAset $r) => auth()->user()->bisaUbah() && $r->tanggal_kembali === null && ! $r->milikKasus())
                     ->form([DatePicker::make('tanggal_kembali')->label('Tanggal kembali')->default(now())->required()])
                     ->action(function (PemakaianAset $r, array $data) {
                         try {

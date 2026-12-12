@@ -15,7 +15,8 @@ return new class extends Migration
             $t->string('status')->default('menunggu');
             $t->unsignedBigInteger('jumlah');
             $t->text('uraian');
-            $t->nullableMorphs('subjek'); // mis. kasus, anggota (pemutihan), kas_transaksi
+            $t->nullableMorphs('subjek'); // mis. kasus, anggota (pemutihan), kas_transaksi, aset/bahan (pengadaan/perbaikan)
+            $t->unsignedInteger('jumlah_barang')->nullable(); // pengadaan: jumlah dibeli; perbaikan: jumlah unit
             $t->foreignId('diajukan_oleh')->constrained('users');
             $t->timestamp('diajukan_pada');
             $t->foreignId('diputuskan_oleh')->nullable()->constrained('users');

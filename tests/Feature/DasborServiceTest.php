@@ -1,17 +1,11 @@
 <?php
 
-use App\Enums\JenisKelamin;
-use App\Enums\JenisMutasi;
 use App\Models\Anggota;
 use App\Models\Aset;
-use App\Models\Bahan;
 use App\Models\Kasus;
-use App\Models\PaketItem;
 use App\Models\PemakaianAset;
-use App\Models\Pengaturan;
 use App\Models\Tagihan;
 use App\Services\DasborService;
-use App\Services\StokService;
 use App\Services\TunggakanService;
 use Illuminate\Support\Facades\DB;
 
@@ -24,22 +18,6 @@ function tagihanUji(Anggota $a, int $tahun, int $bayar = 0): Tagihan
     }
 
     return $t;
-}
-
-function bahanPaketUji(string $nama, int $stok, int $jumlah, ?JenisKelamin $kelamin = null, bool $aktif = true): Bahan
-{
-    $b = Bahan::create(['nama' => $nama, 'aktif' => $aktif]);
-    if ($stok > 0) {
-        app(StokService::class)->catat($b, JenisMutasi::Masuk, $stok, now());
-    }
-    $kolom = match ($kelamin) {
-        JenisKelamin::L => ['jumlah' => 0, 'jumlah_laki' => $jumlah],
-        JenisKelamin::P => ['jumlah' => 0, 'jumlah_perempuan' => $jumlah],
-        default => ['jumlah' => $jumlah],
-    };
-    PaketItem::create(['jenis' => 'bahan', 'bahan_id' => $b->id, 'tahap' => 'pengantaran', 'aktif' => true] + $kolom);
-
-    return $b;
 }
 
 it('penunggak hanya anggota aktif dengan tagihan tahun lalu atau sebelumnya yang belum lunas', function () {
@@ -124,50 +102,15 @@ it('penunggak tidak N+1', function () {
     expect($hitung())->toBe($sedikit);
 });
 
-it('bahanCukupJenazah mengambil bahan paling membatasi', function () {
-    bahanPaketUji('Kain', 10, 2);
-    bahanPaketUji('Sabun', 3, 1);
-
-    expect(app(DasborService::class)->bahanCukupJenazah())->toBe(['L' => 3, 'P' => 3]);
-});
-
-it('bahanCukupJenazah memakai jumlah per jenis kelamin dan mengabaikan bahan nonaktif', function () {
-    bahanPaketUji('Kain', 10, 5, JenisKelamin::P);
-    bahanPaketUji('Sabun', 4, 1);
-    bahanPaketUji('Lama', 0, 1, null, false);
-
-    expect(app(DasborService::class)->bahanCukupJenazah())->toBe(['L' => 4, 'P' => 2]);
-});
-
-it('paket kosong menghasilkan null dan stok nol menghasilkan 0 tanpa galat', function () {
-    expect(app(DasborService::class)->bahanCukupJenazah())->toBe(['L' => null, 'P' => null]);
-
-    bahanPaketUji('Kapas', 0, 2);
-    expect(app(DasborService::class)->bahanCukupJenazah())->toBe(['L' => 0, 'P' => 0]);
-});
-
-it('peringatan restock saat N di bawah batas dan tidak saat sama dengan batas', function () {
-    Pengaturan::updateOrCreate(['kunci' => 'batas_restock_jenazah'], ['nilai' => 2]);
-    $b = bahanPaketUji('Kain', 1, 1);
-    $svc = app(DasborService::class);
-    expect($svc->bahan()['perluRestock'])->toBe(['L' => true, 'P' => true]);
-
-    app(StokService::class)->catat($b, JenisMutasi::Masuk, 1, now());   // N = 2 = batas
-    expect($svc->bahan()['perluRestock'])->toBe(['L' => false, 'P' => false]);
-});
-
-it('tidak ada peringatan restock bila paket belum diisi', function () {
-    expect(app(DasborService::class)->bahan()['perluRestock'])->toBe(['L' => false, 'P' => false]);
-});
-
 it('ambulans menampilkan dipakai beserta nomor kasus saat ada pemakaian aktif', function () {
     $amb = Aset::create(['nama' => 'Ambulans', 'jumlah' => 1, 'lacak_kondisi' => false]);
     $svc = app(DasborService::class);
     expect($svc->ambulans()['status'])->toBe('tersedia');
 
     $k = Kasus::create(kasusDasarFase3());
-    PemakaianAset::create(['aset_id' => $amb->id, 'jumlah' => 1, 'pemakai' => 'PB', 'keperluan' => 'Jenazah',
-        'tanggal_mulai' => now()->toDateString(), 'kasus_id' => $k->id]);
+    $p = PemakaianAset::create(['aset_id' => $amb->id, 'jumlah' => 1, 'pemakai' => 'PB', 'keperluan' => 'Jenazah',
+        'tanggal_mulai' => now()->toDateString()]);
+    $k->items()->create(['aset_id' => $amb->id, 'sumber' => 'gudang', 'jumlah' => 1, 'pemakaian_aset_id' => $p->id]);
     PemakaianAset::create(['aset_id' => $amb->id, 'jumlah' => 1, 'pemakai' => 'X', 'keperluan' => 'Nanti',
         'tanggal_mulai' => now()->addDays(3)->toDateString()]);
 
@@ -181,7 +124,7 @@ it('ambulans menampilkan dipakai beserta nomor kasus saat ada pemakaian aktif', 
 it('asetPerbaikan merangkum rusak, dipinjam, dan perbaikan', function () {
     $a = Aset::create(['nama' => 'Tenda', 'jumlah' => 5, 'jumlah_rusak' => 2]);
     PemakaianAset::create(['aset_id' => $a->id, 'jumlah' => 1, 'pemakai' => 'W', 'keperluan' => 'K', 'tanggal_mulai' => now()->toDateString()]);
-    foreach (['direncanakan', 'dikerjakan', 'selesai'] as $s) {
+    foreach (['sedang_diperbaiki', 'sedang_diperbaiki', 'selesai'] as $s) {
         $a->perbaikan()->create(['tanggal' => now()->toDateString(), 'uraian' => $s, 'status' => $s]);
     }
 

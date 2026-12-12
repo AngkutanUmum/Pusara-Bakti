@@ -15,7 +15,6 @@ use App\Models\Bahan;
 use App\Models\KasTransaksi;
 use App\Models\Kasus;
 use App\Models\KasusItem;
-use App\Models\PaketItem;
 use App\Models\Persetujuan;
 use App\Models\Tagihan;
 use App\Models\User;
@@ -61,27 +60,24 @@ function itemDetailAset(Kasus $k, int $jumlah, int $rencana, string $sumber = 'g
 {
     $a = Aset::create(['nama' => 'Keranda '.uniqid(), 'jumlah' => $jumlah]);
 
-    return KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $a->id, 'tahap' => 'pengantaran', 'sumber' => $sumber, 'jumlah_rencana' => $rencana]);
+    return KasusItem::create(['kasus_id' => $k->id, 'aset_id' => $a->id, 'sumber' => $sumber, 'jumlah' => $rencana]);
 }
 
-it('staff_bisa_menyiapkan_paket_dan_berangkat', function () {
+it('staff_bisa_menambah_barang_lalu_terkunci_setelah_pengiriman', function () {
     masukDetailSebagai(Peran::Staff);
     $a = Aset::create(['nama' => 'Keranda', 'jumlah' => 3]);
-    PaketItem::create(['jenis' => 'aset', 'aset_id' => $a->id, 'tahap' => 'pengantaran', 'jumlah' => 1, 'aktif' => true]);
     $k = kasusDetailUji();
 
-    rmItem($k)->assertTableActionVisible('siapkanPaket')->assertTableActionHidden('berangkat')
-        ->callTableAction('siapkanPaket');
-    expect($k->items()->count())->toBe(1);
+    rmItem($k)->assertTableActionVisible('tambah')
+        ->callTableAction('tambah', data: ['barang' => "aset:{$a->id}", 'jumlah' => 1, 'sumber' => 'gudang'])
+        ->assertHasNoTableActionErrors();
+    $item = $k->items()->sole();
+    expect($item->jumlah)->toBe(1);
 
-    rmItem($k)->assertTableActionHidden('siapkanPaket')->assertTableActionVisible('berangkat')
-        ->callTableAction('berangkat');
-    expect($k->items()->first()->jumlah_dibawa)->toBe(1);
-
-    $item = $k->items()->first();
-    rmItem($k)->assertTableActionHidden('berangkat')->assertTableActionHidden('ubah', $item)->assertTableActionHidden('hapus', $item);
+    app(KasusService::class)->ubahStatus($k, StatusKasus::Pengiriman);
+    expect($item->fresh()->pemakaian_aset_id)->not->toBeNull();
+    rmItem($k->fresh())->assertTableActionHidden('tambah')->assertTableActionHidden('ubah', $item)->assertTableActionHidden('hapus', $item);
 });
-
 it('kekurangan_aset_ditampilkan_dan_bisa_dialihkan_ke_pinjam_luar', function () {
     masukDetailSebagai(Peran::Staff);
     $k = kasusDetailUji();
@@ -95,8 +91,8 @@ it('kekurangan_aset_ditampilkan_dan_bisa_dialihkan_ke_pinjam_luar', function () 
     rmItem($k)->assertTableActionHidden('pinjamLuar', $i);
 
     $j = itemDetailAset($k, 1, 3);
-    rmItem($k)->callTableAction('ubah', $j, ['jumlah_rencana' => 1, 'sumber' => 'gudang']);
-    expect($j->fresh()->jumlah_rencana)->toBe(1);
+    rmItem($k)->callTableAction('ubah', $j, ['jumlah' => 1, 'sumber' => 'gudang']);
+    expect($j->fresh()->jumlah)->toBe(1);
 });
 
 it('tombol_bayar_uang_duka_hanya_untuk_admin', function () {
@@ -169,9 +165,7 @@ it('pimpinan_tidak_melihat_aksi_apa_pun', function () {
     masukDetailSebagai(Peran::Pimpinan);
 
     $r = rmItem($k);
-    foreach (['siapkanPaket', 'berangkat'] as $a) {
-        $r->assertTableActionHidden($a);
-    }
+    $r->assertTableActionHidden('tambah');
     foreach (['ubah', 'hapus', 'pinjamLuar'] as $a) {
         $r->assertTableActionHidden($a, $i);
     }
@@ -190,9 +184,10 @@ function kasusSiapTutupDetail(?Anggota $a = null): array
     $aset = Aset::create(['nama' => 'Keranda', 'jumlah' => 5]);
     $bahan = Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah', 'stok_minimum' => 10]);
     app(StokService::class)->catat($bahan, JenisMutasi::Masuk, 12, now(), 'awal');
-    $ia = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $aset->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 2]);
-    $ib = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'bahan', 'bahan_id' => $bahan->id, 'tahap' => 'memandikan', 'sumber' => 'gudang', 'jumlah_rencana' => 4]);
-    app(KasusService::class)->berangkat($k);
+    $ia = KasusItem::create(['kasus_id' => $k->id, 'aset_id' => $aset->id, 'sumber' => 'gudang', 'jumlah' => 2]);
+    $ib = KasusItem::create(['kasus_id' => $k->id, 'bahan_id' => $bahan->id, 'sumber' => 'gudang', 'jumlah' => 4]);
+    app(KasusService::class)->ubahStatus($k, StatusKasus::Dimakamkan);
+    $k->refresh();
 
     return [$k, $a, $ia->fresh(), $ib->fresh(), $bahan];
 }
@@ -218,14 +213,14 @@ it('tutup_berhasil_menampilkan_bahan_menipis', function () {
     [$k, $a, $ia, $ib, $bahan] = kasusSiapTutupDetail();
 
     $t = Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()]);
-    // default: baik = jumlah_dibawa, terpakai = jumlah_dibawa
-    $t->assertSet("data.aset.{$ia->id}.baik", 2)->assertSet("data.bahan.{$ib->id}.terpakai", 4)
+    // default: rusak/hilang 0 (semua kembali baik), terpakai = jumlah dibawa
+    $t->assertSet("data.aset.{$ia->id}.rusak", 0)->assertSet("data.bahan.{$ib->id}.terpakai", 4)
         ->call('tutup')
         ->assertSee('Bahan menipis')->assertSee('Sabun');
 
     expect($k->fresh()->status)->toBe(StatusKasus::Ditutup)
         ->and($a->fresh()->meninggal())->toBeTrue()
-        ->and($ia->fresh()->jumlah_baik)->toBe(2)
+        ->and($ia->fresh()->jumlahBaik())->toBe(2)
         ->and($ib->fresh()->jumlah_terpakai)->toBe(4);
 });
 
@@ -283,9 +278,9 @@ it('tutup_menampilkan_galat_item_dan_prasyarat_lain_sekaligus', function () {
     Anggota::factory()->tanggungan($a, 'anak')->create(['nama' => 'Anak']);
 
     Livewire::test(PenutupanKasus::class, ['record' => $k->getKey()])
-        ->set("data.aset.{$ia->id}.baik", 1)
+        ->set("data.aset.{$ia->id}.rusak", 3)
         ->call('tutup')
-        ->assertSee('harus sama dengan jumlah dibawa')
+        ->assertSee('tidak boleh melebihi jumlah dibawa')
         ->assertSee('Pilih penerus KK');
     expect($k->fresh()->status)->not->toBe(StatusKasus::Ditutup)
         ->and($ib->fresh()->jumlah_terpakai)->toBe(4);

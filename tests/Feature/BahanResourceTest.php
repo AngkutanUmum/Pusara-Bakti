@@ -8,6 +8,7 @@ use App\Filament\Resources\MutasiStokResource\Pages\ListMutasiStok;
 use App\Models\Bahan;
 use App\Models\KasTransaksi;
 use App\Models\MutasiStok;
+use App\Models\Persetujuan;
 use App\Models\User;
 use App\Services\StokService;
 use Database\Seeders\KasKategoriSeeder;
@@ -44,17 +45,20 @@ it('admin_hapus_mutasi_lewat_service', function () {
     expect(MutasiStok::count())->toBe(0);
 });
 
-it('staff_bisa_masuk_dengan_kas_dan_keluar', function () {
+it('staff_bisa_masuk_tanpa_kas_keluar_dan_ajukan_pembelian', function () {
     masukStokSebagai(Peran::Staff);
     $b = Bahan::create(['nama' => 'Masker', 'stok_minimum' => 2]);
-    persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 40000, $b);
 
     Livewire::test(ListBahan::class)
-        ->callTableAction('masuk', $b, ['bukti' => buktiUji(), 'jumlah' => 10, 'tanggal' => '2026-12-01', 'harga_total' => 40000, 'catat_kas' => true, 'akun' => 'bsi'])
+        ->callTableAction('masuk', $b, ['jumlah' => 10, 'tanggal' => '2026-12-01', 'keterangan' => 'sumbangan'])
         ->assertHasNoTableActionErrors()
-        ->callTableAction('keluar', $b, ['jumlah' => 4, 'tanggal' => '2026-12-02']);
+        ->callTableAction('keluar', $b, ['jumlah' => 4, 'tanggal' => '2026-12-02'])
+        ->callTableAction('ajukanPembelian', $b, ['jumlah_barang' => 20, 'jumlah' => '40.000', 'uraian' => 'Beli masker'])
+        ->assertHasNoTableActionErrors();
 
-    expect($b->stok())->toBe(6)->and(KasTransaksi::sole()->keluar)->toBe(40000);
+    $p = Persetujuan::sole();
+    expect($b->stok())->toBe(6)->and(KasTransaksi::count())->toBe(0)
+        ->and([$p->jenis, $p->jumlah, $p->jumlah_barang, $p->subjek->is($b)])->toBe([JenisPersetujuan::Pengadaan, 40000, 20, true]);
 });
 
 it('keluar_melebihi_stok_menampilkan_notifikasi_bukan_error', function () {

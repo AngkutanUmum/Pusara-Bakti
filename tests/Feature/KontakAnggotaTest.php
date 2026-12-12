@@ -5,7 +5,6 @@ use App\Filament\Pages\Auth\EditProfil;
 use App\Filament\Resources\AnggotaResource\Pages\CreateAnggota;
 use App\Models\Anggota;
 use App\Models\KartuKeluarga;
-use App\Models\Pengaturan;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Livewire\Livewire;
@@ -36,10 +35,6 @@ it('dua_anggota_tanpa_nomor_diperbolehkan', function () {
     buatAnggotaKontak(['no_wa' => '']);
 
     expect(Anggota::whereNull('no_wa')->count())->toBe(2);
-});
-
-it('batas_restock_jenazah_terseed_dua', function () {
-    expect(Pengaturan::nilai('batas_restock_jenazah'))->toBe(2);
 });
 
 it('form_anggota_menolak_nomor_ganda_dan_menormalkan', function () {

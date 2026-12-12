@@ -25,12 +25,12 @@ class PemakaianAsetPolicy
     // Pemakaian milik kasus dikelola dari halaman kasus (berangkat/penutupan), bukan di sini.
     public function update(User $user, PemakaianAset $model): bool
     {
-        return $user->bisaUbah() && $model->kasus_id === null;
+        return $user->bisaUbah() && ! $model->milikKasus();
     }
 
     public function delete(User $user, PemakaianAset $model): bool
     {
-        return $user->bisaHapus() && $model->kasus_id === null;
+        return $user->bisaHapus() && ! $model->milikKasus();
     }
 
     public function deleteAny(User $user): bool

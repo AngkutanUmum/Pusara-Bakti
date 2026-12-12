@@ -25,7 +25,6 @@ use App\Models\Anggota;
 use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\Kasus;
-use App\Models\PaketItem;
 use App\Models\PemakaianAset;
 use App\Models\Perbaikan;
 use App\Models\PermintaanPerubahan;
@@ -182,16 +181,14 @@ function isiDasbor(int $putaran, int $n = 2): void
         $kode = "{$putaran}-{$i}";
         $kasus = Kasus::create(kasusDasarFase3(['nomor' => "KS-Q{$kode}", 'tanggal_lapor' => now()->toDateString(), 'uang_duka_nominal' => 1000000]));
         $kasus->statusLog()->create(['status' => 'dilaporkan', 'waktu' => now()->subDays(5)]);
-        PemakaianAset::create(['aset_id' => $ambulans->id, 'jumlah' => 1, 'pemakai' => 'P', 'keperluan' => 'Jenazah', 'tanggal_mulai' => now()->subDay()->toDateString(), 'kasus_id' => $kasus->id]);
+        $pakai = PemakaianAset::create(['aset_id' => $ambulans->id, 'jumlah' => 1, 'pemakai' => 'P', 'keperluan' => 'Jenazah', 'tanggal_mulai' => now()->subDay()->toDateString()]);
+        $kasus->items()->create(['aset_id' => $ambulans->id, 'sumber' => 'gudang', 'jumlah' => 1, 'pemakaian_aset_id' => $pakai->id]);
 
         $tenda = Aset::create(['nama' => "Tenda {$kode}", 'jumlah' => 5, 'jumlah_rusak' => 2]);
-        Perbaikan::create(['aset_id' => $tenda->id, 'tanggal' => now()->toDateString(), 'uraian' => 'Ganti rangka', 'jumlah_unit' => 1, 'biaya' => 1, 'status' => StatusPerbaikan::Dikerjakan]);
+        Perbaikan::create(['aset_id' => $tenda->id, 'tanggal' => now()->toDateString(), 'uraian' => 'Ganti rangka', 'jumlah_unit' => 1, 'status' => StatusPerbaikan::SedangDiperbaiki]);
         PemakaianAset::create(['aset_id' => $tenda->id, 'jumlah' => 1, 'pemakai' => 'Q', 'keperluan' => 'Acara', 'tanggal_mulai' => now()->toDateString()]);
 
-        $bahan = Bahan::create(['nama' => "Sabun {$kode}", 'satuan' => 'buah', 'stok_minimum' => 10]);
-        if ($putaran === 1 && $i === 0) { // paket adalah konfigurasi kecil dan tetap, bukan data yang bertambah; dibaca DasborService::bahanCukupJenazah (stok() per item).
-            PaketItem::create(['jenis' => 'bahan', 'bahan_id' => $bahan->id, 'tahap' => 'pengantaran', 'jumlah' => 1, 'aktif' => true]);
-        }
+        Bahan::create(['nama' => "Sabun {$kode}", 'satuan' => 'buah', 'stok_minimum' => 10]);
 
         $anggota = Anggota::factory()->create();
         Tagihan::factory()->create(['anggota_id' => $anggota->id, 'tahun' => now()->year - 1]);

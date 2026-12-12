@@ -10,7 +10,6 @@ use App\Enums\StatusPerbaikan;
 use App\Enums\StatusPersetujuan;
 use App\Exceptions\PersetujuanDiperlukanException;
 use App\Filament\Concerns\TawarkanPersetujuan;
-use App\Filament\Resources\BahanResource\Pages\ListBahan;
 use App\Filament\Resources\KasTransaksiResource;
 use App\Filament\Resources\KasTransaksiResource\Pages\CreateKasTransaksi;
 use App\Filament\Resources\KasTransaksiResource\Pages\EditKasTransaksi;
@@ -77,7 +76,7 @@ function pnpPerbaikan(): Perbaikan
     $a = Aset::firstOrCreate(['nama' => 'Tenda'], ['jumlah' => 5, 'jumlah_rusak' => 2]);
 
     return Perbaikan::create(['aset_id' => $a->id, 'tanggal' => '2026-12-01', 'uraian' => 'Ganti rangka',
-        'jumlah_unit' => 1, 'biaya' => 150000, 'status' => StatusPerbaikan::Dikerjakan]);
+        'jumlah_unit' => 1, 'status' => StatusPerbaikan::SedangDiperbaiki]);
 }
 
 function pnpKasManual(int $keluar = 200000, string $kategori = 'Lainnya', array $o = []): KasTransaksi
@@ -211,61 +210,7 @@ it('persetujuan kedua kali gagal', function () {
 
 // ---------- Stok ----------
 
-it('pembelian stok dengan catat kas gagal tanpa persetujuan dan stok serta kas tidak berubah', function () {
-    $b = Bahan::create(['nama' => 'Kain kafan', 'satuan' => 'meter']);
-
-    $e = pnpGagal(fn () => app(StokService::class)->catat($b, JenisMutasi::Masuk, 10, pnpTgl(), null, 750000, AkunKas::Bsi, true));
-
-    expect($e->jenis)->toBe(JenisPersetujuan::Pengadaan)->and($e->jumlah)->toBe(750000)->and($e->subjek?->is($b))->toBeTrue()
-        ->and(KasTransaksi::count())->toBe(0)->and(MutasiStok::count())->toBe(0)->and($b->fresh()->stok())->toBe(0);
-});
-
-it('pembelian stok berhasil dengan persetujuan; tanpa catat kas tidak butuh persetujuan', function () {
-    $b = Bahan::create(['nama' => 'Kain kafan', 'satuan' => 'meter']);
-    $p = persetujuanDisetujuiUji(JenisPersetujuan::Pengadaan, 750000, $b);
-
-    $m = app(StokService::class)->catat($b, JenisMutasi::Masuk, 10, pnpTgl(), null, 750000, AkunKas::Bsi, true, null, $p->id);
-    expect($m->kas_transaksi_id)->not->toBeNull()->and($p->fresh()->status)->toBe(StatusPersetujuan::Terpakai);
-
-    app(StokService::class)->catat($b, JenisMutasi::Masuk, 5, pnpTgl(), null, 100000);
-    expect($b->fresh()->stok())->toBe(15)->and(KasTransaksi::count())->toBe(1);
-});
-
-it('pengadaan di bawah atau sama dengan batas_nominal tidak butuh persetujuan', function () {
-    PengaturanPersetujuan::where('jenis', 'pengadaan')->update(['wajib' => true, 'batas_nominal' => 500000]);
-    $b = Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah']);
-    $stok = app(StokService::class);
-
-    $stok->catat($b, JenisMutasi::Masuk, 1, pnpTgl(), null, 500000, AkunKas::Tunai, true);
-    expect(KasTransaksi::count())->toBe(1);
-
-    pnpGagal(fn () => $stok->catat($b, JenisMutasi::Masuk, 1, pnpTgl(), null, 500001, AkunKas::Tunai, true));
-    expect(KasTransaksi::count())->toBe(1);
-});
-
 // ---------- Perbaikan ----------
-
-it('perbaikan selesai dengan catat kas gagal tanpa persetujuan dan tidak ada yang berubah', function () {
-    $p = pnpPerbaikan();
-
-    $e = pnpGagal(fn () => app(PerbaikanService::class)->ubahStatus($p, StatusPerbaikan::Selesai, AkunKas::Bsi, true));
-
-    expect($e->jenis)->toBe(JenisPersetujuan::Perbaikan)->and($e->jumlah)->toBe(150000)->and($e->subjek?->is($p))->toBeTrue()
-        ->and(KasTransaksi::count())->toBe(0)
-        ->and($p->fresh()->status)->toBe(StatusPerbaikan::Dikerjakan)
-        ->and($p->aset->fresh()->jumlah_rusak)->toBe(2);
-});
-
-it('perbaikan selesai berhasil dengan persetujuan; tanpa catat kas tidak butuh persetujuan', function () {
-    $p = pnpPerbaikan();
-    $ok = persetujuanDisetujuiUji(JenisPersetujuan::Perbaikan, 150000, $p);
-    $p = app(PerbaikanService::class)->ubahStatus($p, StatusPerbaikan::Selesai, AkunKas::Bsi, true, $ok->id);
-    expect($p->kas_transaksi_id)->not->toBeNull()->and($ok->fresh()->status)->toBe(StatusPersetujuan::Terpakai);
-
-    $q = pnpPerbaikan();
-    app(PerbaikanService::class)->ubahStatus($q, StatusPerbaikan::Selesai);
-    expect($q->fresh()->status)->toBe(StatusPerbaikan::Selesai)->and(KasTransaksi::count())->toBe(1);
-});
 
 // ---------- Setoran Yayasan & jalur lain ----------
 
@@ -391,8 +336,8 @@ it('koreksi dan hapus menjaga aturan baris turunan dan peran', function () {
     expect(fn () => $kas->koreksi($milikKasus, ['keluar' => 1], $admin))->toThrow(LogicException::class);
 
     $b = Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah']);
-    nonaktifkanPersetujuanUji(JenisPersetujuan::Pengadaan);
-    $m = app(StokService::class)->catat($b, JenisMutasi::Masuk, 1, pnpTgl(), null, 1000, AkunKas::Tunai, true);
+    belanjaUji(JenisPersetujuan::Pengadaan, $b, 1000, 1);
+    $m = MutasiStok::latest('id')->first();
     expect(fn () => $kas->hapus($m->kasTransaksi, $admin))->toThrow(LogicException::class);
     expect($m->kasTransaksi->fresh()->trashed())->toBeFalse();
 
@@ -402,13 +347,12 @@ it('koreksi dan hapus menjaga aturan baris turunan dan peran', function () {
 
 // ---------- Hal selain uang tidak tertahan ----------
 
-it('status kasus, paket, dan tutup tetap jalan tanpa persetujuan', function () {
+it('status kasus dan tutup tetap jalan tanpa persetujuan', function () {
     pnpPengguna();
     $k = pnpKasus();
     $svc = app(KasusService::class);
 
     $svc->ubahStatus($k, StatusKasus::Pengurusan);
-    $svc->siapkanPaket($k);
     $svc->ubahStatus($k, StatusKasus::Dimakamkan);
     $svc->tutup($k->fresh(), 'Tanpa tunggakan');
 
@@ -558,22 +502,6 @@ it('hapus kas dari tabel dan halaman ubah lewat hapus dan butuh persetujuan', fu
     expect(KasTransaksi::withTrashed()->find($u->id)->trashed())->toBeTrue();
 });
 
-it('tombol masuk stok dan selesaikan perbaikan tanpa persetujuan menawarkan pengajuan', function () {
-    pnpPengguna(Peran::Staff);
-    $b = Bahan::create(['nama' => 'Kain kafan', 'satuan' => 'meter']);
-
-    Livewire::test(ListBahan::class)->callTableAction('masuk', $b, ['bukti' => buktiUji(), 'jumlah' => 5, 'tanggal' => '2026-12-02', 'harga_total' => 400000, 'catat_kas' => true, 'akun' => 'bsi']);
-    expect(MutasiStok::count())->toBe(0);
-    expect(collect(pnpNotifikasiTerakhir()['actions'] ?? [])->firstWhere('name', 'ajukan')['eventData'])
-        ->toMatchArray(['jenis' => 'pengadaan', 'jumlah' => 400000, 'subjekType' => Bahan::class, 'subjekId' => $b->id]);
-
-    $p = pnpPerbaikan();
-    Livewire::test(ListPerbaikan::class)->callTableAction('selesaikan', $p, ['bukti' => buktiUji(), 'catat_kas' => true, 'akun' => 'bsi']);
-    expect($p->fresh()->status)->toBe(StatusPerbaikan::Dikerjakan);
-    expect(collect(pnpNotifikasiTerakhir()['actions'] ?? [])->firstWhere('name', 'ajukan')['eventData'])
-        ->toMatchArray(['jenis' => 'perbaikan', 'jumlah' => 150000, 'subjekType' => Perbaikan::class, 'subjekId' => $p->id]);
-});
-
 it('pendengar Ajukan persetujuan terpasang di halaman panel', function () {
     pnpPengguna();
 
@@ -628,10 +556,10 @@ it('koreksi memindah baris ke kategori berpersetujuan ditolak', function () {
 });
 
 it('hapus mutasi berkas gagal tanpa persetujuan dan berhasil dengan persetujuan', function () {
-    nonaktifkanPersetujuanUji(JenisPersetujuan::Pengadaan);
     $b = Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah']);
     $stok = app(StokService::class);
-    $m = $stok->catat($b, JenisMutasi::Masuk, 3, pnpTgl(), null, 90000, AkunKas::Tunai, true);
+    belanjaUji(JenisPersetujuan::Pengadaan, $b, 90000, 3);
+    $m = MutasiStok::latest('id')->first();
     $saldo = pnpSaldo();
 
     $e = pnpGagal(fn () => $stok->hapus($m));
@@ -650,9 +578,9 @@ it('hapus mutasi berkas gagal tanpa persetujuan dan berhasil dengan persetujuan'
 });
 
 it('hapus perbaikan berkas gagal tanpa persetujuan dan berhasil dengan persetujuan', function () {
-    nonaktifkanPersetujuanUji(JenisPersetujuan::Perbaikan);
     $svc = app(PerbaikanService::class);
-    $p = $svc->ubahStatus(pnpPerbaikan(), StatusPerbaikan::Selesai, AkunKas::Bsi, true);
+    belanjaUji(JenisPersetujuan::Perbaikan, Aset::firstOrCreate(['nama' => 'Tenda'], ['jumlah' => 5, 'jumlah_rusak' => 2]), 150000, 1);
+    $p = Perbaikan::latest('id')->first();
     $saldo = pnpSaldo();
 
     $e = pnpGagal(fn () => $svc->hapus($p));
@@ -671,8 +599,8 @@ it('hapus perbaikan berkas gagal tanpa persetujuan dan berhasil dengan persetuju
 
 it('tombol hapus perbaikan dan mutasi tanpa persetujuan menawarkan pengajuan', function () {
     pnpPengguna();
-    nonaktifkanPersetujuanUji(JenisPersetujuan::Perbaikan, JenisPersetujuan::Pengadaan);
-    $p = app(PerbaikanService::class)->ubahStatus(pnpPerbaikan(), StatusPerbaikan::Selesai, AkunKas::Bsi, true);
+    belanjaUji(JenisPersetujuan::Perbaikan, Aset::firstOrCreate(['nama' => 'Tenda'], ['jumlah' => 5, 'jumlah_rusak' => 2]), 150000, 1);
+    $p = Perbaikan::latest('id')->first();
 
     Livewire::test(ListPerbaikan::class)->callTableAction('delete', $p);
     Livewire::test(EditPerbaikan::class, ['record' => $p->id])->callAction('delete');
@@ -681,7 +609,8 @@ it('tombol hapus perbaikan dan mutasi tanpa persetujuan menawarkan pengajuan', f
         ->toMatchArray(['jenis' => 'koreksi_kas', 'jumlah' => 150000, 'subjekType' => KasTransaksi::class, 'subjekId' => $p->kas_transaksi_id]);
 
     $b = Bahan::create(['nama' => 'Sabun', 'satuan' => 'buah']);
-    $m = app(StokService::class)->catat($b, JenisMutasi::Masuk, 1, pnpTgl(), null, 5000, AkunKas::Tunai, true);
+    belanjaUji(JenisPersetujuan::Pengadaan, $b, 5000, 1);
+    $m = MutasiStok::latest('id')->first();
     Livewire::test(ListMutasiStok::class)->callTableAction('delete', $m);
     expect(MutasiStok::count())->toBe(1);
     expect(collect(pnpNotifikasiTerakhir()['actions'] ?? [])->firstWhere('name', 'ajukan')['eventData'])

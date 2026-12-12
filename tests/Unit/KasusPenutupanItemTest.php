@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\JenisMutasi;
-use App\Enums\StatusPerbaikan;
+use App\Enums\StatusKasus;
 use App\Models\Aset;
 use App\Models\Bahan;
 use App\Models\Kasus;
@@ -16,8 +16,8 @@ function itemBerangkatUji(array $aset = [], int $dibawa = 2, string $sumber = 'g
 {
     $a = Aset::create($aset + ['nama' => 'Keranda', 'jumlah' => 5]);
     $k = Kasus::create(kasusDasarFase3());
-    $i = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $a->id, 'tahap' => 'pengantaran', 'sumber' => $sumber, 'jumlah_rencana' => $dibawa]);
-    app(KasusService::class)->berangkat($k);
+    $i = KasusItem::create(['kasus_id' => $k->id, 'aset_id' => $a->id, 'sumber' => $sumber, 'jumlah' => $dibawa]);
+    app(KasusService::class)->ubahStatus($k, StatusKasus::Pengiriman);
 
     return [$k, $a, $i->fresh()];
 }
@@ -29,41 +29,36 @@ function itemBahanBerangkatUji(int $stok, int $dibawa): array
         app(StokService::class)->catat($b, JenisMutasi::Masuk, $stok, now(), 'awal');
     }
     $k = Kasus::create(kasusDasarFase3());
-    $i = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'bahan', 'bahan_id' => $b->id, 'tahap' => 'memandikan', 'sumber' => 'gudang', 'jumlah_rencana' => $dibawa]);
-    app(KasusService::class)->berangkat($k);
+    $i = KasusItem::create(['kasus_id' => $k->id, 'bahan_id' => $b->id, 'sumber' => 'gudang', 'jumlah' => $dibawa]);
+    app(KasusService::class)->ubahStatus($k, StatusKasus::Pengiriman);
 
     return [$k, $b, $i->fresh()];
 }
 
 it('semua_kembali_baik_menutup_pemakaian_dengan_tanggal_kembali', function () {
     [, $a, $i] = itemBerangkatUji();
-    app(KasusService::class)->catatPengembalianAset($i, 2, 0, 0);
+    app(KasusService::class)->catatPengembalianAset($i, 0, 0);
 
-    expect($i->fresh()->jumlah_baik)->toBe(2)->and($i->fresh()->jumlah_rusak)->toBe(0)->and($i->fresh()->jumlah_hilang)->toBe(0)
+    expect($i->fresh()->jumlahBaik())->toBe(2)->and($i->fresh()->jumlah_rusak)->toBe(0)->and($i->fresh()->jumlah_hilang)->toBe(0)
         ->and($i->pemakaianAset->fresh()->tanggal_kembali->toDateString())->toBe(today()->toDateString())
         ->and($a->fresh()->jumlah)->toBe(5);
 });
 
-it('jumlah_tidak_sama_dengan_dibawa_ditolak', function () {
+it('rusak_dan_hilang_melebihi_dibawa_ditolak', function () {
     [, , $i] = itemBerangkatUji();
-    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 1, 0, 0))->toThrow(ValidationException::class);
-    expect($i->fresh()->jumlah_baik)->toBeNull()->and($i->pemakaianAset->fresh()->tanggal_kembali)->toBeNull();
+    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 2, 1))->toThrow(ValidationException::class);
+    expect($i->fresh()->jumlahBaik())->toBeNull()->and($i->pemakaianAset->fresh()->tanggal_kembali)->toBeNull();
 });
-
-it('rusak_menambah_jumlah_rusak_dan_membuat_perbaikan_direncanakan', function () {
+it('rusak_menambah_jumlah_rusak_tanpa_membuat_perbaikan', function () {
     [$k, $a, $i] = itemBerangkatUji();
-    app(KasusService::class)->catatPengembalianAset($i, 1, 1, 0);
+    app(KasusService::class)->catatPengembalianAset($i, 1, 0);
 
-    $p = Perbaikan::first();
-    expect($a->fresh()->jumlah_rusak)->toBe(1)
-        ->and($p->aset_id)->toBe($a->id)->and($p->uraian)->toBe("Rusak saat kasus {$k->nomor}")
-        ->and($p->jumlah_unit)->toBe(1)->and($p->status)->toBe(StatusPerbaikan::Direncanakan)
-        ->and($p->tanggal->toDateString())->toBe(today()->toDateString());
+    // Perbaikan diajukan terpisah (persetujuan perbaikan atau catat manual).
+    expect($a->fresh()->jumlah_rusak)->toBe(1)->and($i->fresh()->jumlahBaik())->toBe(1)->and(Perbaikan::count())->toBe(0);
 });
-
 it('hilang_mengurangi_jumlah_aset', function () {
     [, $a, $i] = itemBerangkatUji();
-    app(KasusService::class)->catatPengembalianAset($i, 1, 0, 1);
+    app(KasusService::class)->catatPengembalianAset($i, 0, 1);
 
     expect($a->fresh()->jumlah)->toBe(4)->and($i->fresh()->jumlah_hilang)->toBe(1)
         ->and(Perbaikan::count())->toBe(0);
@@ -71,41 +66,41 @@ it('hilang_mengurangi_jumlah_aset', function () {
 
 it('pinjam_luar_hanya_menerima_baik_dan_tidak_mengubah_aset', function () {
     [, $a, $i] = itemBerangkatUji([], 2, 'pinjam_luar');
-    // pinjam_luar tidak membuat pemakaian; jumlah_dibawa tetap diisi saat berangkat.
-    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 1, 1, 0))->toThrow(ValidationException::class);
-    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 1, 0, 1))->toThrow(ValidationException::class);
+    // pinjam_luar tidak membuat pemakaian dan tidak menyentuh aset.
+    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 1, 0))->toThrow(ValidationException::class);
+    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 0, 1))->toThrow(ValidationException::class);
 
-    app(KasusService::class)->catatPengembalianAset($i, 2, 0, 0);
-    expect($i->fresh()->jumlah_baik)->toBe(2)->and($a->fresh()->jumlah)->toBe(5)->and($a->fresh()->jumlah_rusak)->toBe(0)
+    app(KasusService::class)->catatPengembalianAset($i, 0, 0);
+    expect($i->fresh()->jumlahBaik())->toBe(2)->and($a->fresh()->jumlah)->toBe(5)->and($a->fresh()->jumlah_rusak)->toBe(0)
         ->and(Perbaikan::count())->toBe(0);
 });
 
 it('aset_tanpa_lacak_kondisi_menolak_rusak', function () {
     [, $a, $i] = itemBerangkatUji(['nama' => 'Ambulans', 'jumlah' => 2, 'lacak_kondisi' => false], 1);
-    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 0, 1, 0))->toThrow(ValidationException::class);
-    expect(Perbaikan::count())->toBe(0)->and($i->fresh()->jumlah_baik)->toBeNull();
+    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 1, 0))->toThrow(ValidationException::class);
+    expect(Perbaikan::count())->toBe(0)->and($i->fresh()->jumlahBaik())->toBeNull();
 });
 
 it('pengembalian_dua_kali_ditolak', function () {
     [, $a, $i] = itemBerangkatUji();
-    app(KasusService::class)->catatPengembalianAset($i, 1, 0, 1);
-    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 1, 0, 1))->toThrow(LogicException::class);
+    app(KasusService::class)->catatPengembalianAset($i, 0, 1);
+    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 0, 1))->toThrow(LogicException::class);
     expect($a->fresh()->jumlah)->toBe(4);
 });
 
 it('pengembalian_ditolak_sebelum_berangkat_dan_untuk_item_bahan', function () {
     $a = Aset::create(['nama' => 'Keranda', 'jumlah' => 5]);
     $k = Kasus::create(kasusDasarFase3());
-    $i = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $a->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 1]);
-    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 0, 0, 0))->toThrow(LogicException::class);
+    $i = KasusItem::create(['kasus_id' => $k->id, 'aset_id' => $a->id, 'sumber' => 'gudang', 'jumlah' => 1]);
+    expect(fn () => app(KasusService::class)->catatPengembalianAset($i, 0, 0))->toThrow(LogicException::class);
 
     [, , $ib] = itemBahanBerangkatUji(5, 2);
-    expect(fn () => app(KasusService::class)->catatPengembalianAset($ib, 2, 0, 0))->toThrow(LogicException::class);
+    expect(fn () => app(KasusService::class)->catatPengembalianAset($ib, 0, 0))->toThrow(LogicException::class);
 });
 
 it('hilang_menjepit_jumlah_rusak_ke_jumlah_aset', function () {
     [, $a, $i] = itemBerangkatUji(['jumlah' => 2, 'jumlah_rusak' => 1], 1);
-    app(KasusService::class)->catatPengembalianAset($i, 0, 0, 1);
+    app(KasusService::class)->catatPengembalianAset($i, 0, 1);
 
     expect($a->fresh()->jumlah)->toBe(1)->and($a->fresh()->jumlah_rusak)->toBe(1);
 });
@@ -162,7 +157,7 @@ it('terpakai_dua_kali_ditolak', function () {
 
 it('hilang_dan_rusak_menandai_audit_aset_dengan_nomor_kasus', function () {
     [$k, $a, $i] = itemBerangkatUji();
-    app(KasusService::class)->catatPengembalianAset($i, 0, 1, 1);
+    app(KasusService::class)->catatPengembalianAset($i, 1, 1);
 
     $tags = $a->audits()->latest('id')->first()->tags;
     expect($tags)->toContain($k->nomor);
@@ -172,19 +167,7 @@ it('pemakaian_yang_sudah_dikembalikan_manual_tidak_memblokir_pengembalian', func
     [, $a, $i] = itemBerangkatUji();
     $i->pemakaianAset->update(['tanggal_kembali' => today()->toDateString()]);
 
-    app(KasusService::class)->catatPengembalianAset($i, 1, 0, 1);
+    app(KasusService::class)->catatPengembalianAset($i, 0, 1);
 
     expect($i->fresh()->jumlah_hilang)->toBe(1)->and($a->fresh()->jumlah)->toBe(4);
-});
-
-it('item_dibawa_nol_dilewati_tanpa_menyentuh_aset', function () {
-    $a = Aset::create(['nama' => 'Keranda', 'jumlah' => 5]);
-    $k = Kasus::create(kasusDasarFase3());
-    $nol = KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $a->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 0]);
-    KasusItem::create(['kasus_id' => $k->id, 'jenis' => 'aset', 'aset_id' => $a->id, 'tahap' => 'pengantaran', 'sumber' => 'gudang', 'jumlah_rencana' => 1]);
-    app(KasusService::class)->berangkat($k);
-
-    app(KasusService::class)->catatPengembalianAset($nol->fresh(), 0, 0, 0);
-
-    expect($nol->fresh()->jumlah_baik)->toBe(0)->and($a->fresh()->jumlah)->toBe(5)->and(Perbaikan::count())->toBe(0);
 });

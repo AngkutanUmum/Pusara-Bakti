@@ -2,66 +2,48 @@
 
 namespace App\Services;
 
-use App\Enums\AkunKas;
 use App\Enums\JenisMutasi;
 use App\Models\Bahan;
 use App\Models\MutasiStok;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 
 class StokService
 {
     public function __construct(private KasService $kas) {}
 
+    /**
+     * Mutasi stok tanpa uang (sumbangan, koreksi, pemakaian kasus). Pembelian berbiaya lewat persetujuan pengadaan
+     * (PengadaanService::catatBelanja), yang mengisi kas_transaksi_id.
+     */
     public function catat(
         Bahan $bahan,
         JenisMutasi $jenis,
         int $jumlah,
         CarbonInterface $tanggal,
         ?string $keterangan = null,
-        ?int $hargaTotal = null,
-        ?AkunKas $akun = null,
-        bool $catatKas = false,
         ?int $kasusId = null,
-        ?int $persetujuanId = null,
-        ?string $bukti = null,
+        ?int $kasTransaksiId = null,
     ): MutasiStok {
         if ($jumlah < 1) {
             throw ValidationException::withMessages(['jumlah' => 'Jumlah minimal 1.']);
         }
-        if ($catatKas) {
-            if ($jenis !== JenisMutasi::Masuk) {
-                throw new InvalidArgumentException('Hanya pembelian (masuk) yang bisa dicatat ke kas.');
-            }
-            if ($hargaTotal === null || $hargaTotal < 1) {
-                throw new InvalidArgumentException('Isi harga total untuk mencatat ke kas.');
-            }
-            if ($akun === null) {
-                throw new InvalidArgumentException('Pilih akun kas untuk mencatat pembelian.');
-            }
-        }
 
-        return DB::transaction(function () use ($bahan, $jenis, $jumlah, $tanggal, $keterangan, $hargaTotal, $akun, $catatKas, $kasusId, $persetujuanId, $bukti) {
+        return DB::transaction(function () use ($bahan, $jenis, $jumlah, $tanggal, $keterangan, $kasusId, $kasTransaksiId) {
             $b = Bahan::whereKey($bahan->id)->lockForUpdate()->firstOrFail();
 
             if ($jenis === JenisMutasi::Keluar && $jumlah > $b->stok()) {
                 throw ValidationException::withMessages(['jumlah' => "Stok {$b->nama} hanya {$b->stok()}."]);
             }
 
-            $kasKasId = $catatKas
-                ? $this->kas->catatKeluar($tanggal, 'Pengadaan', "Pembelian {$b->nama}", $hargaTotal, $akun, null, $persetujuanId, $b, $bukti)->id
-                : null;
-
             return MutasiStok::create([
                 'bahan_id' => $b->id,
                 'tanggal' => $tanggal->toDateString(),
                 'jenis' => $jenis,
                 'jumlah' => $jumlah,
-                'harga_total' => $hargaTotal,
                 'keterangan' => $keterangan,
-                'kas_transaksi_id' => $kasKasId,
+                'kas_transaksi_id' => $kasTransaksiId,
                 'kasus_id' => $kasusId,
             ]);
         });

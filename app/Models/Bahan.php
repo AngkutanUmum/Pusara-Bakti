@@ -57,13 +57,17 @@ class Bahan extends Model
             ->whereRaw("coalesce((select sum(case when m.jenis = 'masuk' then m.jumlah else -m.jumlah end) from mutasi_stok m where m.bahan_id = bahan.id and m.deleted_at is null), 0) <= bahan.stok_minimum");
     }
 
-    /** stok() dikurangi yang sedang dibawa kasus yang belum ditutup (kasus dan item terhapus tidak dihitung). */
+    /**
+     * stok() dikurangi yang sedang dibawa kasus yang sudah berangkat tetapi belum dinilai (stok baru berkurang saat
+     * penutupan sebanyak jumlah_terpakai). Kasus dan item terhapus tidak dihitung.
+     */
     public function stokTersedia(): int
     {
         $dibawa = (int) KasusItem::where('bahan_id', $this->id)
             ->where('sumber', SumberItem::Gudang->value)
-            ->whereHas('kasus', fn ($q) => $q->where('status', '!=', StatusKasus::Ditutup->value))
-            ->sum('jumlah_dibawa');
+            ->whereNull('jumlah_terpakai')
+            ->whereHas('kasus', fn ($q) => $q->whereIn('status', [StatusKasus::Pengiriman->value, StatusKasus::Dimakamkan->value]))
+            ->sum('jumlah');
 
         return $this->stok() - $dibawa;
     }

@@ -43,11 +43,11 @@ class PenutupanKasus extends Page
         abort_unless(auth()->user()?->bisaUbah(), 403);
 
         $this->data = ['aset' => [], 'bahan' => [], 'catatan' => null, 'penerus_id' => null];
-        foreach ($this->record->items()->where('jumlah_dibawa', '>', 0)->get() as $i) {
-            if ($i->jenis === 'aset' && $i->jumlah_baik === null) {
-                $this->data['aset'][$i->id] = ['baik' => $i->jumlah_dibawa, 'rusak' => 0, 'hilang' => 0];
-            } elseif ($i->jenis === 'bahan' && $i->jumlah_terpakai === null) {
-                $this->data['bahan'][$i->id] = ['terpakai' => $i->jumlah_dibawa];
+        foreach ($this->record->items()->get() as $i) {
+            if ($i->adalahAset() && ! $i->sudahDinilai()) {
+                $this->data['aset'][$i->id] = ['rusak' => 0, 'hilang' => 0];
+            } elseif (! $i->sudahDinilai()) {
+                $this->data['bahan'][$i->id] = ['terpakai' => $i->jumlah];
             }
         }
     }
@@ -65,7 +65,7 @@ class PenutupanKasus extends Page
     /** Item yang sudah berangkat, dengan nama (untuk tampilan). */
     public function itemDibawa()
     {
-        return $this->record->items()->with(['aset', 'bahan'])->where('jumlah_dibawa', '>', 0)->orderBy('id')->get();
+        return $this->record->items()->with(['aset', 'bahan'])->orderBy('id')->get();
     }
 
     public function tunggakan(): array
@@ -121,13 +121,13 @@ class PenutupanKasus extends Page
         $this->record->refresh();
         $tersimpan = 0;
 
-        foreach ($this->record->items()->where('jumlah_dibawa', '>', 0)->get() as $i) {
+        foreach ($svc->sudahBerangkat($this->record) ? $this->record->items()->get() : [] as $i) {
             try {
-                if ($i->jenis === 'aset' && $i->jumlah_baik === null && isset($this->data['aset'][$i->id])) {
+                if ($i->adalahAset() && ! $i->sudahDinilai() && isset($this->data['aset'][$i->id])) {
                     $d = $this->data['aset'][$i->id];
-                    $svc->catatPengembalianAset($i, (int) ($d['baik'] ?? 0), (int) ($d['rusak'] ?? 0), (int) ($d['hilang'] ?? 0));
+                    $svc->catatPengembalianAset($i, (int) ($d['rusak'] ?? 0), (int) ($d['hilang'] ?? 0));
                     $tersimpan++;
-                } elseif ($i->jenis === 'bahan' && $i->jumlah_terpakai === null && isset($this->data['bahan'][$i->id])) {
+                } elseif (! $i->adalahAset() && ! $i->sudahDinilai() && isset($this->data['bahan'][$i->id])) {
                     $svc->catatBahanTerpakai($i, (int) ($this->data['bahan'][$i->id]['terpakai'] ?? 0));
                     $tersimpan++;
                 }
