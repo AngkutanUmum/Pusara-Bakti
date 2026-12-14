@@ -16,7 +16,7 @@ class LaporanKeuangan extends Page
 
     protected static ?string $navigationIcon = 'heroicon-o-document-chart-bar';
 
-    protected static ?string $title = 'Laporan Keuangan';
+    protected static ?string $title = 'Laporan keuangan';
 
     protected static ?string $slug = 'laporan-keuangan';
 

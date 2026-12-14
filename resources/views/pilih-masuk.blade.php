@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Masuk — Pusara Bakti</title>
     <link rel="icon" href="{{ asset('images/favicon.png') }}">
+    @include('partials.pwa')
     <link rel="stylesheet" href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,600,700|fraunces:600&display=optional">
     <style>
         * { box-sizing: border-box; }

@@ -1,0 +1,10 @@
+{
+    "Not Found": "Halaman tidak ditemukan",
+    "Page Expired": "Sesi sudah berakhir",
+    "Server Error": "Terjadi kesalahan di server",
+    "Service Unavailable": "Sedang dalam perbaikan",
+    "Forbidden": "Anda tidak punya akses ke halaman ini",
+    "Unauthorized": "Anda perlu masuk dulu",
+    "Too Many Requests": "Terlalu banyak permintaan, coba lagi sebentar lagi",
+    "Payment Required": "Pembayaran diperlukan"
+}

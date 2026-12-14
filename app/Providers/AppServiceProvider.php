@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use App\Policies\AuditPolicy;
 use BladeUI\Icons\Factory as IconFactory;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -38,5 +39,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('bisaLihatLaporan', fn (User $u) => $u->bisaLihatLaporan());
         // Judul, tombol, dan breadcrumb memakai label apa adanya (huruf kalimat), bukan Huruf Besar Tiap Kata.
         Resource::titleCaseModelLabel(false);
+        // Pengguna 40+ sering belum selesai membaca dalam 6 detik bawaan.
+        Notification::configureUsing(fn (Notification $n) => $n->duration(10000));
     }
 }

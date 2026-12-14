@@ -229,3 +229,17 @@ button,
     -webkit-user-select: none;
     user-select: none;
 }
+
+/* Tombol Lanjut/Kembali/Kirim di formulir bertahap: selebar layar di HP seperti tombol utama lain.
+   Footer wizard Filament tidak berkelas; ia anak terakhir .fi-fo-wizard. */
+@media (max-width: 767.98px) {
+    .fi-fo-wizard > div:last-child {
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+    .fi-fo-wizard > div:last-child > span,
+    .fi-fo-wizard > div:last-child .fi-btn {
+        width: 100%;
+    }
+}

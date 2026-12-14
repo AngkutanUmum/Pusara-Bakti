@@ -20,7 +20,7 @@
             <x-laporan.baris label="Saldo awal" :nilai="$rp($r['saldo_awal'])" />
             <x-laporan.baris label="Saldo akhir" :nilai="$rp($r['saldo_akhir'])" />
             @foreach ($akun as $nama => $saldo)
-                <x-laporan.baris :label="'Akun '.$nama" :nilai="$rp($saldo)" gaya="sub" />
+                <x-laporan.baris :label="\App\Filament\Resources\KasTransaksiResource::labelAkun($nama)" :nilai="$rp($saldo)" gaya="sub" />
             @endforeach
         </x-laporan.kartu>
         <x-laporan.kartu judul="Titipan Infaq Yayasan">

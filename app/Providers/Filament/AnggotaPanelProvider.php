@@ -65,8 +65,12 @@ class AnggotaPanelProvider extends PanelProvider
                 .'--ukuran-judul:'.$t['font']['judul_px'] / 16 .'rem;--ukuran-sentuh:'.$t['ukuran']['sentuh_px'] / 16 .'rem;'
                 .'--jarak-sentuh:'.$t['ukuran']['jarak_px'] / 16 .'rem}</style>'
             ))
-            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => Filament::auth()->check() ? view('filament.sesi-per-tab', ['logout' => route('filament.anggota.auth.logout')])->render() : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => Filament::auth()->check() ? view('filament.sesi-per-tab', ['logout' => route('filament.anggota.auth.logout'), 'masuk' => route('filament.anggota.auth.login')])->render() : '')
             ->renderHook(PanelsRenderHook::PAGE_START, fn (array $scopes): string => Kembali::keDaftar($scopes))
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('partials.pwa')->render())
+            // Di HP laci menu tertutup saat halaman dibuka (bawaan Filament: terbuka pada kunjungan pertama, menutupi Beranda).
+            ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): string => '<script>document.addEventListener("alpine:init",()=>{if(matchMedia("(max-width: 1023.98px)").matches)window.Alpine.store("sidebar")?.close()})</script>')
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => view('partials.tanpa-validasi-browser')->render())
             ->renderHook(PanelsRenderHook::SIMPLE_PAGE_START, fn (): string => Kembali::keHalamanDepan(), scopes: [Masuk::class, Daftar::class, LupaSandi::class])
             ->discoverResources(in: app_path('Filament/Anggota/Resources'), for: 'App\\Filament\\Anggota\\Resources')
             ->discoverPages(in: app_path('Filament/Anggota/Pages'), for: 'App\\Filament\\Anggota\\Pages')

@@ -128,8 +128,10 @@ class AdminPanelProvider extends PanelProvider
             ))
             // Pendengar tombol "Ajukan persetujuan" pada notifikasi PersetujuanDiperlukanException (satu per halaman).
             ->renderHook(PanelsRenderHook::BODY_END, fn (): string => auth()->check() ? Livewire::mount(AjukanPersetujuan::class) : '')
-            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => Filament::auth()->check() ? view('filament.sesi-per-tab', ['logout' => route('filament.admin.auth.logout')])->render() : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => Filament::auth()->check() ? view('filament.sesi-per-tab', ['logout' => route('filament.admin.auth.logout'), 'masuk' => route('filament.admin.auth.login')])->render() : '')
             ->renderHook(PanelsRenderHook::PAGE_START, fn (array $scopes): string => Kembali::keDaftar($scopes))
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('partials.pwa')->render())
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => view('partials.tanpa-validasi-browser')->render())
             ->renderHook(PanelsRenderHook::SIMPLE_PAGE_START, fn (): string => Kembali::keHalamanDepan(), scopes: Masuk::class);
     }
 }

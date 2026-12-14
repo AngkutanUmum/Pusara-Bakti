@@ -97,7 +97,7 @@ class AnggotaResource extends Resource
                     }
                 })
                 ->dehydrateStateUsing(fn (?string $state) => NomorWa::normalisasi($state)),
-            Section::make('Alamat')
+            Section::make('Alamat')->id('bagian-alamat') // id bawaan sama dengan isian data.alamat: label tersambung ke section
                 ->description(fn (?Anggota $record, $get) => self::kepala($record, $get) ? null : 'Kosongkan bila sama dengan kepala keluarga.')
                 ->schema([
                     TextInput::make('kawasan')->label('Kawasan')->maxLength(100)

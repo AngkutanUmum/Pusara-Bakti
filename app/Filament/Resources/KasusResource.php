@@ -17,6 +17,7 @@ use App\Services\KasusService;
 use App\Support\Rupiah;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Fieldset;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
@@ -155,12 +156,17 @@ class KasusResource extends Resource
             Section::make('Perlengkapan')
                 ->description('Isi jumlah yang disiapkan dan dibawa. Ambulans dan tandu ikut otomatis bila dicentang di asesmen.')
                 ->visibleOn('create')
+                // Aset dan bahan bisa bernama sama (Gayung, Ember): dipisah per kelompok, bukan akhiran di setiap label.
                 ->schema(fn () => [
-                    ...Aset::orderBy('nama')->get()->map(fn (Aset $a) => TextInput::make("barang.aset_{$a->id}")->label("{$a->nama} (aset)")
-                        ->numeric()->integer()->minValue(0)->placeholder('0'))->all(),
-                    ...Bahan::where('aktif', true)->orderBy('nama')->get()->map(fn (Bahan $b) => TextInput::make("barang.bahan_{$b->id}")
-                        ->label("{$b->nama} (bahan".($b->satuan ? ", {$b->satuan}" : '').')')->numeric()->integer()->minValue(0)->placeholder('0'))->all(),
-                ])->columns(['default' => 2, 'md' => 4]),
+                    Fieldset::make('Aset (dipinjam, kembali)')->columns(['default' => 1, 'sm' => 2, 'md' => 4, 'lg' => 4])
+                        ->extraAttributes(['class' => 'isian-sejajar-bawah']) // label beda panjang: kotak isian tetap sebaris
+                        ->schema(Aset::orderBy('nama')->get()->map(fn (Aset $a) => TextInput::make("barang.aset_{$a->id}")->label($a->nama)
+                            ->numeric()->integer()->minValue(0)->placeholder('0'))->all()),
+                    Fieldset::make('Bahan (habis pakai)')->columns(['default' => 1, 'sm' => 2, 'md' => 4, 'lg' => 4])
+                        ->extraAttributes(['class' => 'isian-sejajar-bawah'])
+                        ->schema(Bahan::where('aktif', true)->orderBy('nama')->get()->map(fn (Bahan $b) => TextInput::make("barang.bahan_{$b->id}")
+                            ->label($b->nama.($b->satuan ? " ({$b->satuan})" : ''))->numeric()->integer()->minValue(0)->placeholder('0'))->all()),
+                ]),
         ]);
     }
 

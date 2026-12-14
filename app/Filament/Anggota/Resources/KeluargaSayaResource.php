@@ -10,6 +10,7 @@ use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Infolist;
 use Filament\Resources\Resource;
+use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -47,8 +48,8 @@ class KeluargaSayaResource extends Resource
             ->defaultSort('nama')
             ->columns([
                 TextColumn::make('nama')->label('Nama'),
-                TextColumn::make('hubungan')->label('Hubungan')->formatStateUsing(fn ($state) => self::hubungan($state)),
-                TextColumn::make('status')->label('Status')->state(fn (Anggota $record) => self::status($record)),
+                TextColumn::make('hubungan')->label('Hubungan')->weight(FontWeight::Bold)->formatStateUsing(fn ($state) => self::hubungan($state)),
+                TextColumn::make('status')->label('Status')->weight(FontWeight::Bold)->state(fn (Anggota $record) => self::status($record)),
             ])
             ->actions([ViewAction::make()]);
     }

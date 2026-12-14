@@ -150,7 +150,7 @@ class KasTransaksiResource extends Resource
         return app(LaporanService::class)->saldoPerAkun(now());
     }
 
-    private static function labelAkun(string $akun): string
+    public static function labelAkun(string $akun): string
     {
         return $akun === AkunKas::Bsi->value ? 'BSI' : ucfirst($akun);
     }

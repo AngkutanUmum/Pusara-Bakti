@@ -55,7 +55,6 @@
     justify-content: center;
     width: var(--ukuran-sentuh, 3rem);
     height: var(--ukuran-sentuh, 3rem);
-    margin-bottom: 0.5rem;
     border: 1px solid #d6d3c4;
     border-radius: 9999px;
     background-color: #fff;
@@ -64,4 +63,64 @@
 .tautan-kembali:hover {
     background-color: var(--warna-utama, #4f6b1b);
     color: #fff;
+}
+
+/* Peringatan sesi hampir habis (filament/sesi-per-tab.blade.php). */
+.sesi-dialog {
+    max-width: min(28rem, calc(100vw - 2rem));
+    padding: 1.5rem;
+    border: 0;
+    border-radius: 1rem;
+    box-shadow: 0 20px 40px rgb(15 23 42 / 0.25);
+}
+.sesi-dialog::backdrop {
+    background: rgb(15 23 42 / 0.5);
+}
+.sesi-dialog h2 {
+    margin-bottom: 0.5rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+.sesi-dialog button {
+    width: 100%;
+    min-height: var(--ukuran-sentuh, 3rem);
+    margin-top: 1rem;
+    border-radius: 0.5rem;
+    background-color: var(--warna-utama, #4f6b1b);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Kotak centang 24px (WCAG 2.5.8) di kedua panel, bukan 16px bawaan. */
+.fi-checkbox-input {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+/* Isian dengan label berbeda panjang (Perlengkapan form Kasus): kotak isian sejajar di baris yang sama. */
+.isian-sejajar-bawah .fi-fo-component-ctn {
+    align-items: end;
+}
+
+/* Di halaman Buat/Ubah/Lihat tombol kembali sebaris dengan judul, di kirinya (bukan menempel di bawah bilah atas).
+   Filament tidak punya hook di samping judul: tombol dirender di PAGE_START lalu diposisikan ke baris judul. */
+.fi-page:has(> .tautan-kembali) {
+    position: relative;
+}
+.fi-page > .tautan-kembali {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 2rem; /* = padding atas section halaman (py-8) */
+    z-index: 1;
+}
+.fi-page:has(> .tautan-kembali) .fi-header-heading {
+    display: flex;
+    align-items: center;
+    min-height: 3rem; /* setinggi tombol: keduanya sejajar di tengah */
+    padding-inline-start: 4rem;
+}
+/* Di layar sm+ breadcrumb tampil di atas judul: tombol turun setinggi breadcrumb. */
+@media (min-width: 640px) {
+    .fi-page:has(> .tautan-kembali):has(.fi-header .fi-breadcrumbs) > .tautan-kembali {
+        top: calc(2rem + var(--tinggi-breadcrumb, 2rem));
+    }
 }

@@ -34,8 +34,8 @@
         </div>
     @endif
     <div class="flex gap-2">
-        <x-filament::button tag="a" :href="route($rute.'.excel').'?'.$query" color="success" icon="heroicon-o-table-cells">Excel</x-filament::button>
-        <x-filament::button tag="a" :href="route($rute.'.pdf').'?'.$query" color="danger" icon="heroicon-o-document">PDF</x-filament::button>
+        <x-filament::button tag="a" :href="route($rute.'.excel').'?'.$query" color="gray" icon="heroicon-o-table-cells">Excel</x-filament::button>
+        <x-filament::button tag="a" :href="route($rute.'.pdf').'?'.$query" color="gray" icon="heroicon-o-document">PDF</x-filament::button>
     </div>
 </div>
 

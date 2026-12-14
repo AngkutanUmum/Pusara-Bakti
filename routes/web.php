@@ -25,3 +25,6 @@ Route::middleware(['web', Authenticate::class])->get('bukti-kas/{kasTransaksi}',
 
     return Storage::disk('local')->response($kasTransaksi->bukti);
 })->name('bukti-kas');
+
+// Tombol "Lanjutkan" pada peringatan sesi: permintaan apa pun memperbarui waktu aktivitas sesi.
+Route::get('sesi/perpanjang', fn () => response()->noContent())->name('sesi.perpanjang');
