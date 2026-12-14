@@ -19,7 +19,7 @@ class TabelPengurus
 {
     /** `Rp 1.250.000`, rata kanan (angka tabular dari tema). */
     /**
-     * Tautan "Lihat bukti" lewat rute yang mewajibkan login pengurus; kosong bila tanpa bukti.
+     * Tautan "Lihat" (kolom Bukti) lewat rute yang mewajibkan login pengurus; kosong bila tanpa bukti.
      * $kas: baris kas pemilik bukti untuk record lain (mis. baris kas lain); bawaan record itu sendiri.
      */
     public static function bukti(?Closure $kas = null): TextColumn
@@ -28,13 +28,19 @@ class TabelPengurus
 
         return TextColumn::make('bukti')->label('Bukti')
             ->state(fn ($record) => $baris($record)?->bukti)
-            ->formatStateUsing(fn (?string $state) => filled($state) ? 'Lihat bukti' : null)
+            ->formatStateUsing(fn (?string $state) => filled($state) ? 'Lihat' : null)
             ->url(fn ($record) => filled($baris($record)?->bukti) ? route('bukti-kas', $baris($record)) : null, true);
     }
 
     public static function rupiah(string $nama): TextColumn
     {
-        return TextColumn::make($nama)->alignEnd()->formatStateUsing(fn ($state) => Rupiah::format($state));
+        return self::angka(TextColumn::make($nama)->alignEnd()->formatStateUsing(fn ($state) => Rupiah::format($state)));
+    }
+
+    /** Nominal uang: di kartu HP tampil tebal di kanan atas, sebaris dengan judul kartu. */
+    public static function angka(TextColumn $kolom): TextColumn
+    {
+        return $kolom->extraCellAttributes(['class' => 'sel-angka'], merge: true);
     }
 
     /** Lencana berteks. $peta: kunci => [teks, warna]. Kunci tak dikenal tampil apa adanya, abu-abu. */
@@ -107,12 +113,6 @@ class TabelPengurus
     }
 
     /** Pengaturan tabel yang sama di semua daftar. */
-    /** Daftar administrasi: di HP tiap baris jadi kartu ringkas yang seluruhnya bisa diketuk (theme.css .kartu-hp). */
-    public static function kartuHp(Table $t): Table
-    {
-        return $t->recordClasses('kartu-hp');
-    }
-
     /** Ubah/Lihat/Hapus baris: di HP disembunyikan karena kartu sudah membuka catatannya, dan Hapus ada di halaman ubah. */
     public static function aksiDesktop(Action $aksi): Action
     {

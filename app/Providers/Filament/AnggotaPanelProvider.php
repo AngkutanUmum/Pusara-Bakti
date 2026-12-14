@@ -62,7 +62,7 @@ class AnggotaPanelProvider extends PanelProvider
                 .'<style>:root{--font-judul:'.$t['font']['keluarga_judul'].';'
                 .collect($t['warna'])->map(fn ($hex, $kunci) => '--warna-'.str_replace('_', '-', $kunci).':'.$hex.';')->implode('')
                 .'--ukuran-dasar:'.$t['font']['dasar_px'] / 16 .'rem;--ukuran-input:'.$t['font']['input_px'] / 16 .'rem;'
-                .'--ukuran-judul:'.$t['font']['judul_px'] / 16 .'rem;--ukuran-sentuh:'.$t['ukuran']['sentuh_px'] / 16 .'rem;'
+                .'--ukuran-judul:'.$t['font']['judul_px'] / 16 .'rem;--ukuran-sentuh:max(44px, '.$t['ukuran']['sentuh_px'] / 16 .'rem);'
                 .'--jarak-sentuh:'.$t['ukuran']['jarak_px'] / 16 .'rem}</style>'
             ))
             ->renderHook(PanelsRenderHook::BODY_END, fn (): string => Filament::auth()->check() ? view('filament.sesi-per-tab', ['logout' => route('filament.anggota.auth.logout'), 'masuk' => route('filament.anggota.auth.login')])->render() : '')

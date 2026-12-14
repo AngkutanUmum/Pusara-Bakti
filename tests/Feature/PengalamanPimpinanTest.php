@@ -126,7 +126,7 @@ it('tombol keputusan memiliki area sentuh sesuai konfigurasi (kelas ukuran Pimpi
     expect($css)->toMatch('/\.kp-tombol[^{]*\{[^}]*min-height:\s*var\(--ukuran-sentuh[,)]/s');
 
     $this->get('/admin/persetujuan')->assertOk()
-        ->assertSee('--ukuran-sentuh:'.($px / 16).'rem', false);
+        ->assertSee('--ukuran-sentuh:max(44px, '.($px / 16).'rem)', false);
 });
 
 it('antrean kosong menampilkan kalimat ramah', function () {

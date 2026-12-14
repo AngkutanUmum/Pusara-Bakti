@@ -58,7 +58,7 @@ class PemakaianAsetResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return TabelPengurus::kartuHp($table)
+        return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with('aset'))
             ->columns([
                 TextColumn::make('tanggal_mulai')->label('Mulai')->date('d M Y')->sortable(),

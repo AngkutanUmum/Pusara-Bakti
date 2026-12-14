@@ -41,7 +41,7 @@ test('panel anggota tidak menyediakan mode gelap', function () {
 test('panel anggota memuat tema sendiri', function () {
     halamanAnggota()->assertOk()
         ->assertSee('vite:resources/css/filament/anggota/theme.css', false)
-        ->assertSee('--ukuran-sentuh:3rem', false)
+        ->assertSee('--ukuran-sentuh:max(44px, 3rem)', false)
         ->assertSee('fonts.bunny.net/css?family=fraunces', false)
         ->assertSee('plus-jakarta-sans', false);
 });

@@ -217,7 +217,7 @@ class KasusResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return TabelPengurus::kartuHp(TabelPengurus::bawaan($table))
+        return TabelPengurus::bawaan($table)
             ->modifyQueryUsing(fn (Builder $query) => $query->withExists(['kasTransaksi as uang_duka_ada' => fn ($q) => $q->whereHas('kategori', fn ($k) => $k->where('nama', 'Uang Duka'))]))
             ->defaultSort('tanggal_lapor', 'desc')
             ->columns([

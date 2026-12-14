@@ -168,7 +168,7 @@ class KasTransaksiResource extends Resource
                 TextColumn::make('kategori.nama')->label('Kategori')->wrap(),
                 TabelPengurus::nama('uraian')->label('Uraian')->searchable(),
                 // Satu kolom bertanda: daftar dibuka per jenis (Uang masuk/keluar), dua kolom selalu menyisakan "Rp0".
-                TextColumn::make('jumlah')->label('Jumlah')->alignEnd()
+                TabelPengurus::angka(TextColumn::make('jumlah')->label('Jumlah')->alignEnd())
                     ->state(fn (KasTransaksi $record) => $record->masuk > 0 ? (int) $record->masuk : -(int) $record->keluar)
                     ->formatStateUsing(fn (int $state) => ($state < 0 ? '−' : '+').Rupiah::format(abs($state)))
                     ->color(fn (int $state) => $state < 0 ? 'danger' : 'success'),

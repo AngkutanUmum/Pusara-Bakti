@@ -28,6 +28,7 @@ use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -47,6 +48,8 @@ class AdminPanelProvider extends PanelProvider
             fn () => Filament::getCurrentPanel()?->getId() === 'admin' ? ['data-label' => $kolom->getLabel()] : [],
             merge: true,
         ));
+        // Di HP setiap daftar pengurus tampil sebagai kartu ringkas (theme.css .kartu-hp); di PC tetap tabel.
+        Table::configureUsing(fn (Table $tabel) => Filament::getCurrentPanel()?->getId() === 'admin' ? $tabel->recordClasses('kartu-hp') : null);
         // Sel kosong tampil "-": tanpa ini sel menjadi tautan baris tanpa teks (pembaca layar: "tautan" kosong).
         TextColumn::configureUsing(fn (TextColumn $kolom) => Filament::getCurrentPanel()?->getId() === 'admin' ? $kolom->placeholder('-') : null);
     }
@@ -117,7 +120,7 @@ class AdminPanelProvider extends PanelProvider
             // Token tema_staff sebagai CSS variable; satu ukuran huruf dan area sentuh untuk semua peran.
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => new HtmlString('<style>:root{'
                 .collect($t['warna'])->map(fn ($hex, $kunci) => '--warna-'.str_replace('_', '-', $kunci).':'.$hex.';')->implode('')
-                .'--ukuran-dasar:'.$t['font']['dasar_px'] / 16 .'rem;--ukuran-sentuh:'.$t['ukuran']['sentuh_px'] / 16 .'rem}</style>'))
+                .'--ukuran-dasar:'.$t['font']['dasar_px'] / 16 .'rem;--ukuran-sentuh:max(44px, '.$t['ukuran']['sentuh_px'] / 16 .'rem)}</style>'))
             // Fraunces miring hanya untuk judul halaman masuk, jadi hanya dimuat di halaman itu.
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => new HtmlString(
                 '<link rel="stylesheet" href="https://fonts.bunny.net/css?family=fraunces:500i&display=optional">'

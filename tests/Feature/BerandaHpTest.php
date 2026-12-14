@@ -14,11 +14,11 @@ use Livewire\Livewire;
 
 beforeEach(fn () => $this->actingAs(User::factory()->create(['peran' => Peran::AdminBendahara])));
 
-it('widget ringkasan angka ditandai hanya untuk PC, dan Beranda HP memberi tahu letak angka lengkap', function () {
+it('widget ringkasan angka ditandai hanya untuk PC, tanpa catatan tambahan di Beranda HP', function () {
     foreach (['ambulans', 'aset-perbaikan', 'bahan'] as $w) {
         expect(file_get_contents(resource_path("views/filament/widgets/{$w}.blade.php")))->toContain('ringkasan-pc');
     }
-    expect(file_get_contents(resource_path('views/filament/widgets/perlu-tindakan.blade.php')))->toContain('hanya-hp');
+    expect(file_get_contents(resource_path('views/filament/widgets/perlu-tindakan.blade.php')))->not->toContain('Di HP, Beranda');
 
     $css = file_get_contents(resource_path('css/filament/admin/theme.css'));
     expect($css)->toMatch('/\.fi-dashboard-page[^{]*\.ringkasan-pc[^{]*\{[^}]*display:\s*none/s')

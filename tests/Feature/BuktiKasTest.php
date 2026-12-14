@@ -105,6 +105,6 @@ it('daftar kas menautkan bukti, baris tanpa bukti tidak', function () {
 
     Livewire::test(ListKasTransaksi::class)
         ->assertTableColumnExists('bukti')
-        ->assertTableColumnFormattedStateSet('bukti', 'Lihat bukti', $dengan)
-        ->assertTableColumnStateNotSet('bukti', 'Lihat bukti', $tanpa);
+        ->assertTableColumnFormattedStateSet('bukti', 'Lihat', $dengan)
+        ->assertTableColumnStateNotSet('bukti', 'Lihat', $tanpa);
 });

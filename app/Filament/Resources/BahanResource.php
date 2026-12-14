@@ -19,6 +19,7 @@ use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Actions\Action;
+use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -86,7 +87,7 @@ class BahanResource extends Resource
                 Filter::make('menipis')->label('Menipis / habis')
                     ->query(fn ($query) => $query->menipis()),
             ])
-            ->actions([
+            ->actions([ActionGroup::make([
                 // Stok masuk tanpa uang (sumbangan/koreksi); pembelian lewat "Ajukan pembelian".
                 Action::make('masuk')->label('Masuk')->icon('untitledui-package-plus')
                     ->visible(fn () => auth()->user()->bisaUbah())
@@ -117,7 +118,7 @@ class BahanResource extends Resource
                     ->url(fn (Bahan $record) => MutasiStokResource::getUrl('index', ['tableFilters' => ['bahan_id' => ['value' => $record->id]]])),
                 AksiPengadaan::pembelian(),
                 EditAction::make(),
-            ])
+            ])->label('Kelola')->button()]) // lima aksi sebaris memakan dua baris di HP
             ->defaultSort('nama');
     }
 

@@ -13,7 +13,7 @@ it('setiap peran pengurus mendapat huruf 18px dan area sentuh 48px', function (P
     $this->actingAs(User::factory()->create(['peran' => $peran]))
         ->get('/admin')->assertOk()
         ->assertSee('--ukuran-dasar:1.125rem', false)
-        ->assertSee('--ukuran-sentuh:3rem', false);
+        ->assertSee('--ukuran-sentuh:max(44px, 3rem)', false);
 })->with(Peran::cases());
 
 it('judul halaman memakai huruf kalimat, bukan Huruf Besar Tiap Kata', function () {

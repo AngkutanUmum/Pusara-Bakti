@@ -13,7 +13,8 @@
 }
 
 html {
-    font-size: var(--ukuran-dasar);
+    /* 16px di HP kecil (360px) naik bertahap ke 18px di HP lebar (>= 414px) dan PC. */
+    font-size: clamp(1rem, 0.1667rem + 3.7037vw, var(--ukuran-dasar));
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
 }
@@ -217,31 +218,60 @@ textarea {
     .fi-sidebar-nav ul {
         gap: 0.5rem;
     }
-    /* Kartu ringkas daftar administrasi (TabelPengurus::kartuHp): nama tebal di atas, keterangan lain
-       sebaris di bawahnya tanpa label kolom; tautan nama menutupi seluruh kartu (satu ketukan = buka catatan). */
+    /* Kartu ringkas di setiap daftar (Table::configureUsing di AdminPanelProvider): baris pertama judul tebal
+       (+ nominal di kanan bila ada), lalu keterangan sebaris "Label nilai"; semua isi rata di satu garis kiri
+       (= tepi kotak Cari); tautan judul menutupi kartu (satu ketukan = buka catatan). */
     .fi-ta-table > tbody > tr.kartu-hp {
         position: relative;
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
-        column-gap: 0.25rem;
-        padding: 0.5rem 0.25rem;
+        align-items: baseline;
+        gap: 0.25rem 1rem;
+        padding: 0.75rem 1rem;
     }
     .fi-ta-table > tbody > tr.kartu-hp > td:not(.hidden) {
+        display: flex;
+        align-items: baseline;
+        gap: 0.375rem;
         width: auto;
+        order: 3;
+        padding: 0 !important;
     }
-    tr.kartu-hp > td:first-child {
-        flex-basis: 100%;
+    tr.kartu-hp :is(.fi-ta-text, .fi-ta-actions, .fi-ta-col-wrp > a, .fi-ta-col-wrp > div, td > div) {
+        padding-inline: 0 !important;
+    }
+    tr.kartu-hp > td :is(.fi-ta-text, .fi-ta-icon, .fi-ta-placeholder) {
+        padding-block: 0 !important;
+    }
+    .fi-ta-table > tbody > tr.kartu-hp > td:first-child {
+        order: 0;
+        flex: 1 1 0;
+        min-width: 0;
         font-size: 1.125rem;
         font-weight: 700;
     }
-    tr.kartu-hp > td + td {
-        color: var(--warna-teks-redup, #475569);
+    .fi-ta-table > tbody > tr.kartu-hp > td.sel-angka {
+        order: 1;
+        font-weight: 700;
+    }
+    /* Pemisah baris: setelah judul (+ nominal) keterangan selalu mulai di baris baru. */
+    tr.kartu-hp::after {
+        content: '';
+        order: 2;
+        flex-basis: 100%;
     }
     tr.kartu-hp .fi-ta-cell[data-label]::before {
         display: none;
     }
-    tr.kartu-hp > td + td .fi-ta-col-wrp > a {
+    /* Keterangan memakai label kolomnya sebaris ("Stok 0"), kecuali lencana yang sudah jelas sendiri. */
+    .fi-ta-table > tbody > tr.kartu-hp > td + td[data-label]:not(.sel-angka, :has(.fi-badge, .fi-ta-actions))::before {
+        display: inline;
+        content: attr(data-label);
+        padding: 0;
+        color: var(--warna-teks-redup, #475569);
+    }
+    /* Seluruh kartu sudah jadi sasaran ketuk: tautan judul tidak perlu dipaksa setinggi 48px. */
+    tr.kartu-hp .fi-ta-col-wrp > a {
         min-height: 0;
     }
     tr.kartu-hp > td:first-child .fi-ta-col-wrp > a::after {
@@ -249,16 +279,51 @@ textarea {
         position: absolute;
         inset: 0;
     }
-    /* Aksi khusus (Kembalikan, Selesaikan, Setujui) tetap di atas tautan kartu. */
-    tr.kartu-hp > td:has(.fi-ta-actions) {
+    /* Aksi (Kelola, Kembalikan, Setujui) di baris sendiri, di atas tautan kartu; tombol Kelola selebar kartu. */
+    .fi-ta-table > tbody > tr.kartu-hp > td:has(.fi-ta-actions) {
         position: relative;
         z-index: 1;
         flex-basis: 100%;
+        margin-top: 0.5rem;
+    }
+    tr.kartu-hp .fi-ta-actions {
+        justify-content: flex-start;
+        width: 100%;
+    }
+    tr.kartu-hp > td > div:has(> .fi-ta-actions),
+    tr.kartu-hp .fi-ta-actions .fi-dropdown,
+    tr.kartu-hp .fi-ta-actions .fi-dropdown-trigger,
+    tr.kartu-hp .fi-ta-actions .fi-dropdown-trigger > .fi-btn {
+        flex: 1 1 auto;
+        width: 100%;
     }
     tr.kartu-hp .sembunyi-di-hp,
-    .fi-ta-table > tbody > tr.kartu-hp > td:has(.fi-ta-actions):not(:has(.fi-ac-action:not(.sembunyi-di-hp))) {
+    .fi-ta-table > tbody > tr.kartu-hp > td:has(.fi-ta-actions):not(:has(.fi-ac-action:not(.sembunyi-di-hp), .fi-dropdown)) {
         display: none !important;
     }
+    /* Ikon pilih kolom tidak berguna di HP. */
+    .fi-ta-col-toggle {
+        display: none;
+    }
+    /* Kotak cari global di bilah atas jadi ikon; diketuk = melebar menutupi bilah. Kotak cari daftar tetap. */
+    .fi-topbar .fi-global-search-field {
+        width: var(--ukuran-sentuh);
+    }
+    .fi-topbar .fi-global-search-field .fi-input-wrp {
+        position: relative;
+    }
+    .fi-topbar .fi-global-search-field:not(:focus-within) input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+    }
+    .fi-topbar .fi-global-search-field:focus-within {
+        position: absolute;
+        inset-inline: 1rem;
+        z-index: 30;
+        width: auto;
+    }
+
     /* Kotak cari selebar baris: sasaran ketuk besar, bukan ikon kecil di pojok. */
     .fi-ta-header-toolbar {
         flex-wrap: wrap;

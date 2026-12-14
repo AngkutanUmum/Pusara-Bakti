@@ -14,7 +14,8 @@
 }
 
 html {
-    font-size: var(--ukuran-dasar);
+    /* 16px di HP kecil (360px) naik bertahap ke 18px di HP lebar (>= 414px) dan PC. */
+    font-size: clamp(1rem, 0.1667rem + 3.7037vw, var(--ukuran-dasar));
 }
 
 body {

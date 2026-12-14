@@ -116,5 +116,5 @@ it('daftar kas menampilkan tautan bukti pada baris pembayaran iuran', function (
     $kode = app(PembayaranService::class)->bayar($t->kartuKeluarga, now(), 125000, AkunKas::Tunai, bukti: 'bukti-kas/iuran.jpg', tagihan: collect([$t]));
 
     Livewire::test(ListKasTransaksi::class)
-        ->assertTableColumnFormattedStateSet('bukti', 'Lihat bukti', KasTransaksi::where('kode_pembayaran', $kode)->sole());
+        ->assertTableColumnFormattedStateSet('bukti', 'Lihat', KasTransaksi::where('kode_pembayaran', $kode)->sole());
 });

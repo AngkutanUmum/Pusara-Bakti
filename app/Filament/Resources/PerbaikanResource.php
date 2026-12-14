@@ -53,7 +53,7 @@ class PerbaikanResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return TabelPengurus::kartuHp(TabelPengurus::bawaan($table))
+        return TabelPengurus::bawaan($table)
             ->columns([
                 TabelPengurus::tanggal('tanggal')->label('Tanggal')->sortable(),
                 TabelPengurus::nama('aset.nama')->label('Aset')->searchable(),
