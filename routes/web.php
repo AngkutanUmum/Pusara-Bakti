@@ -3,12 +3,11 @@
 use App\Http\Controllers\LaporanKeuanganController;
 use App\Http\Controllers\RekapKasusController;
 use App\Models\KasTransaksi;
-use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
-Route::get('/', fn () => redirect(Filament::getPanel('admin')->getPath()));
+Route::view('/', 'pilih-masuk');
 
 Route::middleware(['web', Authenticate::class, 'can:bisaLihatLaporan'])->prefix('laporan/keuangan')->group(function () {
     Route::get('excel', [LaporanKeuanganController::class, 'excel'])->name('laporan.keuangan.excel');
