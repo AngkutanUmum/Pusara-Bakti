@@ -3,11 +3,11 @@
 
 @config 'tailwind.config.js';
 
-/* Token dari config/tema_staff.php (disuntik panel provider ke :root, profil huruf dan sentuh per peran);
+/* Token dari config/tema_staff.php (disuntik panel provider ke :root, satu ukuran untuk semua peran);
    nilai di sini hanya cadangan. Arah: docs/design/staff-DESIGN.md ("buku kas yang rapi"). */
 :root {
-    --ukuran-dasar: 1rem; /* 16px; Pimpinan 18px */
-    --ukuran-sentuh: 2.75rem; /* 44px; Pimpinan 48px */
+    --ukuran-dasar: 1.125rem; /* 18px */
+    --ukuran-sentuh: 3rem; /* 48px */
     --ease-keluar: cubic-bezier(0.23, 1, 0.32, 1);
     --bayangan-lembut: 0 2px 4px -1px rgb(15 23 42 / 0.05), 0 1px 2px -1px rgb(15 23 42 / 0.04);
 }
@@ -99,6 +99,10 @@ body {
 .fi-wi-stats-overview-stat {
     container-type: inline-size;
 }
+/* Saldo minus: warna bahaya; tanda "-" pada nominal tetap jadi penanda selain warna. */
+.saldo-minus .fi-wi-stats-overview-stat-value {
+    color: var(--warna-bahaya, #8f1d1d);
+}
 
 .fi-header-heading,
 .fi-section-header-heading {
@@ -118,7 +122,7 @@ textarea {
     font-size: max(1rem, 16px);
 }
 
-/* Area sentuh minimal 44px (Pimpinan 48px) pada layar kecil; jarak antar target 8px. */
+/* Area sentuh minimal 48px pada layar kecil; jarak antar target 8px. */
 @media (max-width: 767.98px) {
     .fi-btn,
     .fi-icon-btn,
@@ -212,6 +216,11 @@ textarea {
     .fi-btn-group,
     .fi-sidebar-nav ul {
         gap: 0.5rem;
+    }
+    /* Simpan/Batal selebar layar: mudah diketuk ibu jari, tidak tertukar dengan tombol lain. */
+    .fi-form-actions .fi-ac,
+    .fi-form-actions .fi-btn {
+        width: 100%;
     }
 }
 
@@ -343,7 +352,7 @@ label {
     }
 }
 
-/* Kartu persetujuan Pimpinan (semua lebar; di HP satu kolom): nominal besar, tombol selebar kartu setinggi sentuh Pimpinan (48px). */
+/* Kartu persetujuan Pimpinan (semua lebar; di HP satu kolom): nominal besar, tombol selebar kartu setinggi area sentuh (48px). */
 .kartu-persetujuan {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
@@ -389,7 +398,7 @@ label {
     width: 100%;
 }
 .kp-tombol {
-    min-height: var(--ukuran-sentuh-pimpinan, 3rem);
+    min-height: var(--ukuran-sentuh, 3rem);
     font-size: 1.125rem;
     touch-action: manipulation;
 }
@@ -398,10 +407,10 @@ label {
     color: var(--warna-teks-redup);
 }
 
-/* Halaman berikutnya di bawah kartu: tombol bertinggi sentuh Pimpinan. */
+/* Halaman berikutnya di bawah kartu: tombol setinggi area sentuh. */
 .kp-halaman .fi-pagination-item-btn,
 .kp-halaman .fi-btn,
 .kp-halaman select {
-    min-height: var(--ukuran-sentuh-pimpinan, 3rem);
-    min-width: var(--ukuran-sentuh-pimpinan, 3rem);
+    min-height: var(--ukuran-sentuh, 3rem);
+    min-width: var(--ukuran-sentuh, 3rem);
 }

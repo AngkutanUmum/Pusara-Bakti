@@ -48,7 +48,7 @@ class KasusResource extends Resource
 
     protected static ?string $model = Kasus::class;
 
-    protected static ?string $modelLabel = 'Kasus';
+    protected static ?string $modelLabel = 'kasus';
 
     protected static ?string $pluralModelLabel = 'Kasus';
 

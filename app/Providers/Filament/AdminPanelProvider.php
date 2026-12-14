@@ -112,14 +112,10 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
-            // Token tema_staff sebagai CSS variable; profil huruf dan area sentuh mengikuti peran (Pimpinan lebih besar).
-            ->renderHook(PanelsRenderHook::HEAD_END, function () use ($t): HtmlString {
-                $profil = $t['peran'][auth()->user()?->peran?->value ?? 'staff'] ?? $t['peran']['staff'];
-
-                return new HtmlString('<style>:root{'
-                    .collect($t['warna'])->map(fn ($hex, $kunci) => '--warna-'.str_replace('_', '-', $kunci).':'.$hex.';')->implode('')
-                    .'--ukuran-dasar:'.$profil['font_px'] / 16 .'rem;--ukuran-sentuh:'.$profil['sentuh_px'] / 16 .'rem;--ukuran-sentuh-pimpinan:'.$t['ukuran']['sentuh_pimpinan_px'] / 16 .'rem}</style>');
-            })
+            // Token tema_staff sebagai CSS variable; satu ukuran huruf dan area sentuh untuk semua peran.
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => new HtmlString('<style>:root{'
+                .collect($t['warna'])->map(fn ($hex, $kunci) => '--warna-'.str_replace('_', '-', $kunci).':'.$hex.';')->implode('')
+                .'--ukuran-dasar:'.$t['font']['dasar_px'] / 16 .'rem;--ukuran-sentuh:'.$t['ukuran']['sentuh_px'] / 16 .'rem}</style>'))
             // Fraunces miring hanya untuk judul halaman masuk, jadi hanya dimuat di halaman itu.
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => new HtmlString(
                 '<link rel="stylesheet" href="https://fonts.bunny.net/css?family=fraunces:500i&display=optional">'

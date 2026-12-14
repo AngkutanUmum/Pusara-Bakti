@@ -25,7 +25,7 @@ class MutasiStokResource extends Resource
 
     protected static ?string $model = MutasiStok::class;
 
-    protected static ?string $modelLabel = 'Riwayat stok';
+    protected static ?string $modelLabel = 'riwayat stok';
 
     protected static ?string $pluralModelLabel = 'Riwayat stok';
 

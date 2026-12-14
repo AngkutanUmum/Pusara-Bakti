@@ -60,7 +60,7 @@ class PersetujuanResource extends Resource
 
     protected static ?string $slug = 'persetujuan';
 
-    protected static ?string $modelLabel = 'Persetujuan';
+    protected static ?string $modelLabel = 'persetujuan';
 
     protected static ?string $pluralModelLabel = 'Persetujuan';
 

@@ -22,7 +22,7 @@ class KeluargaSayaResource extends Resource
 
     protected static ?string $slug = 'keluarga';
 
-    protected static ?string $modelLabel = 'Keluarga';
+    protected static ?string $modelLabel = 'keluarga';
 
     protected static ?string $pluralModelLabel = 'Keluarga';
 

@@ -12,7 +12,7 @@ class KepatuhanWidget extends StatsOverviewWidget
 
     protected function getHeading(): ?string
     {
-        return 'Kepatuhan Iuran';
+        return 'Kepatuhan iuran';
     }
 
     protected function getStats(): array
@@ -26,7 +26,7 @@ class KepatuhanWidget extends StatsOverviewWidget
         return [
             Stat::make("Terdaftar {$tahun}", number_format($terdaftar, 0, ',', '.')),
             Stat::make("Lunas {$tahun}", number_format($lunas, 0, ',', '.')),
-            Stat::make('Persentase Lunas', str_replace('.', ',', (string) $persen).'%'),
+            Stat::make('Persentase lunas', str_replace('.', ',', (string) $persen).'%'),
         ];
     }
 }

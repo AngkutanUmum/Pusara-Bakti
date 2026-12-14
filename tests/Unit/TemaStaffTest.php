@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\Peran;
 use App\Support\Kontras;
 
 function temaStaff(): array
@@ -28,26 +27,9 @@ it('tombol_dan_status_aa', function () {
     }
 });
 
-it('ukuran_minimum', function () {
+it('ukuran_minimum_satu_untuk_semua_peran', function () {
     $t = temaStaff();
-    expect($t['font']['dasar_px'])->toBeGreaterThanOrEqual(16)
-        ->and($t['font']['pimpinan_px'])->toBeGreaterThanOrEqual(18)
-        ->and($t['ukuran']['sentuh_px'])->toBeGreaterThanOrEqual(44)
-        ->and($t['ukuran']['sentuh_pimpinan_px'])->toBeGreaterThanOrEqual(48);
-});
-
-it('profil_peran_lengkap_dan_pimpinan_memakai_ukuran_besar', function () {
-    $t = temaStaff();
-    expect(array_keys($t['peran']))->toEqualCanonicalizing(array_column(Peran::cases(), 'value'));
-
-    expect($t['peran'][Peran::Pimpinan->value])->toBe([
-        'font_px' => $t['font']['pimpinan_px'],
-        'sentuh_px' => $t['ukuran']['sentuh_pimpinan_px'],
-    ]);
-    foreach ([Peran::AdminBendahara, Peran::Staff] as $p) {
-        expect($t['peran'][$p->value])->toBe([
-            'font_px' => $t['font']['dasar_px'],
-            'sentuh_px' => $t['ukuran']['sentuh_px'],
-        ]);
-    }
+    expect($t['font']['dasar_px'])->toBeGreaterThanOrEqual(18)
+        ->and($t['ukuran']['sentuh_px'])->toBeGreaterThanOrEqual(48)
+        ->and($t)->not->toHaveKey('peran');
 });

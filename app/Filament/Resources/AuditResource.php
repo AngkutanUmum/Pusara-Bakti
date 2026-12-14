@@ -22,9 +22,9 @@ class AuditResource extends Resource
 
     protected static ?string $model = Audit::class;
 
-    protected static ?string $modelLabel = 'Log Audit';
+    protected static ?string $modelLabel = 'log audit';
 
-    protected static ?string $pluralModelLabel = 'Log Audit';
+    protected static ?string $pluralModelLabel = 'Log audit';
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
 

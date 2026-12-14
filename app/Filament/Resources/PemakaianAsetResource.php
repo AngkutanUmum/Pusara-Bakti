@@ -32,9 +32,9 @@ class PemakaianAsetResource extends Resource
 
     protected static ?string $model = PemakaianAset::class;
 
-    protected static ?string $modelLabel = 'Pemakaian Aset';
+    protected static ?string $modelLabel = 'pemakaian aset';
 
-    protected static ?string $pluralModelLabel = 'Pemakaian Aset';
+    protected static ?string $pluralModelLabel = 'Pemakaian aset';
 
     protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
 

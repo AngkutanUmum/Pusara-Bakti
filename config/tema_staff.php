@@ -22,13 +22,11 @@ $palet = [
 $font = [
     // Satu keluarga untuk semua (judul, label, angka); Fraunces miring hanya di judul halaman masuk.
     'keluarga' => "'Plus Jakarta Sans', system-ui, sans-serif",
-    'dasar_px' => 16,
-    'pimpinan_px' => 18,
+    'dasar_px' => 18, // semua pengurus berumur 40+, sering di HP: satu ukuran untuk semua peran
 ];
 
 $ukuran = [
-    'sentuh_px' => 44,
-    'sentuh_pimpinan_px' => 48,
+    'sentuh_px' => 48,
 ];
 
 return [
@@ -52,10 +50,4 @@ return [
     ],
     'font' => $font,
     'ukuran' => $ukuran,
-    // Profil tampilan per App\Enums\Peran: Pimpinan (lebih tua, sering di HP) memakai standar Fase 4b.
-    'peran' => [
-        'admin_bendahara' => ['font_px' => $font['dasar_px'], 'sentuh_px' => $ukuran['sentuh_px']],
-        'staff' => ['font_px' => $font['dasar_px'], 'sentuh_px' => $ukuran['sentuh_px']],
-        'pimpinan' => ['font_px' => $font['pimpinan_px'], 'sentuh_px' => $ukuran['sentuh_pimpinan_px']],
-    ],
 ];

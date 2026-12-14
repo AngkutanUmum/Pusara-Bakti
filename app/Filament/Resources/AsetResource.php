@@ -32,7 +32,7 @@ class AsetResource extends Resource
 
     protected static ?string $model = Aset::class;
 
-    protected static ?string $modelLabel = 'Aset';
+    protected static ?string $modelLabel = 'aset';
 
     protected static ?string $pluralModelLabel = 'Aset';
 

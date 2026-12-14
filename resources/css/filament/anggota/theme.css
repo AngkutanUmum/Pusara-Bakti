@@ -22,6 +22,11 @@ body {
     background-color: var(--warna-latar, #fbf7f0);
     color: var(--warna-teks, #1f2a24);
 }
+/* Layout Filament punya latar abu-abu sendiri yang menutupi krem di body. */
+.fi-body,
+.fi-layout {
+    background-color: var(--warna-latar, #f2e8cf);
+}
 
 .fi-header-subheading {
     overflow-wrap: anywhere;

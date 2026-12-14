@@ -22,9 +22,9 @@ class TitipanYayasanWidget extends StatsOverviewWidget
         $t = app(LaporanService::class)->ringkasan($hari->copy()->startOfYear(), $hari)['titipan_yayasan'];
 
         return [
-            Stat::make('Infaq Yayasan Diterima', Rupiah::format($t['diterima'])),
+            Stat::make('Infaq Yayasan diterima', Rupiah::format($t['diterima'])),
             Stat::make('Disetor ke Yayasan', Rupiah::format($t['disetor'])),
-            Stat::make('Sisa Titipan', Rupiah::format($t['sisa'])),
+            Stat::make('Sisa titipan', Rupiah::format($t['sisa'])),
         ];
     }
 }

@@ -20,7 +20,7 @@ class PermintaanSayaResource extends Resource
 
     protected static ?string $slug = 'permintaan';
 
-    protected static ?string $modelLabel = 'Permintaan perubahan';
+    protected static ?string $modelLabel = 'permintaan perubahan';
 
     protected static ?string $pluralModelLabel = 'Permintaan perubahan';
 

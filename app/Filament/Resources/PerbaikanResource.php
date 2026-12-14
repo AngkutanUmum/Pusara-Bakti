@@ -32,7 +32,7 @@ class PerbaikanResource extends Resource
 
     protected static ?string $model = Perbaikan::class;
 
-    protected static ?string $modelLabel = 'Perbaikan';
+    protected static ?string $modelLabel = 'perbaikan';
 
     protected static ?string $pluralModelLabel = 'Perbaikan';
 

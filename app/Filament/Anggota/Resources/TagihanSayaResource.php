@@ -23,7 +23,7 @@ class TagihanSayaResource extends Resource
 
     protected static ?string $slug = 'tagihan';
 
-    protected static ?string $modelLabel = 'Iuran';
+    protected static ?string $modelLabel = 'iuran';
 
     protected static ?string $pluralModelLabel = 'Iuran';
 

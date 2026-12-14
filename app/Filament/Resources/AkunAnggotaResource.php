@@ -42,7 +42,7 @@ class AkunAnggotaResource extends Resource
 
     protected static ?string $slug = 'akun-anggota';
 
-    protected static ?string $modelLabel = 'Akun anggota';
+    protected static ?string $modelLabel = 'akun anggota';
 
     protected static ?string $pluralModelLabel = 'Akun anggota';
 

@@ -23,9 +23,9 @@ class ImportIssueResource extends Resource
 
     protected static ?string $model = ImportIssue::class;
 
-    protected static ?string $modelLabel = 'Isu Impor';
+    protected static ?string $modelLabel = 'isu impor';
 
-    protected static ?string $pluralModelLabel = 'Isu Impor';
+    protected static ?string $pluralModelLabel = 'Isu impor';
 
     protected static ?string $navigationIcon = 'heroicon-o-exclamation-triangle';
 

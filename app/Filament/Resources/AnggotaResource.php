@@ -33,7 +33,7 @@ class AnggotaResource extends Resource
 
     protected static ?string $model = Anggota::class;
 
-    protected static ?string $modelLabel = 'Anggota';
+    protected static ?string $modelLabel = 'anggota';
 
     protected static ?string $pluralModelLabel = 'Anggota';
 

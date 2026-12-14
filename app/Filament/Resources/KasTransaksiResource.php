@@ -61,9 +61,9 @@ class KasTransaksiResource extends Resource
 
     protected static ?string $model = KasTransaksi::class;
 
-    protected static ?string $modelLabel = 'Transaksi Kas';
+    protected static ?string $modelLabel = 'transaksi kas';
 
-    protected static ?string $pluralModelLabel = 'Kas Masuk dan Keluar';
+    protected static ?string $pluralModelLabel = 'Kas masuk dan keluar';
 
     protected static ?string $navigationIcon = 'heroicon-o-currency-dollar';
 

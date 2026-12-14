@@ -23,7 +23,7 @@ class TagihanResource extends Resource
 
     protected static ?string $model = Tagihan::class;
 
-    protected static ?string $modelLabel = 'Tagihan';
+    protected static ?string $modelLabel = 'tagihan';
 
     protected static ?string $pluralModelLabel = 'Tagihan';
 

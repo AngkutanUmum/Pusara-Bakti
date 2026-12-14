@@ -34,7 +34,7 @@ class BahanResource extends Resource
 
     protected static ?string $model = Bahan::class;
 
-    protected static ?string $modelLabel = 'Bahan';
+    protected static ?string $modelLabel = 'bahan';
 
     protected static ?string $pluralModelLabel = 'Bahan habis pakai';
 

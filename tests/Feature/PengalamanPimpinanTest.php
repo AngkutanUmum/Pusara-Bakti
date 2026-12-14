@@ -118,15 +118,15 @@ it('Pimpinan tidak melihat tombol Kirim pengingat; Admin dan Staff tetap', funct
 
 it('tombol keputusan memiliki area sentuh sesuai konfigurasi (kelas ukuran Pimpinan)', function () {
     $p = ppAjukan();
-    $px = config('tema_staff.ukuran.sentuh_pimpinan_px');
+    $px = config('tema_staff.ukuran.sentuh_px');
     $this->actingAs(ppUser(Peran::Pimpinan));
 
     Livewire::test(ListPersetujuan::class)->assertSeeHtml('kp-tombol');
     $css = file_get_contents(resource_path('css/filament/admin/theme.css'));
-    expect($css)->toMatch('/\.kp-tombol[^{]*\{[^}]*min-height:\s*var\(--ukuran-sentuh-pimpinan[,)]/s');
+    expect($css)->toMatch('/\.kp-tombol[^{]*\{[^}]*min-height:\s*var\(--ukuran-sentuh[,)]/s');
 
     $this->get('/admin/persetujuan')->assertOk()
-        ->assertSee('--ukuran-sentuh-pimpinan:'.($px / 16).'rem', false);
+        ->assertSee('--ukuran-sentuh:'.($px / 16).'rem', false);
 });
 
 it('antrean kosong menampilkan kalimat ramah', function () {

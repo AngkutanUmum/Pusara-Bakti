@@ -24,7 +24,7 @@ class KasusSayaResource extends Resource
 
     protected static ?string $slug = 'kasus';
 
-    protected static ?string $modelLabel = 'Layanan';
+    protected static ?string $modelLabel = 'layanan';
 
     protected static ?string $pluralModelLabel = 'Layanan';
 

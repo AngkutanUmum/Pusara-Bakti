@@ -19,9 +19,9 @@ it('pimpinan_melihat_tiga_widget', function () {
     test()->actingAs(User::factory()->create(['peran' => Peran::Pimpinan]));
 
     $judul = [
-        SaldoKasWidget::class => ['Saldo Kas', 'Total Saldo Kas', 'Rp0'],
-        KepatuhanWidget::class => ['Kepatuhan Iuran', 'Persentase Lunas', '0%'],
-        TitipanYayasanWidget::class => ['Titipan Yayasan', 'Sisa Titipan', 'Rp0'],
+        SaldoKasWidget::class => ['Saldo kas', 'Total saldo kas', 'Rp0'],
+        KepatuhanWidget::class => ['Kepatuhan iuran', 'Persentase lunas', '0%'],
+        TitipanYayasanWidget::class => ['Titipan Yayasan', 'Sisa titipan', 'Rp0'],
     ];
 
     foreach ($judul as $widget => $teks) {
