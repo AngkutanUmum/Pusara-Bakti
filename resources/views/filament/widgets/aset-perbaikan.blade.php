@@ -1,5 +1,5 @@
-<x-filament-widgets::widget>
-    <x-filament::section heading="Aset & Perbaikan">
+<x-filament-widgets::widget class="ringkasan-pc">
+    <x-filament::section heading="Aset & perbaikan">
         <div class="grid gap-4 md:grid-cols-2 text-sm">
             <div><h4 class="font-medium">Aset rusak</h4><ul>
                 @forelse ($d['rusak'] as $a)<li>{{ $a->nama }}: {{ $a->jumlah_rusak }} dari {{ $a->jumlah }}</li>@empty<li class="text-gray-500">Tidak ada aset rusak.</li>@endforelse

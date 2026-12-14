@@ -142,13 +142,12 @@ class AnggotaResource extends Resource
                 TabelPengurus::sekunder(TextColumn::make('kartuKeluarga.kepala.nama')->label('Kepala KK')),
                 TextColumn::make('wilayah')->label('Wilayah')->state(fn (Anggota $record) => $record->labelWilayah()),
                 TextColumn::make('status_keanggotaan')->label('Status')->badge()
-                    ->state(fn (Anggota $record) => $record->meninggal() ? 'Meninggal' : self::opsiStatus()[$record->status_keanggotaan->value]),
+                    ->state(fn (Anggota $record) => $record->meninggal() ? 'Meninggal' : self::opsiStatus()[$record->status_keanggotaan->value])
+                    // Hanya "Tidak mampu" yang ditandai; kolom status ekonomi tersendiri hampir selalu kosong.
+                    ->description(fn (Anggota $record) => $record->status_ekonomi === StatusEkonomi::TidakMampu ? 'Tidak mampu' : null),
                 TabelPengurus::sekunder(TextColumn::make('tahun_gabung')->label('Tahun gabung')->sortable()),
                 TabelPengurus::sekunder(TabelPengurus::cariNomorWa(TextColumn::make('no_wa')->label('Nomor WA')->placeholder('-'))),
                 TabelPengurus::sekunder(TextColumn::make('alamat')->label('Alamat')->searchable()->limit(60)->placeholder('-')),
-                TextColumn::make('status_ekonomi')->label('Status ekonomi')->badge()
-                    ->formatStateUsing(fn ($state) => ($state instanceof StatusEkonomi ? $state : StatusEkonomi::tryFrom((string) $state)) === StatusEkonomi::TidakMampu ? 'Tidak mampu' : 'Biasa')
-                    ->color(fn ($state) => ($state instanceof StatusEkonomi ? $state->value : $state) === 'tidak_mampu' ? 'danger' : 'gray'),
             ])
             ->filters([
                 SelectFilter::make('kawasan')->label('Kawasan')

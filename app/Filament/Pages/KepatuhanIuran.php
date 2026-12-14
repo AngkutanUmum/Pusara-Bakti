@@ -14,7 +14,7 @@ class KepatuhanIuran extends Page
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
 
-    protected static ?string $title = 'Kepatuhan Iuran per Wilayah';
+    protected static ?string $title = 'Kepatuhan iuran per wilayah';
 
     protected static ?string $slug = 'kepatuhan-iuran';
 

@@ -1,4 +1,4 @@
-<x-filament-widgets::widget>
+<x-filament-widgets::widget class="ringkasan-pc">
     <x-filament::section heading="Ambulans">
         @if ($d['status'] === 'tidak_terdaftar')
             <p class="text-sm text-gray-500">Aset ambulans belum terdaftar di inventaris.</p>

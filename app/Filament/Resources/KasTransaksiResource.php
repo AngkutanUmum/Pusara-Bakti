@@ -26,6 +26,7 @@ use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Actions\Action;
+use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
@@ -164,10 +165,13 @@ class KasTransaksiResource extends Resource
                 .collect(self::akunTampil())->map(fn (int $saldo, string $akun) => self::labelAkun($akun).' '.Rupiah::format($saldo))->implode(', ').')')
             ->columns([
                 TabelPengurus::tanggal('tanggal')->label('Tanggal')->sortable(),
-                TextColumn::make('kategori.nama')->label('Kategori'),
+                TextColumn::make('kategori.nama')->label('Kategori')->wrap(),
                 TabelPengurus::nama('uraian')->label('Uraian')->searchable(),
-                TabelPengurus::rupiah('masuk')->label('Masuk'),
-                TabelPengurus::rupiah('keluar')->label('Keluar'),
+                // Satu kolom bertanda: daftar dibuka per jenis (Uang masuk/keluar), dua kolom selalu menyisakan "Rp0".
+                TextColumn::make('jumlah')->label('Jumlah')->alignEnd()
+                    ->state(fn (KasTransaksi $record) => $record->masuk > 0 ? (int) $record->masuk : -(int) $record->keluar)
+                    ->formatStateUsing(fn (int $state) => ($state < 0 ? '−' : '+').Rupiah::format(abs($state)))
+                    ->color(fn (int $state) => $state < 0 ? 'danger' : 'success'),
                 TextColumn::make('akun')->label('Akun')->badge()->placeholder('Belum diisi')
                     ->formatStateUsing(fn ($state) => strtoupper($state instanceof AkunKas ? $state->value : $state)),
                 TabelPengurus::sekunder(TextColumn::make('kode_pembayaran')->label('Kode bayar')->placeholder('-')->searchable()),
@@ -195,14 +199,14 @@ class KasTransaksiResource extends Resource
                         ->when($data['dari'] ?? null, fn ($q, $d) => $q->whereDate('tanggal', '>=', $d))
                         ->when($data['sampai'] ?? null, fn ($q, $d) => $q->whereDate('tanggal', '<=', $d))),
             ])
-            ->actions([
+            ->actions([ActionGroup::make([
                 Action::make('lengkapiAkun')->label('Lengkapi akun')->icon('heroicon-o-pencil-square')
                     ->visible(fn (KasTransaksi $record) => $record->akun === null && auth()->user()?->bisaKelolaKas())
                     ->form([Select::make('akun')->label('Akun kas')->options(['bsi' => 'BSI', 'tunai' => 'Tunai'])->required()])
                     ->action(fn (KasTransaksi $record, array $data) => app(KasService::class)->lengkapiAkun($record, AkunKas::from($data['akun']), auth()->user())),
                 EditAction::make(),
                 DeleteAction::make()->using(fn (KasTransaksi $record) => self::hapusLewatService($record)),
-            ])
+            ])->label('Kelola')->button()->size('sm')]) // satu tombol berlabel: tiga aksi sebaris membuat tabel terpotong di PC
             ->defaultSort('tanggal', 'desc');
     }
 

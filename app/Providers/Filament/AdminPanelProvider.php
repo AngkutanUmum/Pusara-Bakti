@@ -75,6 +75,7 @@ class AdminPanelProvider extends PanelProvider
             // display=optional: font yang datang terlambat tidak ditukar, jadi teks tidak bergeser saat dimuat.
             ->font($font = trim(explode(',', $t['font']['keluarga'])[0], "' \""),
                 'https://fonts.bunny.net/css?family='.str($font)->slug().':400,500,600,700&display=optional')
+            ->sidebarWidth('18rem') // bawaan 20rem ikut membesar dengan huruf 18px dan menyempitkan tabel
             ->darkMode(false) // palet "buku kas" hanya terang; kontras terukur hanya untuk mode terang
             ->unsavedChangesAlerts()
             ->viteTheme('resources/css/filament/admin/theme.css')

@@ -295,10 +295,52 @@ textarea {
     .tabel-penunggak .pn-status { grid-area: status; }
     .tabel-penunggak .pn-status:empty { display: none; }
 
+    /* Beranda di HP: hanya yang perlu ditindaklanjuti; ringkasan angka tetap di Beranda PC dan menunya. */
+    .fi-dashboard-page .ringkasan-pc,
+    .fi-dashboard-page .fi-wi-stats-overview {
+        display: none;
+    }
+    .tabel-penunggak:not(.semua) tbody tr:nth-child(n + 6) {
+        display: none;
+    }
+    /* Sel kosong ("-") tidak perlu tampil di kartu. */
+    tr.kartu-hp > td:has(.fi-ta-placeholder) {
+        display: none !important;
+    }
+
     /* Simpan/Batal selebar layar: mudah diketuk ibu jari, tidak tertukar dengan tombol lain. */
     .fi-form-actions .fi-ac,
     .fi-form-actions .fi-btn {
         width: 100%;
+    }
+}
+
+/* Teks khusus HP (mis. penjelasan Beranda ringkas). */
+.hanya-hp {
+    display: none;
+}
+@media (max-width: 767.98px) {
+    .hanya-hp {
+        display: revert;
+    }
+}
+/* Uraian tidak dipersempit kolom lain sampai patah per kata (tabel kas di PC). */
+@media (min-width: 768px) {
+    .fi-ta-cell[data-label='Uraian'] {
+        min-width: 11rem;
+    }
+    /* Tabel di PC lebih rapat (lebih banyak baris per layar, kolom tidak terpotong); huruf tetap 18px. */
+    .fi-ta-text {
+        padding: 0.5rem 0.5rem;
+    }
+    .fi-ta-header-cell {
+        padding-inline: 0.5rem;
+    }
+    .fi-ta-cell > div:has(> .fi-ta-actions) {
+        padding: 0;
+    }
+    .fi-ta-actions {
+        padding: 0.375rem 0.5rem;
     }
 }
 

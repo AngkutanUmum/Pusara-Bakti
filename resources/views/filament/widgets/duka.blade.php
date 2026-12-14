@@ -1,5 +1,5 @@
 <x-filament-widgets::widget>
-    <x-filament::section heading="Kasus Duka">
+    <x-filament::section heading="Kasus duka">
         <div class="grid gap-4 md:grid-cols-2 text-sm">
             <div><h4 class="font-medium">Kasus berjalan</h4><ul>
                 @forelse ($d['berjalan'] as $k)<li>{{ $k->nomor }} {{ $k->nama_almarhum }}: {{ ucfirst($k->status->value) }}</li>@empty<li class="text-gray-500">Tidak ada.</li>@endforelse

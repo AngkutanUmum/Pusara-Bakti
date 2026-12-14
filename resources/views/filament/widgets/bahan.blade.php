@@ -1,4 +1,4 @@
-<x-filament-widgets::widget>
+<x-filament-widgets::widget class="ringkasan-pc">
     <x-filament::section heading="Bahan menipis / habis">
         {{-- Peringatan stok hanya dari bahan.stok_minimum. --}}
         <ul class="text-sm">

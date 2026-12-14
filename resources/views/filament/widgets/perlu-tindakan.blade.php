@@ -1,5 +1,6 @@
 <x-filament-widgets::widget>
     <x-filament::section heading="Daftar yang harus di follow-up">
+        <p class="hanya-hp pt-redup mb-3">Di HP, Beranda hanya menampilkan yang perlu ditindaklanjuti. Saldo, iuran, dan inventaris ada di menu atau di Beranda versi komputer.</p>
         @if ($pimpinan)
             @forelse ($antrean as $baris)
                 @php $p = $baris['p']; @endphp

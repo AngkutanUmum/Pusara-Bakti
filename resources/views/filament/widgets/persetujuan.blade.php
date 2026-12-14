@@ -1,5 +1,5 @@
 <x-filament-widgets::widget>
-    <x-filament::section :heading="$pimpinan ? 'Persetujuan Menunggu' : 'Pengajuan Saya'">
+    <x-filament::section :heading="$pimpinan ? 'Persetujuan menunggu' : 'Pengajuan saya'">
         @forelse ($daftar as $baris)
             @php $p = $baris['p']; @endphp
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 py-2 last:border-0 dark:border-white/10">
