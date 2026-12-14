@@ -47,3 +47,21 @@
     top: 50%;
     transform: translateY(-50%);
 }
+
+/* Tombol kembali (App\Filament\Support\Kembali): ikon panah dalam lingkaran setinggi area sentuh. */
+.tautan-kembali {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--ukuran-sentuh, 3rem);
+    height: var(--ukuran-sentuh, 3rem);
+    margin-bottom: 0.5rem;
+    border: 1px solid #d6d3c4;
+    border-radius: 9999px;
+    background-color: #fff;
+    color: var(--warna-utama, #4f6b1b);
+}
+.tautan-kembali:hover {
+    background-color: var(--warna-utama, #4f6b1b);
+    color: #fff;
+}

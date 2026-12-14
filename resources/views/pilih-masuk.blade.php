@@ -16,9 +16,9 @@
         p { color: #475569; margin: 0 0 2rem; }
         a { display: block; min-height: 44px; padding: 1rem 1.25rem; margin-bottom: 1rem; border-radius: .75rem;
             text-decoration: none; text-align: center; background: #FFFFFF; color: #0F172A; border: 2px solid #4F6B1B; }
-        a.utama { background: #4F6B1B; color: #FFFFFF; }
         a strong { display: block; font-size: 1.125rem; }
-        a:hover { filter: brightness(.95); }
+        /* Di HP tidak ada hover: warna hijau juga muncul saat ditekan dan saat dipilih lewat keyboard. */
+        a:hover, a:active, a:focus-visible { background: #4F6B1B; color: #FFFFFF; }
         a:focus-visible { outline: 3px solid #17583A; outline-offset: 3px; }
     </style>
 </head>
@@ -27,7 +27,7 @@
     <img src="{{ asset('images/logo.png') }}" alt="" width="72" height="72">
     <h1>Pusara Bakti</h1>
     <p>Pilih cara masuk sesuai peran Anda.</p>
-    <a class="utama" href="{{ filament()->getPanel('anggota')->getLoginUrl() }}">
+    <a href="{{ filament()->getPanel('anggota')->getLoginUrl() }}">
         <strong>Anggota</strong>
     </a>
     <a href="{{ filament()->getPanel('admin')->getLoginUrl() }}">

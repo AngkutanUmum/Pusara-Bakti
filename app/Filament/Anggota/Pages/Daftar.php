@@ -84,7 +84,8 @@ class Daftar extends Register
                             ->content(fn () => config('dasbor.pernyataan_data')),
                         Checkbox::make('setuju')->label('Saya memahami pernyataan penggunaan data di atas')->accepted()
                             ->validationMessages(['accepted' => 'Centang kotak ini dulu untuk melanjutkan.']), // label panjang membuat pesan bawaan janggal
-                        View::make('filament.anggota.bantuan')->viewData(['pesan' => 'Assalamualaikum, saya mau mendaftar akun Pusara Bakti tetapi nomor saya belum terdaftar.']),
+                        View::make('filament.anggota.bantuan')->viewData(['pesan' => 'Assalamualaikum, saya mau mendaftar akun Pusara Bakti tetapi nomor saya belum terdaftar.'])
+                            ->visible(fn () => filled(config('dasbor.wa_pengurus'))), // tanpa nomor WA, "Butuh bantuan?" tidak berguna
                     ])
                     ->statePath('data'),
             ),

@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\EditProfil;
 use App\Filament\Pages\Auth\Masuk;
 use App\Filament\Pages\Beranda;
+use App\Filament\Support\Kembali;
 use App\Filament\Widgets\AmbulansWidget;
 use App\Filament\Widgets\AsetPerbaikanWidget;
 use App\Filament\Widgets\BahanWidget;
@@ -126,6 +127,9 @@ class AdminPanelProvider extends PanelProvider
                 '<script>document.addEventListener("alpine:init",()=>{if(matchMedia("(max-width: 1023.98px)").matches)window.Alpine.store("sidebar")?.close()})</script>'
             ))
             // Pendengar tombol "Ajukan persetujuan" pada notifikasi PersetujuanDiperlukanException (satu per halaman).
-            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => auth()->check() ? Livewire::mount(AjukanPersetujuan::class) : '');
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => auth()->check() ? Livewire::mount(AjukanPersetujuan::class) : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => Filament::auth()->check() ? view('filament.sesi-per-tab', ['logout' => route('filament.admin.auth.logout')])->render() : '')
+            ->renderHook(PanelsRenderHook::PAGE_START, fn (array $scopes): string => Kembali::keDaftar($scopes))
+            ->renderHook(PanelsRenderHook::SIMPLE_PAGE_START, fn (): string => Kembali::keHalamanDepan(), scopes: Masuk::class);
     }
 }

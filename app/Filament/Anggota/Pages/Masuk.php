@@ -3,8 +3,10 @@
 namespace App\Filament\Anggota\Pages;
 
 use App\Exceptions\AkunAnggotaException;
+use App\Filament\Concerns\IngatIdentitas;
 use App\Services\AkunAnggotaService;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Component;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\View;
@@ -19,6 +21,14 @@ use Illuminate\Validation\ValidationException;
 /** Masuk memakai AkunAnggotaService::masuk (status, penguncian) alih-alih pemeriksaan bawaan Filament. */
 class Masuk extends Login
 {
+    use IngatIdentitas;
+
+    public function mount(): void
+    {
+        parent::mount();
+        $this->isiIdentitasTeringat('no_wa', 'pb_ingat_wa');
+    }
+
     public function authenticate(): ?LoginResponse
     {
         try {
@@ -39,6 +49,7 @@ class Masuk extends Login
 
         Auth::guard('anggota')->login($akun);
         session()->regenerate();
+        $this->simpanIdentitas('pb_ingat_wa', $data['no_wa'], (bool) ($data['remember'] ?? false));
 
         return app(LoginResponse::class);
     }
@@ -52,8 +63,10 @@ class Masuk extends Login
                         TextInput::make('no_wa')->label('Nomor WhatsApp')->tel()->required()->autofocus()
                             ->inputMode('tel')->autocomplete('tel')->placeholder('08xx...'),
                         $this->getPasswordFormComponent(),
+                        Checkbox::make('remember')->label('Ingat nomor saya'),
                         View::make('filament.anggota.lupa-tautan'),
-                        View::make('filament.anggota.bantuan')->viewData(['pesan' => 'Assalamualaikum, saya kesulitan masuk ke akun Pusara Bakti.']),
+                        View::make('filament.anggota.bantuan')->viewData(['pesan' => 'Assalamualaikum, saya kesulitan masuk ke akun Pusara Bakti.'])
+                            ->visible(fn () => filled(config('dasbor.wa_pengurus'))), // tanpa nomor WA, "Butuh bantuan?" tidak berguna
                     ])
                     ->statePath('data'),
             ),
