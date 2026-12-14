@@ -129,7 +129,7 @@ class AkunAnggotaResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return TabelPengurus::bawaan($table)
+        return TabelPengurus::kartuHp(TabelPengurus::bawaan($table))
             ->modifyQueryUsing(fn (Builder $query) => $query->with('anggota.kartuKeluarga.kepala'))
             ->defaultSort('created_at', 'desc')
             ->columns([

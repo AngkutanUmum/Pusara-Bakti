@@ -217,6 +217,84 @@ textarea {
     .fi-sidebar-nav ul {
         gap: 0.5rem;
     }
+    /* Kartu ringkas daftar administrasi (TabelPengurus::kartuHp): nama tebal di atas, keterangan lain
+       sebaris di bawahnya tanpa label kolom; tautan nama menutupi seluruh kartu (satu ketukan = buka catatan). */
+    .fi-ta-table > tbody > tr.kartu-hp {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 0.25rem;
+        padding: 0.5rem 0.25rem;
+    }
+    .fi-ta-table > tbody > tr.kartu-hp > td:not(.hidden) {
+        width: auto;
+    }
+    tr.kartu-hp > td:first-child {
+        flex-basis: 100%;
+        font-size: 1.125rem;
+        font-weight: 700;
+    }
+    tr.kartu-hp > td + td {
+        color: var(--warna-teks-redup, #475569);
+    }
+    tr.kartu-hp .fi-ta-cell[data-label]::before {
+        display: none;
+    }
+    tr.kartu-hp > td + td .fi-ta-col-wrp > a {
+        min-height: 0;
+    }
+    tr.kartu-hp > td:first-child .fi-ta-col-wrp > a::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+    }
+    /* Aksi khusus (Kembalikan, Selesaikan, Setujui) tetap di atas tautan kartu. */
+    tr.kartu-hp > td:has(.fi-ta-actions) {
+        position: relative;
+        z-index: 1;
+        flex-basis: 100%;
+    }
+    tr.kartu-hp .sembunyi-di-hp,
+    .fi-ta-table > tbody > tr.kartu-hp > td:has(.fi-ta-actions):not(:has(.fi-ac-action:not(.sembunyi-di-hp))) {
+        display: none !important;
+    }
+    /* Kotak cari selebar baris: sasaran ketuk besar, bukan ikon kecil di pojok. */
+    .fi-ta-header-toolbar {
+        flex-wrap: wrap;
+        row-gap: 0.75rem;
+    }
+    .fi-ta-header-toolbar > div:last-child {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        row-gap: 0.75rem;
+    }
+    .fi-ta-search-field {
+        flex: 1 1 100%;
+    }
+
+    /* Penunggak di Beranda: tiap orang dua baris (nama + sisa; wilayah + tahun), tanpa kolom terpotong. */
+    .tabel-penunggak thead {
+        display: none;
+    }
+    .tabel-penunggak tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas: 'nama sisa' 'wilayah tahun' 'status status';
+        column-gap: 0.75rem;
+        padding-block: 0.5rem;
+    }
+    .tabel-penunggak td {
+        padding: 0;
+    }
+    .tabel-penunggak .pn-nama { grid-area: nama; font-weight: 700; }
+    .tabel-penunggak .pn-sisa { grid-area: sisa; font-weight: 700; }
+    .tabel-penunggak .pn-wilayah { grid-area: wilayah; color: var(--warna-teks-redup, #475569); }
+    .tabel-penunggak .pn-tahun { grid-area: tahun; color: var(--warna-teks-redup, #475569); }
+    .tabel-penunggak .pn-tahun::after { content: ' tahun'; }
+    .tabel-penunggak .pn-status { grid-area: status; }
+    .tabel-penunggak .pn-status:empty { display: none; }
+
     /* Simpan/Batal selebar layar: mudah diketuk ibu jari, tidak tertukar dengan tombol lain. */
     .fi-form-actions .fi-ac,
     .fi-form-actions .fi-btn {

@@ -53,7 +53,7 @@ class PerbaikanResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return TabelPengurus::bawaan($table)
+        return TabelPengurus::kartuHp(TabelPengurus::bawaan($table))
             ->columns([
                 TabelPengurus::tanggal('tanggal')->label('Tanggal')->sortable(),
                 TabelPengurus::nama('aset.nama')->label('Aset')->searchable(),
@@ -76,8 +76,8 @@ class PerbaikanResource extends Resource
                             Notification::make()->title($e->getMessage())->danger()->send();
                         }
                     }),
-                EditAction::make(),
-                DeleteAction::make()->using(fn (Perbaikan $record) => self::hapusLewatService($record)),
+                TabelPengurus::aksiDesktop(EditAction::make()),
+                TabelPengurus::aksiDesktop(DeleteAction::make()->using(fn (Perbaikan $record) => self::hapusLewatService($record))),
             ])
             ->defaultSort('tanggal', 'desc');
     }

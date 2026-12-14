@@ -132,7 +132,7 @@ class AnggotaResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return TabelPengurus::bawaan($table)
+        return TabelPengurus::kartuHp(TabelPengurus::bawaan($table))
             ->modifyQueryUsing(fn ($query) => $query->with('kartuKeluarga.kepala'))
             ->columns([
                 TabelPengurus::nama('nama')->label('Nama')
@@ -166,8 +166,8 @@ class AnggotaResource extends Resource
                     ->query(fn ($query) => $query->whereNull('jenis_kelamin')),
             ])
             ->actions([
-                EditAction::make(),
-                self::aksiHapus(DeleteAction::make()),
+                TabelPengurus::aksiDesktop(EditAction::make()),
+                TabelPengurus::aksiDesktop(self::aksiHapus(DeleteAction::make())),
             ])
             ->defaultSort('nama');
     }

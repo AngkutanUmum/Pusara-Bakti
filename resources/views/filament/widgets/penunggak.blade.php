@@ -8,16 +8,16 @@
         @else
             <p class="mb-2 text-sm text-gray-500">{{ $penunggak->count() }} anggota aktif masih punya tunggakan sebelum {{ $tahun }}.@if ($penunggak->count() > 50) Di sini tampil 50 teratas. Berkas ekspor memuat semuanya.@endif</p>
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
+                <table class="tabel-penunggak w-full text-left text-sm">
                     <thead><tr class="border-b border-gray-200 dark:border-white/10"><th class="py-1 pr-3">Nama</th><th class="pr-3">Wilayah</th><th class="pr-3 text-right">Tahun</th><th class="pr-3 text-right">Total sisa</th><th><span class="sr-only">Status</span></th></tr></thead>
                     <tbody>
                         @foreach ($penunggak->take(50) as $r)
                             <tr class="border-b border-gray-100 dark:border-white/5">
-                                <td class="py-1 pr-3">{{ $r['anggota']->nama }}</td>
-                                <td class="pr-3">{{ $r['wilayah'] }}</td>
-                                <td class="pr-3 text-right">{{ $r['tahun'] }}</td>
-                                <td class="pr-3 text-right">{{ \App\Support\Rupiah::format($r['sisa']) }}</td>
-                                <td>@if ($r['berpotensiHilangHak'])<x-filament::badge color="danger">Berpotensi kehilangan hak</x-filament::badge>@endif</td>
+                                <td class="pn-nama py-1 pr-3">{{ $r['anggota']->nama }}</td>
+                                <td class="pn-wilayah pr-3">{{ $r['wilayah'] }}</td>
+                                <td class="pn-tahun pr-3 text-right">{{ $r['tahun'] }}</td>
+                                <td class="pn-sisa pr-3 text-right">{{ \App\Support\Rupiah::format($r['sisa']) }}</td>
+                                <td class="pn-status">@if ($r['berpotensiHilangHak'])<x-filament::badge color="danger">Berpotensi kehilangan hak</x-filament::badge>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>

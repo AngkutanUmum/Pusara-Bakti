@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\MenuPengurus;
 use App\Filament\Resources\PemakaianAsetResource\Pages;
+use App\Filament\Support\TabelPengurus;
 use App\Models\Aset;
 use App\Models\PemakaianAset;
 use App\Services\PemakaianAsetService;
@@ -57,7 +58,7 @@ class PemakaianAsetResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table
+        return TabelPengurus::kartuHp($table)
             ->modifyQueryUsing(fn (Builder $query) => $query->with('aset'))
             ->columns([
                 TextColumn::make('tanggal_mulai')->label('Mulai')->date('d M Y')->sortable(),
@@ -95,8 +96,8 @@ class PemakaianAsetResource extends Resource
                         }
                         Notification::make()->title('Aset dikembalikan')->success()->send();
                     }),
-                EditAction::make(),
-                DeleteAction::make(),
+                TabelPengurus::aksiDesktop(EditAction::make()),
+                TabelPengurus::aksiDesktop(DeleteAction::make()),
             ])
             ->defaultSort('tanggal_mulai', 'desc');
     }

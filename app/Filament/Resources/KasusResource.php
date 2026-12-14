@@ -211,7 +211,7 @@ class KasusResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return TabelPengurus::bawaan($table)
+        return TabelPengurus::kartuHp(TabelPengurus::bawaan($table))
             ->modifyQueryUsing(fn (Builder $query) => $query->withExists(['kasTransaksi as uang_duka_ada' => fn ($q) => $q->whereHas('kategori', fn ($k) => $k->where('nama', 'Uang Duka'))]))
             ->defaultSort('tanggal_lapor', 'desc')
             ->columns([
@@ -243,9 +243,9 @@ class KasusResource extends Resource
                     ->query(fn (Builder $query) => $query->where('status_ekonomi', 'tidak_mampu')),
             ])
             ->actions([
-                ViewAction::make(),
-                EditAction::make(),
-                DeleteAction::make()->failureNotification(null)->using(fn (Kasus $record) => self::hapusKasus($record)),
+                TabelPengurus::aksiDesktop(ViewAction::make()),
+                TabelPengurus::aksiDesktop(EditAction::make()),
+                TabelPengurus::aksiDesktop(DeleteAction::make()->failureNotification(null)->using(fn (Kasus $record) => self::hapusKasus($record))),
             ])
             ->recordUrl(fn (Kasus $record) => static::getUrl('view', ['record' => $record]));
     }

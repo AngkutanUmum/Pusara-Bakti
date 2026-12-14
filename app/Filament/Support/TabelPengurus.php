@@ -107,6 +107,18 @@ class TabelPengurus
     }
 
     /** Pengaturan tabel yang sama di semua daftar. */
+    /** Daftar administrasi: di HP tiap baris jadi kartu ringkas yang seluruhnya bisa diketuk (theme.css .kartu-hp). */
+    public static function kartuHp(Table $t): Table
+    {
+        return $t->recordClasses('kartu-hp');
+    }
+
+    /** Ubah/Lihat/Hapus baris: di HP disembunyikan karena kartu sudah membuka catatannya, dan Hapus ada di halaman ubah. */
+    public static function aksiDesktop(Action $aksi): Action
+    {
+        return $aksi->extraAttributes(['class' => 'sembunyi-di-hp'], merge: true);
+    }
+
     public static function bawaan(Table $t): Table
     {
         // deferLoading() sengaja tidak dipakai: tes Livewire Fase 1-4b akan perlu loadTable(); halaman sudah dibatasi paginasi.
@@ -115,6 +127,8 @@ class TabelPengurus
             ->defaultPaginationPageOption(25)
             ->persistFiltersInSession()
             ->persistSearchInSession()
+            // Ikon corong tanpa teks sulit dikenali pengguna 40+: tombol berlabel.
+            ->filtersTriggerAction(fn (Action $action) => $action->button()->label('Saring'))
             ->emptyStateHeading(__('kolom_pengurus.kosong_judul'))
             ->emptyStateDescription(fn () => self::bisaTambah($t) ? __('kolom_pengurus.kosong_dengan_tambah') : __('kolom_pengurus.kosong_tanpa_tambah'))
             ->emptyStateActions([
